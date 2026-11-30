@@ -5,16 +5,30 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore, type UserInfo } from '@/lib/stores';
 import { RETURN_TO_PARAM, sanitizeReturnTo } from '@/lib/auth/returnTo';
 
-type Phase = 'checking' | 'ready' | 'unavailable';
+type Phase = 'checking' | 'ready' | 'unavailable' | 'guestBlocked';
 
 interface SessionCheck {
   status: number;
-  body: { data?: { isAuthenticated?: boolean; user?: UserInfo | null } } | null;
+  body: { data?: { isAuthenticated?: boolean; user?: UserInfo | null; expired?: 'member' | 'guest' | null } } | null;
 }
 
 // 동시에 두 번 확인하면(StrictMode 이중 effect 등) 만료 토큰으로 refresh가 두 번 나가고,
 // 백엔드는 회전된 refresh_token 재사용을 탈취로 보고 세션을 전부 끊는다.
 let pendingCheck: Promise<SessionCheck> | null = null;
+
+interface GuestStart {
+  ok: boolean;
+  status: number;
+  message: string | null;
+}
+
+/** 세션이 없으면 비회원 세션을 받는다. 같은 IP 발급 한도(429)면 로그인 안내를 띄운다. */
+async function startGuestSession(): Promise<GuestStart> {
+  const res = await fetch('/api/auth/guest', { method: 'POST', credentials: 'include' });
+  if (res.ok) return { ok: true, status: res.status, message: null };
+  const body = await res.json().catch(() => null);
+  return { ok: false, status: res.status, message: body?.error ?? null };
+}
 
 function checkSession(): Promise<SessionCheck> {
   pendingCheck ??= fetch('/api/auth/session', { credentials: 'include' })
@@ -36,6 +50,7 @@ export default function AuthGuard({ children, fallback = null }: AuthGuardProps)
   const pathname = usePathname();
   const isDemo = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
   const [phase, setPhase] = useState<Phase>(isDemo ? 'ready' : 'checking');
+  const [guestMessage, setGuestMessage] = useState<string | null>(null);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const user = useAuthStore((s) => s.user);
 
@@ -54,7 +69,26 @@ export default function AuthGuard({ children, fallback = null }: AuthGuardProps)
   }, []);
 
   const verify = useCallback(() => {
-    checkSession().then(applyCheck, () => setPhase('unavailable'));
+    checkSession()
+      .then(async (check) => {
+        // 끝난 회원 세션을 비회원으로 바꾸면 회원 일정 대신 빈 목록을 보게 되어 로그인 화면으로 보낸다.
+        const memberExpired = check.body?.data?.expired === 'member';
+        if (check.status < 500 && check.body?.data?.isAuthenticated !== true && !memberExpired) {
+          const guest = await startGuestSession();
+          if (!guest.ok) {
+            if (guest.status >= 500) {
+              setPhase('unavailable');
+            } else {
+              setGuestMessage(guest.message);
+              setPhase('guestBlocked');
+            }
+            return;
+          }
+          return applyCheck(await checkSession());
+        }
+        applyCheck(check);
+      })
+      .catch(() => setPhase('unavailable'));
   }, [applyCheck]);
 
   useEffect(() => {
@@ -71,11 +105,13 @@ export default function AuthGuard({ children, fallback = null }: AuthGuardProps)
     }
   }, [phase, isAuthenticated, isDemo, pathname, router]);
 
+  const needsOnboarding = !!user && !user.guest && !user.nickname;
+
   useEffect(() => {
-    if (phase === 'ready' && isAuthenticated && !isDemo && user && !user.nickname) {
+    if (phase === 'ready' && isAuthenticated && !isDemo && needsOnboarding) {
       router.replace('/onboarding');
     }
-  }, [phase, isAuthenticated, isDemo, user, router]);
+  }, [phase, isAuthenticated, isDemo, needsOnboarding, router]);
 
   if (phase === 'unavailable') {
     return (
@@ -108,8 +144,29 @@ export default function AuthGuard({ children, fallback = null }: AuthGuardProps)
     );
   }
 
+  if (phase === 'guestBlocked') {
+    const returnTo = sanitizeReturnTo(pathname + (typeof window === 'undefined' ? '' : window.location.search));
+    const loginHref = returnTo ? `/login?${new URLSearchParams({ [RETURN_TO_PARAM]: returnTo })}` : '/login';
+    return (
+      <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4">
+        <div className="flex w-full max-w-[360px] flex-col items-start rounded-xl border border-card-border bg-card-bg p-6">
+          <h1 className="text-[17px] font-bold text-foreground">지금은 로그인 없이 시작할 수 없어요</h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-muted">
+            {guestMessage ?? '잠시 후 다시 시도하거나 로그인해 주세요.'}
+          </p>
+          <a
+            href={loginHref}
+            className="mt-5 w-full rounded-[10px] bg-accent px-4 py-2.5 text-center text-sm font-bold text-accent-fg transition-[filter] hover:brightness-105"
+          >
+            로그인하고 계속하기
+          </a>
+        </div>
+      </div>
+    );
+  }
+
   if (phase !== 'ready' || (!isAuthenticated && !isDemo)) return <>{fallback}</>;
-  if (!isDemo && user && !user.nickname) return <>{fallback}</>;
+  if (!isDemo && needsOnboarding) return <>{fallback}</>;
 
   return <>{children}</>;
 }

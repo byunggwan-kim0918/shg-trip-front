@@ -10,11 +10,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "e2e": "playwright test --grep-invert \"@generation|@haiku\"",
+    "e2e": "playwright test --grep-invert \"@generation|@haiku|@replay\"",
     "e2e:haiku": "playwright test --grep @haiku --project=chromium",
     "e2e:full": "playwright test",
     "e2e:gen": "playwright test --grep @generation",
-    "e2e:report": "playwright show-report"
+    "e2e:report": "playwright show-report",
+    "e2e:replay": "playwright test --grep @replay --project=chromium"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

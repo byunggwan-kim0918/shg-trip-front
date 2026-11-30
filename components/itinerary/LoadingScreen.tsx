@@ -10,6 +10,7 @@ import { isEnrichValidationError, enrichErrorFocus } from '@/lib/constants/enric
 import { ACTIVE_CHAT_KEY, ACTIVE_JOB_KEY, NEW_TRIP_JOB_KEY } from '@/lib/constants/newTrip';
 import ErrorState from '@/components/common/ErrorState';
 import { ROUTES } from '@/lib/routes';
+import { loginHrefFor } from '@/components/auth/GuestLoginLink';
 import { displayName } from '@/lib/utils/placeName';
 
 /** step-stream 이벤트의 스텝(확정 뼈대). 백엔드 { name, nameKo, startTime, category }. */
@@ -370,6 +371,7 @@ export default function LoadingScreen() {
   if (error) {
     // 차단·쿼터 초과(PLANNING_003/004)와 미차감 한도에 닿은 거부는 재시도해도 소용없어 "확인"만 둔다.
     const isBlocked = errorCode === 'PLANNING_003' || errorCode === 'PLANNING_004' || retryBlocked === true;
+    const guestQuotaUsed = errorCode === 'PLANNING_004';
     // 입력 검증 실패는 "조건 수정"으로 해당 항목을, 그 외는 "다시 시도"로 확인 화면을 연다. 대화 내용은 서버에 남아 있다.
     const isValidationError = isEnrichValidationError(errorCode);
     const focus = isValidationError ? enrichErrorFocus(errorCode) : null;
@@ -381,8 +383,8 @@ export default function LoadingScreen() {
           errorCode={errorCode ?? undefined}
           retryLabel={isValidationError ? '조건 수정' : '다시 시도'}
           onRetry={isBlocked || retryBlocked === null ? undefined : () => router.push(`${ROUTES.newTrip}${focus ? `?focus=${focus.toLowerCase()}` : ''}`)}
-          secondaryLabel={isBlocked ? '확인' : lostJob ? '내 여행 보기' : '처음으로'}
-          onSecondary={() => router.push(ROUTES.trips)}
+          secondaryLabel={guestQuotaUsed ? '로그인하고 계속하기' : isBlocked ? '확인' : lostJob ? '내 여행 보기' : '처음으로'}
+          onSecondary={() => router.push(guestQuotaUsed ? loginHrefFor(ROUTES.newTrip) : ROUTES.trips)}
         />
       </div>
     );

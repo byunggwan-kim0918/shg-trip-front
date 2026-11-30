@@ -17,8 +17,8 @@ test.describe('public surface (anonymous)', () => {
     await expect(page.getByRole('button').first()).toBeVisible();
   });
 
-  test('protected /app redirects anonymous user to /login', async ({ page }) => {
-    await page.goto('/app');
+  test('회원 전용 화면(온보딩)은 세션 없이 /login으로 보낸다', async ({ page }) => {
+    await page.goto('/onboarding');
     await expect(page).toHaveURL(/\/login/);
   });
 

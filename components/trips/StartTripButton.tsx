@@ -11,7 +11,7 @@ interface Props {
   variant?: 'primary' | 'secondary';
 }
 
-/** 비로그인이면 middleware가 /login으로 보내므로 문장을 sessionStorage에 먼저 남긴다. */
+/** 새 여행 화면이 문장을 이어받도록 sessionStorage에 먼저 남긴다. */
 export default function StartTripButton({ sentence, label, variant = 'primary' }: Props) {
   const router = useRouter();
   const primary = variant === 'primary';
