@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createSessionCookie, deleteSessionCookie } from '@/lib/server/session';
+import { deleteSessionCookie, getSession, sessionCookies } from '@/lib/server/session';
 import { BACKEND_URL } from '@/lib/server/backendFetch';
+import { clientIpHeader } from '@/lib/server/requestGuards';
 
 export async function POST(request: NextRequest) {
   const incomingCookie = request.headers.get('cookie') ?? '';
@@ -8,6 +9,7 @@ export async function POST(request: NextRequest) {
   const springRes = await fetch(`${BACKEND_URL}/api/auth/refresh`, {
     method: 'POST',
     headers: {
+      ...clientIpHeader(request),
       Cookie: incomingCookie,
     },
   });
@@ -26,7 +28,8 @@ export async function POST(request: NextRequest) {
 
   const response = NextResponse.json({ data: { success: true } });
 
-  response.headers.append('Set-Cookie', createSessionCookie(newAccessToken));
+  const guest = (await getSession())?.guest === true;
+  for (const cookie of sessionCookies(newAccessToken, guest)) response.headers.append('Set-Cookie', cookie);
 
   const setCookieHeaders = springRes.headers.getSetCookie?.() ?? [];
   for (const setCookie of setCookieHeaders) {

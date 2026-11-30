@@ -7,6 +7,8 @@ export interface UserInfo {
   email: string;
   profileImage: string | null;
   provider: Provider | null;
+  /** 로그인하지 않은 비회원 세션. 프로필·탈퇴가 없고 생성 횟수 한도가 있다. */
+  guest?: boolean;
 }
 
 interface AuthState {

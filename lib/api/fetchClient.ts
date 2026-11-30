@@ -1,3 +1,5 @@
+import { useAuthStore } from '@/lib/stores/useAuthStore';
+
 /** JWT는 BFF가 관리하고 401이면 서버가 refresh하므로 클라이언트는 Authorization 헤더·refresh를 다루지 않는다. */
 
 export async function authFetch(url: string, options: RequestInit = {}): Promise<Response> {
@@ -9,7 +11,12 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
   });
 
   if (res.status === 401) {
-    forceLogout();
+    // 비회원 세션이 만료되면 다시 불러 AuthGuard가 새 비회원 세션을 받게 한다. 로그인 화면으로 보내지 않는다.
+    if (useAuthStore.getState().user?.guest) {
+      window.location.reload();
+    } else {
+      forceLogout();
+    }
     return new Promise(() => {});
   }
 

@@ -1,4 +1,5 @@
-import { getSessionToken, createSessionCookie } from './session';
+import { getSession, sessionCookies } from './session';
+import { clientIpHeader } from './requestGuards';
 
 export const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8080';
 
@@ -29,8 +30,10 @@ export async function authBackendFetch(
   options: RequestInit = {},
   request: Request,
 ): Promise<AuthFetchResult> {
-  const accessToken = await getSessionToken();
+  const session = await getSession();
+  const accessToken = session?.accessToken;
   const outCookies: string[] = [];
+  const forwarded = clientIpHeader(request);
 
   if (!accessToken) {
     return {
@@ -46,6 +49,7 @@ export async function authBackendFetch(
     ...options,
     headers: {
       ...options.headers,
+      ...forwarded,
       Authorization: `Bearer ${accessToken}`,
     },
   });
@@ -54,7 +58,7 @@ export async function authBackendFetch(
     return { response: res, cookies: outCookies };
   }
 
-  const refreshResult = await tryRefresh(request);
+  const refreshResult = await tryRefresh(request, session?.guest === true);
   if (!refreshResult) {
     return { response: res, cookies: outCookies };
   }
@@ -65,6 +69,7 @@ export async function authBackendFetch(
     ...options,
     headers: {
       ...options.headers,
+      ...forwarded,
       Authorization: `Bearer ${refreshResult.accessToken}`,
     },
   });
@@ -75,12 +80,14 @@ export async function authBackendFetch(
 /** 성공 시 새 accessToken과 브라우저에 넘길 Set-Cookie 목록을 반환한다. */
 async function tryRefresh(
   request: Request,
+  guest: boolean,
 ): Promise<{ accessToken: string; cookies: string[] } | null> {
   const incomingCookie = request.headers.get('cookie') ?? '';
 
   const refreshRes = await fetch(`${BACKEND_URL}/api/auth/refresh`, {
     method: 'POST',
     headers: {
+      ...clientIpHeader(request),
       Cookie: incomingCookie,
     },
   });
@@ -92,7 +99,7 @@ async function tryRefresh(
 
   const cookies: string[] = [];
 
-  cookies.push(createSessionCookie(newAccessToken));
+  cookies.push(...sessionCookies(newAccessToken, guest));
 
   const setCookieHeaders = refreshRes.headers.getSetCookie?.() ?? [];
   cookies.push(...setCookieHeaders);

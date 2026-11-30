@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { backendFetch } from '@/lib/server/backendFetch';
+import { clientIpHeaderFrom } from '@/lib/server/requestGuards';
 import type { Itinerary } from '@/lib/types/itinerary';
 import { normalizeText } from '@/lib/utils/text';
 import { nightsLabel } from '@/lib/utils/tripStatus';
@@ -21,6 +23,7 @@ async function fetchShared(token: string): Promise<Itinerary | null> {
   const res = await backendFetch(`/api/shared/${encodeURIComponent(token)}`, {
     // 만료·수정이 바로 반영돼야 해서 캐시하지 않는다.
     cache: 'no-store',
+    headers: clientIpHeaderFrom(await headers()),
   });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`shared itinerary fetch failed: ${res.status}`);

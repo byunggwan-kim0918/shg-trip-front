@@ -203,7 +203,7 @@ function WithdrawModal({ open, provider, returnFocusRef, onClose }: {
           <ul className="mt-3 list-disc space-y-1 pl-4 text-sm text-text-2">
             <li>내 여행 일정이 모두 삭제되고 되돌릴 수 없어요.</li>
             <li>공유한 링크도 더 이상 열리지 않아요.</li>
-            <li>같은 소셜 계정으로 다시 가입하면 새 계정으로 시작하지만, 남은 생성 횟수(30일 기준)는 그대로예요.</li>
+            <li>같은 소셜 계정으로 다시 가입하면 새 계정으로 시작하지만, 반복된 요청으로 걸린 생성 제한은 그대로예요.</li>
             <li>본인 확인을 위해 {provider ? PROVIDER_LABEL[provider] : '소셜'} 로그인 화면으로 이동해요.</li>
           </ul>
           <label htmlFor="withdraw-phrase" className="mt-4 block text-xs font-semibold text-muted-2">

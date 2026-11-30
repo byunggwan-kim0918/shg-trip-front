@@ -22,7 +22,7 @@ export function useGenerationQuota() {
   useEffect(() => { refetch(); }, [refetch]);
 
   const blocked = !!quota?.blockedUntil || isUnbilledBlocked(quota);
-  const exhausted = !!quota && quota.used >= quota.limit;
+  const exhausted = !!quota && quota.guest && quota.remaining !== null && quota.remaining <= 0;
   // quota가 null이면 true다(fail-open).
   const canGenerate = !blocked && !exhausted;
 

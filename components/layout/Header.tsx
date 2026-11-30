@@ -2,14 +2,16 @@
 
 import Link from 'next/link';
 import { Sun, Moon, PanelLeftOpen } from 'lucide-react';
-import { useAppStore } from '@/lib/stores';
+import { useAppStore, useAuthStore } from '@/lib/stores';
 import { toggleThemeWithTransition } from '@/lib/theme';
 import HeaderSearch from './HeaderSearch';
 import AvatarMenu from './AvatarMenu';
+import GuestLoginLink from '@/components/auth/GuestLoginLink';
 import Logo from '@/components/common/Logo';
 import { ROUTES } from '@/lib/routes';
 
 export default function Header() {
+  const isGuest = useAuthStore((s) => s.user?.guest === true);
   const sidebarOpen = useAppStore((s) => s.sidebarOpen);
   const setSidebarOpen = useAppStore((s) => s.setSidebarOpen);
   const theme = useAppStore((s) => s.theme);
@@ -53,7 +55,11 @@ export default function Header() {
         >
           {theme === 'light' ? <Moon size={17} aria-hidden="true" /> : <Sun size={17} aria-hidden="true" />}
         </button>
-        <AvatarMenu />
+        {isGuest ? (
+          <GuestLoginLink className="rounded-[10px] border border-card-border px-3.5 py-2 text-[13px] font-bold text-foreground transition-colors hover:bg-surface-hover" />
+        ) : (
+          <AvatarMenu />
+        )}
       </div>
     </header>
   );

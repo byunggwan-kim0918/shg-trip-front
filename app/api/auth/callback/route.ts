@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { authBackendFetch, backendFetch } from '@/lib/server/backendFetch';
-import { createSessionCookie, deleteSessionCookie } from '@/lib/server/session';
+import { deleteSessionCookie, getSession, sessionCookies } from '@/lib/server/session';
+import { clientIpHeader } from '@/lib/server/requestGuards';
 import { OAUTH_PURPOSE_COOKIE, clearOAuthPurposeCookie } from '@/lib/server/oauthPurpose';
 
 const CLEAR_STATE_COOKIE = 'oauth_state=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax';
@@ -34,11 +35,15 @@ export async function POST(request: NextRequest) {
     return withdraw(request, provider, code);
   }
 
+  // 로그인 전 비회원으로 만든 일정·대화를 이 계정으로 옮기도록 비회원 refresh 토큰을 소유 증명으로 넘긴다.
+  const guestRefreshToken = (await getSession())?.guest ? cookieStore.get('refresh_token')?.value : undefined;
+
   let springRes: Response;
   try {
     springRes = await backendFetch('/api/auth/oauth/callback', {
       method: 'POST',
-      body: JSON.stringify({ provider, code }),
+      headers: clientIpHeader(request),
+      body: JSON.stringify({ provider, code, ...(guestRefreshToken && { guestRefreshToken }) }),
     });
   } catch {
     // 백엔드 미기동(ECONNREFUSED 등)은 스택트레이스를 노출하지 않고 502로 응답한다.
@@ -63,7 +68,7 @@ export async function POST(request: NextRequest) {
     data: { isNewUser, user },
   });
 
-  response.headers.append('Set-Cookie', createSessionCookie(accessToken));
+  for (const cookie of sessionCookies(accessToken, false)) response.headers.append('Set-Cookie', cookie);
 
   const setCookieHeaders = springRes.headers.getSetCookie?.() ?? [];
   for (const setCookie of setCookieHeaders) {

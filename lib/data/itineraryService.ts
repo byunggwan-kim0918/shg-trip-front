@@ -40,12 +40,18 @@ async function parseJson<T>(res: Response): Promise<T> {
   return body.data;
 }
 
-/** 생성 쿼터/차단 상태 (백엔드 GenerationQuotaResponse). */
+/** 생성 한도/차단 상태 (백엔드 GenerationQuotaResponse). 회원은 총횟수 한도가 없다. */
 export interface GenerationQuota {
+  guest: boolean;
+  /** 비회원이 성공한 누적 생성 수. 회원은 0 */
   used: number;
-  limit: number;
-  resetAt: string | null;  // ISO. 쿼터 창 리셋(첫 생성 +30일)
+  /** 비회원 누적 한도. 회원은 null */
+  limit: number | null;
+  /** 진행 중 생성을 뺀 비회원 남은 횟수. 회원은 null */
+  remaining: number | null;
   blockedUntil: string | null;  // ISO. 검증 실패 차단 해제 시각
+  /** 연속 요청 간격 때문에 다음 생성을 요청할 수 있는 시각(ISO). 바로 가능하면 null */
+  nextAllowedAt?: string | null;
   /** 24시간 창에서 쿼터를 쓰지 않고 끝난 생성 수(조정 필요 저장·판정 거부). 백엔드 배포 전 응답엔 없다. */
   unbilledUsed?: number;
   unbilledLimit?: number;

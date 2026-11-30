@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authBackendFetch } from '@/lib/server/backendFetch';
+import { isSameOrigin } from '@/lib/server/requestGuards';
 
 /**
  * 쿠키 정리 같은 BFF 처리가 붙어 있어 전용 라우트로만 불러야 하는 백엔드 경로.
@@ -30,6 +31,9 @@ async function handleProxy(
 
   let body: string | undefined;
   if (request.method !== 'GET' && request.method !== 'HEAD') {
+    if (!isSameOrigin(request)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
     body = await request.text();
   }
 
@@ -37,6 +41,10 @@ async function handleProxy(
   const contentType = request.headers.get('content-type');
   if (contentType) {
     headers['Content-Type'] = contentType;
+  }
+  const idempotencyKey = request.headers.get('idempotency-key');
+  if (idempotencyKey) {
+    headers['Idempotency-Key'] = idempotencyKey;
   }
 
   const { response: springRes, cookies } = await authBackendFetch(
@@ -67,10 +75,12 @@ async function handleProxy(
   // 204/205/304에 body를 넘기면 Response 생성자가 예외를 던진다.
   const isNoBodyStatus = springRes.status === 204 || springRes.status === 205 || springRes.status === 304;
 
+  const retryAfter = springRes.headers.get('retry-after');
   const response = new NextResponse(isNoBodyStatus ? null : responseBody, {
     status: springRes.status,
     headers: {
       'Content-Type': resContentType,
+      ...(retryAfter && { 'Retry-After': retryAfter }),
       ...(isSSE && {
         'Cache-Control': 'no-cache',
         'X-Accel-Buffering': 'no',  // nginx가 SSE를 버퍼링하지 않게 한다

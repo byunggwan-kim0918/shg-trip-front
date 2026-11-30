@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { deleteSessionCookie } from '@/lib/server/session';
+import { deleteGuestMarkerCookie, deleteSessionCookie } from '@/lib/server/session';
 import { BACKEND_URL } from '@/lib/server/backendFetch';
+import { clientIpHeader } from '@/lib/server/requestGuards';
 
 export async function POST(request: NextRequest) {
   const incomingCookie = request.headers.get('cookie') ?? '';
@@ -9,6 +10,7 @@ export async function POST(request: NextRequest) {
     await fetch(`${BACKEND_URL}/api/auth/logout`, {
       method: 'POST',
       headers: {
+        ...clientIpHeader(request),
         Cookie: incomingCookie,
       },
     });
@@ -19,6 +21,7 @@ export async function POST(request: NextRequest) {
   const response = NextResponse.json({ data: { success: true } });
 
   response.headers.append('Set-Cookie', deleteSessionCookie());
+  response.headers.append('Set-Cookie', deleteGuestMarkerCookie());
 
   response.headers.append(
     'Set-Cookie',
