@@ -329,6 +329,7 @@ export default function TimelinePanel({
                         duration={next.transportationDuration}
                         distance={next.transportationDistance}
                         estimated={next.travelEstimated}
+                        route={next.transportationRoute}
                       />
                     )}
                   </>

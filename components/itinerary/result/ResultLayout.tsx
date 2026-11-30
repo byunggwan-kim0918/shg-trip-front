@@ -14,6 +14,7 @@ import Toast from '@/components/common/Toast';
 import ConfirmModal from '@/components/common/ConfirmModal';
 import EditItineraryModal from './EditItineraryModal';
 import TimelinePanel from './TimelinePanel';
+import CostSummaryLine from './CostSummaryLine';
 import MapPanel from './MapPanel';
 import ItineraryCoverThumb from '../ItineraryCoverThumb';
 import { ROUTES } from '@/lib/routes';
@@ -190,6 +191,8 @@ export default function ResultLayout() {
   }
 
   const { destination, startDate, endDate, totalBudget, tags } = currentItinerary;
+  // 서버 합계는 모르는 금액을 0원으로 더하지 않는다. 옛 응답에만 아래 화면 합산을 쓴다.
+  const costSummary = currentItinerary.costSummary ?? null;
   const finalized = currentItinerary.status === 'FINALIZED';
   const hasSteps = currentItinerary.steps.length > 0;
   // 과거 데이터에는 없는 필드다.
@@ -239,7 +242,8 @@ export default function ResultLayout() {
           </div>
           <p className="mt-2 text-[13px] font-medium text-muted">
             {startDate} - {endDate} · {nightsLabel(startDate, endDate)}
-            {totalBudget != null && (
+            {costSummary && <CostSummaryLine summary={costSummary} budget={totalBudget} />}
+            {!costSummary && totalBudget != null && (
               <span
                 className={overBudget ? 'font-semibold text-danger' : undefined}
                 title="입장료·식사비 데이터가 없는 항목은 카테고리 평균으로 추정합니다. 실제 지출과 다를 수 있습니다."
@@ -249,14 +253,14 @@ export default function ResultLayout() {
                 {' / 예산 '}<span className="tabular-nums">{formatBudget(totalBudget)}원{budgetPct != null && ` (약 ${budgetPct}%)`}</span>
               </span>
             )}
-            {totalBudget == null && estimatedTotal > 0 && (
+            {!costSummary && totalBudget == null && estimatedTotal > 0 && (
               <span title="입장료·식사비 데이터가 없는 항목은 카테고리 평균으로 추정합니다.">
                 {' · 추정 '}<b className="text-foreground">{formatBudget(estimatedTotal)}원</b>
               </span>
             )}
           </p>
           {/* 입장료·가격대 데이터가 대부분 비어 카테고리 기본값으로 계산하므로 퍼센트를 단정하지 않고 추정임을 밝힌다. */}
-          {estimatedTotal > 0 && (
+          {!costSummary && estimatedTotal > 0 && (
             <p className="mt-1 text-xs text-muted-2">
               금액은 추정치입니다. 입장료·실제 가격 정보가 없는 항목은 카테고리 평균으로 계산했습니다.
             </p>

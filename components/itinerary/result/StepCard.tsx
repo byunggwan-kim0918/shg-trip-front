@@ -6,6 +6,7 @@ import type { AlternativeOption, ItineraryStep } from '@/lib/types/itinerary';
 import { useItineraryStore } from '@/lib/stores/useItineraryStore';
 import { getCategoryIcon } from '@/lib/constants/placeIcons';
 import AlternativeList from './AlternativeList';
+import PlaceFactsLine from './PlaceFactsLine';
 import ImageCredit from '@/components/common/ImageCredit';
 import PlaceFallbackArt from '@/components/common/PlaceFallbackArt';
 import { proxyImageUrl } from '@/lib/utils/imageUrl';
@@ -134,12 +135,7 @@ export default function StepCard({
                 영업시간 미확인
               </span>
             )}
-            {/* 0원은 공항·시장처럼 비용 정보가 없는 경우라 "무료"로도 단정할 수 없어 숨긴다. */}
-            {(step.estimatedCost ?? 0) > 0 && (
-              <span className="tabular-nums">
-                예상 <b className="font-bold text-text-2">{step.estimatedCost!.toLocaleString()}원</b>
-              </span>
-            )}
+            <PlaceFactsLine step={step} />
             {place?.address && (
               <span className="inline-flex min-w-0 max-w-full items-center gap-1" title={place.address}>
                 <MapPin size={10} className="shrink-0" aria-hidden="true" />
