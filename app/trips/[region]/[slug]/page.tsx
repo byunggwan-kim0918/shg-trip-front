@@ -31,9 +31,9 @@ export function generateStaticParams() {
 type Params = Promise<{ region: string; slug: string }>;
 
 function describe(trip: CuratedTrip, regionName: string): string {
-  const { totalKm } = tripStats(trip);
+  const { totalKm, hasUnknownLeg, needsReview } = tripStats(trip);
   const firstStops = trip.days.map((d) => `${d.day}일차 ${d.stops.filter((s) => s.kind !== '숙소').slice(0, 2).map((s) => s.name).join('·')}`);
-  return `${regionName} ${periodLabel(trip.nights)} ${trip.themeLabel} 일정. ${firstStops.join(', ')}. 총 이동 ${totalKm}km, 시간·동선·예상 비용까지 하루별로 정리했습니다.`;
+  return `${regionName} ${periodLabel(trip.nights)} ${trip.themeLabel} 일정. ${firstStops.join(', ')}. ${hasUnknownLeg || needsReview ? '일부 이동 정보는 확인이 필요합니다.' : `총 이동 ${totalKm}km, 시간·동선·예상 비용까지 하루별로 정리했습니다.`}`;
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
@@ -75,6 +75,13 @@ function kindIcon(kind: string) {
   return getCategoryIcon(KIND_ICON_KEY[kind] ?? '관광');
 }
 
+const VERIFIED_LEGS = new Set([
+  '공평도시유적전시관|세광양대창',
+  '테이블플라워|영도면옥',
+  '영도면옥|하늘전망대',
+  '좌동재래시장|Haeridan-Gil',
+]);
+
 const httpsImage = (url: string | null) => (url ? url.replace(/^http:\/\//, 'https://') : null);
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
@@ -85,7 +92,7 @@ export default async function TripPage({ params }: { params: Params }) {
   const info = getRegion(region);
   if (!trip || !info) notFound();
 
-  const { stopCount, totalKm, totalCost } = tripStats(trip);
+  const { stopCount, totalKm, totalCost, hasUnknownLeg, needsReview } = tripStats(trip);
   const period = periodLabel(trip.nights);
   const siblings = getTripsByRegion(region).filter((t) => t.slug !== slug);
   const url = `${SITE_URL}/trips/${region}/${slug}`;
@@ -156,13 +163,18 @@ export default async function TripPage({ params }: { params: Params }) {
           {trip.title}
         </h1>
         <p className="mt-4 text-[15px] leading-relaxed text-text-2">{trip.summary}</p>
+        {needsReview && (
+          <p className="mt-4 rounded-xl border border-card-border bg-card-bg p-4 text-sm leading-relaxed text-text-2">
+            이 코스의 일부 장소와 이동 정보는 확인 중입니다. 방문 전 주소, 운영 여부와 이동 시간을 다시 확인해 주세요.
+          </p>
+        )}
 
         <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-card-border bg-card-border sm:grid-cols-4">
           {[
             { icon: CalendarDays, label: '기간', value: period },
             { icon: Car, label: '이동 수단', value: TRANSPORT_LABEL[trip.transport] },
-            { icon: Route, label: '총 이동', value: `${totalKm}km · ${stopCount}곳` },
-            { icon: Wallet, label: `예상 비용 (${trip.partySize}인)`, value: won(totalCost) },
+            { icon: Route, label: '총 이동', value: hasUnknownLeg || needsReview ? `${stopCount}곳 · 이동 정보 확인 필요` : `${totalKm}km · ${stopCount}곳` },
+            { icon: Wallet, label: hasUnknownLeg || needsReview ? `표시된 장소 비용 (${trip.partySize}인)` : `예상 비용 (${trip.partySize}인)`, value: won(totalCost) },
           ].map(({ icon: Icon, label, value }) => (
             <div key={label} className="bg-card-bg px-4 py-3.5">
               <dt className="flex items-center gap-1.5 text-xs font-semibold text-muted">
@@ -196,6 +208,7 @@ export default async function TripPage({ params }: { params: Params }) {
 
         {trip.days.map((d) => {
           const dayKm = Math.round(d.stops.reduce((sum, s) => sum + (s.move?.km ?? 0), 0));
+          const unknownDayLeg = d.stops.slice(1).some((stop) => !stop.move);
           return (
             <section key={d.day} className="mt-10">
               <h2 className="flex items-center gap-2.5 text-[20px] font-extrabold tracking-[-0.02em] text-foreground">
@@ -211,7 +224,7 @@ export default async function TripPage({ params }: { params: Params }) {
                 </span>
               </h2>
               <p className="mt-1 pl-[38px] text-xs font-semibold text-muted">
-                {d.stops.length}곳 · 이동 {dayKm}km · {d.stops[0]?.start}–{d.stops[d.stops.length - 1]?.end}
+                {d.stops.length}곳 · {unknownDayLeg || needsReview ? '이동 정보 확인 필요' : `이동 ${dayKm}km`} · {d.stops[0]?.start}–{d.stops[d.stops.length - 1]?.end}
               </p>
 
               <ol className="mt-3">
@@ -223,6 +236,7 @@ export default async function TripPage({ params }: { params: Params }) {
                       {s.move && (
                         <TransitInfo mode={legMode(s, trip.transport)} duration={s.move.minutes} distance={s.move.km} />
                       )}
+                      {i > 0 && (!s.move || (needsReview && !VERIFIED_LEGS.has(`${d.stops[i - 1]?.name}|${s.name}`))) && <p className="text-xs text-muted">이전 장소에서의 이동 시간과 거리를 지도에서 확인해 주세요.</p>}
                       <article className="flex gap-3 rounded-[10px] bg-card-bg px-3.5 py-3">
                         <div className="min-w-0 flex-1">
                           <div className="flex items-baseline gap-2">
@@ -321,7 +335,7 @@ export default async function TripPage({ params }: { params: Params }) {
           </div>
           <p className="mt-4 text-xs text-muted">
             <Link href={`/trips/${region}`} className="underline hover:text-foreground">{info.name} 여행 코스 전체 보기</Link>
-            {' · '}검수일 {trip.reviewedAt}
+            {!hasUnknownLeg && !needsReview && <> {' · '}검수일 {trip.reviewedAt}</>}
           </p>
           {trip.days.some((d) => d.stops.some((st) => st.imageUrl?.includes('visitkorea.or.kr'))) && (
             <p className="mt-1 text-xs text-muted-2">장소 사진 출처: 한국관광공사</p>

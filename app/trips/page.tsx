@@ -27,7 +27,7 @@ export default function TripsHubPage() {
           여행 코스 추천
         </h1>
         <p className="mt-3 max-w-[60ch] text-[15px] leading-relaxed text-text-2">
-          도시별로 검수한 추천 일정입니다. 마음에 드는 코스를 골라 날짜와 취향만 바꾸면 내 일정이 됩니다.
+          도시별 여행 일정을 살펴보고, 마음에 드는 코스를 날짜와 취향에 맞춰 바꿔보세요.
         </p>
         <div className="mt-6 max-w-[560px]">
           <SentenceStart placeholder="제주 2박3일 맛집 위주로" />

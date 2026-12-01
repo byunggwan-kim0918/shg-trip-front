@@ -135,6 +135,11 @@ export default function Home() {
                 </button>
               ))}
             </div>
+            <nav aria-label="추천 여행 코스" className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-semibold">
+              <Link href="/trips/seoul" className="text-accent-weak-fg underline underline-offset-4">서울 여행 코스</Link>
+              <Link href="/trips/busan" className="text-accent-weak-fg underline underline-offset-4">부산 여행 코스</Link>
+              <Link href="/trips" className="text-text-2 underline underline-offset-4">전체 여행 코스</Link>
+            </nav>
           </div>
 
           {/* 커버 사진이 없어 목적지 타일은 빈 색면이 되므로, 실제 결과물(시간 · 장소 · 동선)을 보여준다. */}

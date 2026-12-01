@@ -18,13 +18,42 @@ export function generateStaticParams() {
 
 type Params = Promise<{ region: string }>;
 
+const cityGuides: Record<string, { title: string; description: string; heading: string; intro: string; tips: { slug: string; label: string; detail: string }[]; placeholder: string }> = {
+  seoul: {
+    title: '서울 1박 2일 여행 코스 추천 | 고궁·야경·맛집 일정 - SHG trip',
+    description: '서울 1박 2일 여행을 계획하고 있나요? 고궁과 한옥 산책, 남산·한강 야경 코스를 비교하고 2박 3일 시장·맛집 일정도 살펴보세요.',
+    heading: '서울 여행 일정 고르기',
+    intro: '서울에서 1박 2일을 보낸다면 종로의 고궁과 한옥을 걷거나, 남산과 한강의 야경을 중심으로 일정을 골라보세요.',
+    tips: [
+      { slug: '1night-2days-palace-walk', label: '1박 2일 고궁·한옥 산책', detail: '경복궁과 북촌 일대를 걷고 싶은 분께' },
+      { slug: '1night-2days-nightview', label: '1박 2일 남산·한강 야경', detail: '서울 야경을 즐기고 싶은 분께' },
+      { slug: '2nights-3days-food-market', label: '2박 3일 시장·맛집', detail: '시장 먹거리와 도심 명소를 함께 둘러보고 싶은 분께' },
+    ],
+    placeholder: '서울 1박 2일 고궁과 맛집 위주로',
+  },
+  busan: {
+    title: '부산 1박 2일 여행 코스 추천 | 바다·야경·맛집 일정 - SHG trip',
+    description: '부산 1박 2일 여행 코스를 찾고 있나요? 남포동 원도심 산책과 해운대 바다 여행을 비교하고, 2박 3일 가족·먹거리 일정도 살펴보세요.',
+    heading: '부산 여행 일정 고르기',
+    intro: '부산에서 1박 2일을 보낸다면 원도심과 전망대, 또는 해운대의 바다와 야경을 중심으로 일정을 골라보세요.',
+    tips: [
+      { slug: '1night-2days-oldtown', label: '1박 2일 원도심 산책', detail: '남포동과 전망대를 둘러보고 싶은 분께' },
+      { slug: '1night-2days-romance', label: '1박 2일 바다·야경', detail: '해운대와 바다 풍경을 즐기고 싶은 분께' },
+      { slug: '2nights-3days-family', label: '2박 3일 가족 여행', detail: '아이와 해변 체험을 즐기고 싶은 분께' },
+      { slug: '2nights-3days-food', label: '2박 3일 시장·맛집', detail: '돼지국밥과 시장 먹거리를 찾는 분께' },
+    ],
+    placeholder: '부산 1박 2일 바다와 맛집 위주로',
+  },
+};
+
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { region } = await params;
   const info = getRegion(region);
   if (!info) return {};
   const periods = [...new Set(getTripsByRegion(region).map((t) => periodLabel(t.nights)))].join('·');
-  const title = `${info.name} 여행 코스 추천 | ${periods} 일정 모음 - SHG trip`;
-  const description = `${info.name} ${periods} 추천 코스를 기간과 테마별로 모았습니다. 권역별 동선, 이동 수단, 계절 팁까지 한 번에 확인하세요.`;
+  const guide = cityGuides[region];
+  const title = guide?.title ?? `${info.name} 여행 코스 추천 | ${periods} 일정 모음 - SHG trip`;
+  const description = guide?.description ?? `${info.name} ${periods} 추천 코스를 기간과 테마별로 모았습니다. 권역별 동선, 이동 수단, 계절 팁까지 한 번에 확인하세요.`;
   const url = `${SITE_URL}/trips/${region}`;
   return {
     title,
@@ -39,6 +68,7 @@ export default async function RegionPage({ params }: { params: Params }) {
   const info = getRegion(region);
   const trips = getTripsByRegion(region);
   if (!info || trips.length === 0) notFound();
+  const guide = cityGuides[region];
 
   const neighbors = info.neighbors.map(getRegion).filter((r) => r != null);
   const url = `${SITE_URL}/trips/${region}`;
@@ -94,11 +124,27 @@ export default async function RegionPage({ params }: { params: Params }) {
         </h1>
         <p className="mt-4 max-w-[65ch] text-[15px] leading-relaxed text-text-2">{info.intro}</p>
 
+        {guide && (
+          <section className="mt-8 max-w-[70ch]" aria-labelledby="itinerary-guide">
+            <h2 id="itinerary-guide" className="text-[20px] font-extrabold tracking-[-0.02em] text-foreground">{guide.heading}</h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-text-2">{guide.intro}</p>
+            <ul className="mt-3 list-disc space-y-2 pl-5 text-[14px] leading-relaxed text-text-2">
+              {guide.tips.map((tip) => (
+                <li key={tip.slug}>
+                  <Link href={`/trips/${region}/${tip.slug}`} className="font-bold text-accent-weak-fg underline underline-offset-4">{tip.label}</Link>
+                  {' · '}{tip.detail}
+                </li>
+              ))}
+            </ul>
+            <a href="#create-trip" className="mt-4 inline-flex text-sm font-bold text-accent-weak-fg underline underline-offset-4">내 취향에 맞는 {info.name} 일정 만들기</a>
+          </section>
+        )}
+
         <section className="mt-10">
           <h2 className="text-[20px] font-extrabold tracking-[-0.02em] text-foreground">기간·테마별 코스</h2>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {trips.map((t) => {
-              const { totalKm, stopCount } = tripStats(t);
+              const { totalKm, stopCount, hasUnknownLeg, needsReview } = tripStats(t);
               return (
                 <li key={t.slug}>
                   <Link
@@ -113,7 +159,7 @@ export default async function RegionPage({ params }: { params: Params }) {
                     </span>
                     <span className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-text-2">{t.summary}</span>
                     <span className="mt-auto pt-3 text-[12px] font-semibold text-muted">
-                      {TRANSPORT_LABEL[t.transport]} · {stopCount}곳 · {totalKm}km
+                      {TRANSPORT_LABEL[t.transport]} · {stopCount}곳{hasUnknownLeg || needsReview ? ' · 이동 정보 확인 필요' : ` · ${totalKm}km`}
                     </span>
                   </Link>
                 </li>
@@ -149,11 +195,11 @@ export default async function RegionPage({ params }: { params: Params }) {
           </div>
         </section>
 
-        <section className="mt-12 rounded-2xl bg-accent-soft p-6">
+        <section id="create-trip" className="mt-12 rounded-2xl bg-accent-soft p-6">
           <h2 className="text-[18px] font-extrabold tracking-[-0.02em] text-foreground">원하는 코스가 없나요?</h2>
           <p className="mt-1.5 text-[14px] text-text-2">날짜와 취향을 문장으로 적으면 {info.name} 일정을 새로 짜드려요.</p>
           <div className="mt-4 max-w-[560px]">
-            <SentenceStart placeholder={`${info.name} 2박3일 맛집 위주로`} />
+            <SentenceStart placeholder={guide?.placeholder ?? `${info.name} 2박3일 맛집 위주로`} />
           </div>
         </section>
 
