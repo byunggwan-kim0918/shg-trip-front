@@ -75,6 +75,13 @@ function kindIcon(kind: string) {
   return getCategoryIcon(KIND_ICON_KEY[kind] ?? '관광');
 }
 
+const VERIFIED_LEGS = new Set([
+  '공평도시유적전시관|세광양대창',
+  '테이블플라워|영도면옥',
+  '영도면옥|하늘전망대',
+  '좌동재래시장|Haeridan-Gil',
+]);
+
 const httpsImage = (url: string | null) => (url ? url.replace(/^http:\/\//, 'https://') : null);
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
@@ -229,7 +236,7 @@ export default async function TripPage({ params }: { params: Params }) {
                       {s.move && (
                         <TransitInfo mode={legMode(s, trip.transport)} duration={s.move.minutes} distance={s.move.km} />
                       )}
-                      {!s.move && i > 0 && <p className="text-xs text-muted">이전 장소에서의 이동 시간과 거리를 확인해 주세요.</p>}
+                      {i > 0 && (!s.move || (needsReview && !VERIFIED_LEGS.has(`${d.stops[i - 1]?.name}|${s.name}`))) && <p className="text-xs text-muted">이전 장소에서의 이동 시간과 거리를 지도에서 확인해 주세요.</p>}
                       <article className="flex gap-3 rounded-[10px] bg-card-bg px-3.5 py-3">
                         <div className="min-w-0 flex-1">
                           <div className="flex items-baseline gap-2">
