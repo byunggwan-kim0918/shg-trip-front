@@ -38,5 +38,7 @@ export function tripStats(trip: CuratedTrip) {
   const stops = trip.days.flatMap((d) => d.stops);
   const km = stops.reduce((sum, s) => sum + (s.move?.km ?? 0), 0);
   const cost = stops.reduce((sum, s) => sum + (s.cost ?? 0), 0);
-  return { stopCount: stops.length, totalKm: Math.round(km), totalCost: cost };
+  const hasUnknownLeg = trip.days.some((day) => day.stops.slice(1).some((stop) => !stop.move));
+  const needsReview = ['seoul', 'busan'].includes(trip.region);
+  return { stopCount: stops.length, totalKm: Math.round(km), totalCost: cost, hasUnknownLeg, needsReview };
 }
