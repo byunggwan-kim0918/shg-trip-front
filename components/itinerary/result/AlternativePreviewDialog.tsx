@@ -164,6 +164,9 @@ export default function AlternativePreviewDialog({
   if (preview?.closedThatDay) warnings.push('이날은 쉬는 날이에요.');
   else if (outsideHours) warnings.push(`머무는 시간(${timeRange})이 영업시간을 벗어나요.`);
   if (preview?.alreadyOnDay != null) warnings.push(`${preview.alreadyOnDay}일차 일정에 이미 있는 곳이에요.`);
+  if ((preview?.nights ?? 1) > 1) warnings.push(`같은 숙소에 묵는 ${preview!.nights}박이 모두 바뀌어요.`);
+  if (preview?.blockedReason) warnings.push(preview.blockedReason);
+  const blocked = !!preview?.blockedReason;
 
   return (
     <Portal>
@@ -308,7 +311,7 @@ export default function AlternativePreviewDialog({
               ref={confirmRef}
               type="button"
               onClick={onConfirm}
-              disabled={busy}
+              disabled={busy || blocked}
               className="min-h-[44px] rounded-[10px] bg-accent px-4 py-2 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
             >
               {busy ? '바꾸는 중…' : '바꾸기'}

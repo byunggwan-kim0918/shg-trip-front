@@ -66,6 +66,15 @@ export function closedDaysLabel(facts: PlaceFacts | null | undefined): FactLabel
   return null;
 }
 
+export function regularMealLabel(facts: PlaceFacts | null | undefined): FactLabel | null {
+  if (facts?.regularMeal == null) return null;
+  return {
+    text: facts.regularMeal ? '식사 메뉴 있음' : '한 끼 식사는 별도 계획',
+    tone: 'confirmed',
+    hint: '이 장소에서 제공하는 메뉴 기준이에요. 방문일 영업시간은 따로 확인해 주세요.',
+  };
+}
+
 export function reservationLabel(facts: PlaceFacts | null | undefined): FactLabel | null {
   return facts?.reservationRequired ? { text: '예약 필요', tone: 'unknown', hint: '예약이 필요하다고 안내된 곳이에요.' } : null;
 }
@@ -96,7 +105,7 @@ export function excludeLabel(code: string): string {
 
 const LEG_MODE: Record<string, string> = {
   WALK: '도보', BUS: '버스', SUBWAY: '지하철', TRAM: '노면전차', RAIL: '열차', TRAIN: '열차', FERRY: '배',
-  AIRPLANE: '비행기', FLIGHT: '비행기', TAXI: '택시', CAR: '차', CABLE_CAR: '케이블카', GONDOLA: '곤돌라', FUNICULAR: '케이블카',
+  BICYCLE: '자전거', AIR: '비행기', CABLE: '케이블카', AIRPLANE: '비행기', FLIGHT: '비행기', TAXI: '택시', CAR: '차', CABLE_CAR: '케이블카', GONDOLA: '곤돌라', FUNICULAR: '케이블카',
 };
 
 /** "HH:mm" 현지 시각. 시간대가 붙은 ISO 문자열을 그 시간대 그대로 읽는다. */
@@ -105,9 +114,18 @@ export function clockOf(iso: string | null | undefined): string | null {
   return m ? `${m[1]}:${m[2]}` : null;
 }
 
+function transportServiceLabel(leg: RouteLeg): string {
+  if (leg.mode === 'RAIL') {
+    if (leg.routeType === 101) return leg.routeId?.startsWith('jp-rail:') ? '신칸센' : '고속열차';
+    if (leg.line?.includes('特急')) return '특급열차';
+  }
+  if (leg.mode === 'BUS' && leg.routeType === 200) return '시외·고속버스';
+  return LEG_MODE[leg.mode] ?? '이동';
+}
+
 /** 탈 것 한 토막 요약: "09:12 버스 102 · 시청 → 해운대 (25분)" */
 export function legLabel(leg: RouteLeg): string {
-  const mode = LEG_MODE[leg.mode] ?? '이동';
+  const mode = transportServiceLabel(leg);
   const line = leg.line ? ` ${leg.line}` : '';
   const stops = leg.from && leg.to ? ` · ${leg.from} → ${leg.to}` : '';
   const at = clockOf(leg.departAt);
@@ -115,29 +133,36 @@ export function legLabel(leg: RouteLeg): string {
 }
 
 /** 경로 근거 문구. 시간표로 확인한 경로만 "시간표 기준"이라고 적는다. */
-export function routeConfidenceLabel(confidence: string | null | undefined): FactLabel | null {
+export function routeConfidenceLabel(confidence: string | null | undefined, basis?: string | null): FactLabel | null {
   if (confidence === 'OFFICIAL_SCHEDULE') return { text: '공식 시간표 기준', tone: 'confirmed' };
   if (confidence === 'GTFS_SCHEDULE') return { text: '시간표 기준', tone: 'confirmed' };
-  if (confidence === 'ESTIMATED') return { text: '추정 경로', tone: 'estimated', hint: '운행일을 확정하지 못했거나 거리로 추정한 경로예요.' };
+  if (confidence === 'ESTIMATED') {
+    if (basis === 'ROAD_NETWORK') return { text: '도로·보행망 계산', tone: 'estimated' };
+    if (basis === 'UNVERIFIED_SCHEDULE') {
+      return { text: '여행일 운행 미확인', tone: 'unknown', hint: '시간표를 참고했어요. 여행일 운행 여부를 확인해 주세요.' };
+    }
+    return { text: '추정 경로', tone: 'estimated', hint: '이동시간은 출발 전 확인이 필요해요.' };
+  }
   return null;
 }
 
-/** 비용 합계 머리말. 모르는 금액이 있으면 "최소"라고 적고 예산 판단을 보류한다. */
+/** 비용 합계 머리말. 추정 금액과 미확인 항목이 있는 부분 합계를 구분한다. */
 export function costSummaryLabels(summary: CostSummary) {
   const unknownCount = summary.unknownTransportLegs + (summary.unknownPlaceCosts ?? 0);
   const incomplete = !summary.complete;
+  const confirmed = summary.transportConfirmed && summary.placeConfirmed;
   const budget: FactLabel | null = summary.overBudget === true
-    ? { text: '예산 초과', tone: 'unknown' }
+    ? { text: confirmed ? '예산 초과' : '집계액 기준 예산 초과', tone: 'unknown' }
     : summary.overBudget === false
-      ? { text: '예산 안', tone: 'confirmed' }
+      ? { text: confirmed ? '예산 안' : '추정액 기준 예산 안', tone: confirmed ? 'confirmed' : 'estimated' }
       : null;
   const missing = [
     summary.unknownPlaceCosts ? `장소 ${summary.unknownPlaceCosts}곳` : null,
     summary.unknownTransportLegs ? `이동 ${summary.unknownTransportLegs}구간` : null,
   ].filter(Boolean).join(', ');
   return {
-    total: `${incomplete ? '최소 ' : ''}${won(summary.total)}`,
-    perPerson: summary.perPerson != null ? `1인 ${incomplete ? '최소 ' : ''}${won(summary.perPerson)}` : null,
+    total: `${incomplete ? '부분 합계 ' : confirmed ? '' : '약 '}${won(summary.total)}`,
+    perPerson: summary.perPerson != null ? `1인 ${incomplete ? '부분 합계 ' : confirmed ? '' : '약 '}${won(summary.perPerson)}` : null,
     note: unknownCount > 0
       ? `금액을 모르는 ${missing}은 합계에 넣지 않았어요`
       : summary.excludes.length > 0

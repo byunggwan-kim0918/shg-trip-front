@@ -8,6 +8,8 @@ import {
   deleteItinerary,
   reorderSteps,
   deleteStep,
+  addStep,
+  moveStep,
   StepEditError,
 } from '@/lib/data/itineraryService';
 
@@ -27,10 +29,7 @@ async function refreshIfStale(e: unknown, itineraryId: number, fallback: string)
   }
 }
 
-/**
- * 백엔드 assignSlot과 같게 시간은 위치(슬롯)에 고정하고 이동한 스텝이 그 시간을 물려받는다.
- * 시간을 스텝에 붙여 옮기면 타임라인이 비단조로 보인다. 교통정보는 서버 응답이 채운다.
- */
+/** 응답 전까지 순서만 바꿔 보인다. 서버가 새 순서로 이동과 그날 시각을 다시 재 응답으로 덮는다. */
 function reorderStepsLocally(
   itinerary: Itinerary,
   dayNumber: number,
@@ -40,19 +39,11 @@ function reorderStepsLocally(
     .filter((s) => s.dayNumber === dayNumber)
     .sort((a, b) => a.stepOrder - b.stepOrder);
   const slots = daySteps.map((s) => s.stepOrder);
-  // 뮤테이션 전에 캡처해야 슬롯 시간이 섞이지 않는다.
-  const slotTimes = new Map<number, { startTime: string | null; endTime: string | null }>();
-  daySteps.forEach((s) => slotTimes.set(s.stepOrder, { startTime: s.startTime, endTime: s.endTime }));
   const newSlotById = new Map<number, number>();
   orderedStepIds.forEach((id, i) => newSlotById.set(id, slots[i]));
   return {
     ...itinerary,
-    steps: itinerary.steps.map((s) => {
-      if (!newSlotById.has(s.id)) return s;
-      const slot = newSlotById.get(s.id)!;
-      const t = slotTimes.get(slot)!;
-      return { ...s, stepOrder: slot, startTime: t.startTime, endTime: t.endTime };
-    }),
+    steps: itinerary.steps.map((s) => (newSlotById.has(s.id) ? { ...s, stepOrder: newSlotById.get(s.id)! } : s)),
   };
 }
 
@@ -109,6 +100,9 @@ interface ItineraryActions {
   /** 낙관 반영 후 서버 확정, 실패 시 스냅샷 롤백. */
   reorderStepsAction: (itineraryId: number, dayNumber: number, orderedStepIds: number[]) => Promise<void>;
   deleteStepAction: (itineraryId: number, stepId: number) => Promise<void>;
+  /** @returns 넣었으면 true. 실패 사유는 stepError로 알린다. */
+  addStepAction: (itineraryId: number, dayNumber: number, placeId: number) => Promise<boolean>;
+  moveStepAction: (itineraryId: number, stepId: number, toDay: number) => Promise<void>;
   clearStepError: () => void;
   setLoading: (loading: boolean) => void;
   setLoadingProgress: (progress: number) => void;
@@ -271,6 +265,36 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set)
       set(() => ({ currentItinerary: updated, expandedStepId: null }));
     } catch (e) {
       set({ stepError: await refreshIfStale(e, itineraryId, '일정 삭제에 실패했습니다.') });
+    } finally {
+      set({ isEditingSteps: false });
+    }
+  },
+
+  addStepAction: async (itineraryId, dayNumber, placeId) => {
+    const state = useItineraryStore.getState();
+    if (state.isEditingSteps || !state.currentItinerary) return false;
+    set({ isEditingSteps: true, stepError: null });
+    try {
+      const updated = await addStep(itineraryId, dayNumber, placeId);
+      set(() => ({ currentItinerary: updated }));
+      return true;
+    } catch (e) {
+      set({ stepError: await refreshIfStale(e, itineraryId, '장소를 넣지 못했습니다.') });
+      return false;
+    } finally {
+      set({ isEditingSteps: false });
+    }
+  },
+
+  moveStepAction: async (itineraryId, stepId, toDay) => {
+    const state = useItineraryStore.getState();
+    if (state.isEditingSteps || !state.currentItinerary) return;
+    set({ isEditingSteps: true, stepError: null });
+    try {
+      const updated = await moveStep(itineraryId, stepId, toDay);
+      set(() => ({ currentItinerary: updated, expandedStepId: null }));
+    } catch (e) {
+      set({ stepError: await refreshIfStale(e, itineraryId, '다른 날로 옮기지 못했습니다.') });
     } finally {
       set({ isEditingSteps: false });
     }

@@ -69,6 +69,10 @@ export default function StepCard({
   const rating = place?.rating;
 
   const timeRange = [step.startTime, step.endTime].filter(Boolean).join(' - ');
+  const booking = step.reservation;
+  const earliest = booking?.earliestStart.slice(0, 5);
+  const latest = booking?.latestStart?.slice(0, 5);
+
 
   return (
     <div
@@ -123,6 +127,11 @@ export default function StepCard({
 
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-2">
             {timeRange && <span className="tabular-nums">{timeRange}</span>}
+            {booking && (
+              <span className="font-semibold tabular-nums text-accent-weak-fg">
+                {latest && latest !== earliest ? `예약 시작 가능 ${earliest}–${latest}` : `고정 예약 ${earliest}`}
+              </span>
+            )}
             {place?.openingHours ? (
               <span className="inline-flex items-center gap-1 tabular-nums" title={place.openingHours}>
                 <Clock size={10} className="shrink-0" aria-hidden="true" />
@@ -156,6 +165,16 @@ export default function StepCard({
               </button>
             )}
           </div>
+
+          {step.mealBreaks?.map((meal) => (
+            <p key={meal.meal} className="mt-1 text-xs leading-relaxed text-text-2">
+              <span className="font-semibold tabular-nums">
+                {meal.startTime}–{meal.endTime} {meal.meal === 'LUNCH' ? '점심' : '저녁'}
+              </span>
+              {' · '}{meal.setting === 'INSIDE_FACILITY' ? '시설 안' : `${meal.location} 환승 대기`}
+              {' · '}식당·비용 미확인
+            </p>
+          ))}
 
           {step.userNotes && step.userNotes.trim().length > 0 && (
             <p className="mt-1.5 rounded-lg bg-surface-3 px-2 py-1 text-xs text-text-2">{step.userNotes}</p>

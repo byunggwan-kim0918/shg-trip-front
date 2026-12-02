@@ -37,17 +37,21 @@ export default function TransitInfo({ mode, duration, distance, estimated = fals
   const IconComponent = getTransportIcon(mode);
   const isUnrealistic = isUnrealisticLeg(mode, distance);
   const fare = fareLabel(route?.fare);
-  const confidence = routeConfidenceLabel(route?.confidence);
+  const confidence = routeConfidenceLabel(route?.confidence, route?.basis);
+  const estimatedReason = route?.status === 'NOT_COVERED' ? '경로 데이터 미지원'
+    : route?.status === 'UNAVAILABLE' ? '경로 조회 미완료' : null;
   // 걷기만 있는 경로는 펼쳐 볼 것이 없다.
   const rides = route?.legs.filter((l) => l.mode !== 'WALK') ?? [];
+  const unknownService = estimated && rides.length === 0 && ['BUS', 'TRAIN', 'SUBWAY'].includes(mode);
+  const modeLabel = unknownService ? '대중교통으로' : MODE_LABEL[mode] ?? '이동';
 
   return (
     <div className="py-2 pl-1 text-xs font-semibold text-muted-2">
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       {React.createElement(IconComponent, { size: 15, 'aria-hidden': 'true' })}
       {duration != null && distance != null ? (
-        <span className="tabular-nums" title={estimated ? '노선·시간표가 아닌 거리로 추정한 시간이에요' : undefined}>
-          {MODE_LABEL[mode] ?? '이동'} {estimated ? '약 ' : ''}{formatDuration(duration)} · {distance.toFixed(1)}km
+        <span className="tabular-nums" title={estimated ? confidence?.hint ?? '이동시간을 추정했어요' : undefined}>
+          {modeLabel} {estimated ? '약 ' : ''}{formatDuration(duration)} · {distance.toFixed(1)}km
         </span>
       ) : (
         <>
@@ -55,6 +59,7 @@ export default function TransitInfo({ mode, duration, distance, estimated = fals
           {distance != null && <span className="tabular-nums">{distance.toFixed(1)}km</span>}
         </>
       )}
+      {unknownService && <span>승차·환승 시간표 미확인</span>}
       {isUnrealistic && (
         <span
           className="inline-flex items-center gap-1 text-warn-fg"
@@ -67,6 +72,7 @@ export default function TransitInfo({ mode, duration, distance, estimated = fals
       {route?.unreachable && <span className="text-warn-fg">그 시각엔 갈 수 없어요</span>}
       {fare && <FactChip label={fare} />}
       {confidence && <FactChip label={confidence} />}
+      {estimatedReason && <span className="text-warn-fg">{estimatedReason}</span>}
       {route && route.transfers != null && route.transfers > 0 && <span>환승 {route.transfers}회</span>}
       {rides.length > 0 && (
         <button

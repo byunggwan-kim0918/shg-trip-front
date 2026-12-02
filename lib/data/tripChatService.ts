@@ -69,3 +69,7 @@ export function cancelTripChatEdit(id: string, expectedVersion: number): Promise
 export function confirmTripChat(id: string, expectedVersion: number): Promise<TripChat> {
   return post<TripChat>(`/api/trip-chats/${id}/confirm`, { expectedVersion });
 }
+
+export function continueItineraryChat(itineraryId: number): Promise<TripChat> {
+  return post<TripChat>(`/api/trip-chats/from-itinerary/${itineraryId}`, {});
+}

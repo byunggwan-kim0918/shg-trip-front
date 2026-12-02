@@ -22,6 +22,7 @@ export interface PlaceFacts {
   /** 한 사람 한 끼 추정(원) */
   mealWon: number | null;
   reservationRequired: boolean | null;
+  regularMeal?: boolean | null;
   sources: Array<{ field: string; kind: string; url: string | null; observedAt: string | null; status: FactStatus }>;
 }
 
@@ -42,6 +43,8 @@ export interface RouteFare {
 
 /** 백엔드 TransportRoute.Leg. 시각은 현지 시간대가 붙은 ISO-8601이다. */
 export interface RouteLeg {
+  routeType?: number | null;
+  routeId?: string | null;
   mode: string;
   line: string | null;
   operator: string | null;
@@ -61,8 +64,10 @@ export interface RouteLeg {
 export interface TransportRoute {
   /** OFFICIAL_SCHEDULE·GTFS_SCHEDULE·ESTIMATED·UNAVAILABLE */
   confidence: string;
+  basis?: string | null;
   status: string;
   provider: string | null;
+  note?: string | null;
   departAt: string | null;
   arriveAt: string | null;
   waitMinutes: number | null;
@@ -91,6 +96,34 @@ export interface CostSummary {
   excludes: string[];
   transportConfirmed: boolean;
   placeConfirmed?: boolean;
+}
+
+export interface BudgetCosts {
+  lodging: number;
+  meals: number;
+  visits: number;
+  transport: number;
+  confirmed: number;
+  estimated: number;
+  unknown: number;
+}
+
+export type BudgetAssessment =
+  | 'CONFIRMED_OVER'
+  | 'ESTIMATED_OVER'
+  | 'UNKNOWN_REMAINS'
+  | 'ESTIMATED_WITHIN'
+  | 'CONFIRMED_WITHIN';
+
+export interface BudgetComparison {
+  policy: 'CAP' | 'TARGET' | null;
+  current: BudgetCosts;
+  option: {
+    removed: Array<{ placeId: number; day: number; name: string }>;
+    projected: BudgetCosts;
+  } | null;
+  assessment?: BudgetAssessment;
+  optionAssessment?: BudgetAssessment | null;
 }
 
 /** 백엔드 Itinerary status enum 값 */
@@ -164,6 +197,22 @@ export interface ItineraryStep {
   transportationRoute?: TransportRoute | null;
   /** 장소 비용 근거. UNKNOWN이면 estimatedCost가 비어 있다. 과거 일정은 없다. */
   costBasis?: CostBasis | null;
+  /** 숙소·공항·역. 순서를 바꾸거나 다른 날로 옮길 수 없다. */
+  fixed?: boolean;
+  reservation?: {
+    date: string;
+    earliestStart: string;
+    latestStart: string | null;
+    durationMinutes: number | null;
+  } | null;
+  mealBreaks?: {
+    meal: 'LUNCH' | 'DINNER';
+    setting: 'INSIDE_FACILITY' | 'STATION_TRANSFER';
+    startTime: string;
+    endTime: string;
+    location: string;
+    costBasis: 'UNKNOWN';
+  }[];
 }
 
 /** 백엔드 AlternativePreviewResponse.Leg. 다시 잰 구간은 직선거리 기준 추정이다. */
@@ -189,6 +238,10 @@ export interface AlternativePreview {
   alreadyOnDay: number | null;
   resolvedNotices: string[];
   newNotices: string[];
+  /** 바꾸면 그날 들어갈 수 없는 곳이 생겨 적용되지 않는 이유. 바꿀 수 있으면 null. */
+  blockedReason: string | null;
+  /** 숙소면 함께 바뀌는 연박 밤 수. 숙소가 아니면 1. */
+  nights: number;
 }
 
 /** 백엔드 ItineraryResponse */
@@ -215,6 +268,7 @@ export interface Itinerary {
   storyStatus?: StoryStatus | null;
   /** 서버가 근거별로 나눠 센 비용 합계. 공유 응답·과거 응답에도 있다. */
   costSummary?: CostSummary | null;
+  budgetComparison?: BudgetComparison | null;
 }
 
 /** 백엔드 ItinerarySummaryResponse (목록용) */

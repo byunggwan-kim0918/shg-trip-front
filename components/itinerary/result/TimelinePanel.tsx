@@ -22,11 +22,12 @@ import {
 import type { AlternativeOption, DayGroup, Itinerary, ItineraryStep } from '@/lib/types/itinerary';
 import { groupStepsByDay } from '@/lib/types/itinerary';
 import { useItineraryStore } from '@/lib/stores/useItineraryStore';
-import { formatDuration, isIntercityMode } from '@/lib/utils/format';
+import { formatBudget, formatDuration, isIntercityMode } from '@/lib/utils/format';
 import { displayName } from '@/lib/utils/placeName';
 import { parseQualityNotices } from '@/lib/utils/qualityNotices';
 import StepCard from './StepCard';
 import SortableStepCard from './SortableStepCard';
+import AddPlacePanel from './AddPlacePanel';
 import TransitInfo, { MODE_LABEL } from './TransitInfo';
 import QualityNotices from './QualityNotices';
 import AlternativePreviewDialog from './AlternativePreviewDialog';
@@ -47,7 +48,7 @@ interface TimelinePanelProps {
   editMode?: boolean;
   /** 상위(ResultLayout)가 ConfirmModal로 처리한다. */
   onRequestDeleteStep?: (step: ItineraryStep) => void;
-  /** 공유 공개 뷰·확정된 일정. 대안 선택·편집 힌트를 끄고 StepCard를 readOnly로 그린다. */
+  /** 공유 공개 뷰. 대안 선택·편집 힌트를 끄고 StepCard를 readOnly로 그린다. */
   readOnly?: boolean;
   /** 걸린 Day 탭에는 점을, 선택된 Day에는 그날 항목을 보인다.
    *  공유 공개 뷰는 보는 사람이 고칠 수 없는 정보라 넘기지 않는다. */
@@ -96,7 +97,8 @@ export default function TimelinePanel({
 }: TimelinePanelProps) {
   // alternativeError는 ResultLayout의 Toast에서 표시하므로 여기선 구독하지 않는다.
   const { expandedStepId, toggleExpandStep, selectAlternativeStep, isSelectingAlternative,
-    clearAlternativeError, reportAlternativeError, reorderStepsAction, isEditingSteps } = useItineraryStore();
+    clearAlternativeError, reportAlternativeError, reorderStepsAction, addStepAction, moveStepAction,
+    isEditingSteps } = useItineraryStore();
   const [pendingSwap, setPendingSwap] = useState<{ stepId: number; alternativeId: number } | null>(null);
   const swapStepCardRef = useRef<HTMLElement | null>(null);
   const dayGroups: DayGroup[] = groupStepsByDay(itinerary.steps);
@@ -170,6 +172,7 @@ export default function TimelinePanel({
   const totalDistanceKm = currentGroup.steps.reduce((sum, s) => sum + (s.transportationDistance ?? 0), 0);
   const totalTransitMin = currentGroup.steps.reduce((sum, s) => sum + (s.transportationDuration ?? 0), 0);
   const dateLabel = dayDateLabel(itinerary.startDate, currentGroup.dayNumber);
+  const dayCost = itinerary.costSummary?.days.find((d) => d.dayNumber === currentGroup.dayNumber) ?? null;
   const { items: noticeItems, days: warnDays } = parseQualityNotices(qualityNotices);
   // 일차를 못 읽은 원문은 어느 날에 속하는지 모르므로 모든 Day에 보인다.
   const dayNotices = noticeItems.filter((n) => n.day === currentGroup.dayNumber || n.day == null);
@@ -222,6 +225,16 @@ export default function TimelinePanel({
                 <span>이동 {formatDuration(totalTransitMin)}</span>
               </>
             )}
+            {dayCost && (dayCost.transportCost > 0 || dayCost.unknownTransportLegs > 0) && (
+              <>
+                <span className="h-[3px] w-[3px] rounded-full bg-muted-2" />
+                <span className="tabular-nums">
+                  {dayCost.transportCost > 0 ? `교통비 ${formatBudget(dayCost.transportCost)}원` : '교통비'}
+                  {dayCost.unknownTransportLegs > 0
+                    && `${dayCost.transportCost > 0 ? ' +' : ''} 요금 모르는 ${dayCost.unknownTransportLegs}구간`}
+                </span>
+              </>
+            )}
             {/* 백엔드가 직선거리에 도로 계수를 곱해 거리·시간을 계산한다. 실제 경로 엔진이 없다. */}
             <span className="text-xs font-medium text-muted-2">직선거리 기준 추정</span>
           </>
@@ -234,7 +247,7 @@ export default function TimelinePanel({
         )}
         {editMode && !readOnly && (
           <span className="ml-auto inline-flex items-center gap-1.5 text-xs font-semibold text-accent-weak-fg">
-            <GripVertical size={13} aria-hidden="true" /> 끌어서 순서 변경 · 휴지통으로 삭제 · 숙소·공항은 자리 고정
+            <GripVertical size={13} aria-hidden="true" /> 끌어서 순서 변경 · 다른 날로 옮기기 · 휴지통으로 삭제 · 숙소·공항은 자리 고정
           </span>
         )}
       </div>
@@ -259,9 +272,20 @@ export default function TimelinePanel({
                 disabled={isEditingSteps}
                 deletable={currentGroup.steps.length > 1}
                 onRequestDelete={() => onRequestDeleteStep?.(step)}
+                moveDays={currentGroup.steps.length > 1
+                  ? dayGroups.map((g) => g.dayNumber).filter((d) => d !== currentGroup.dayNumber) : []}
+                onMove={(toDay) => moveStepAction(itinerary.id, step.id, toDay)}
               />
             ))}
           </SortableContext>
+          <AddPlacePanel
+            key={currentGroup.dayNumber}
+            dayNumber={currentGroup.dayNumber}
+            steps={currentGroup.steps}
+            placeIds={itinerary.steps.flatMap((s) => (s.place ? [s.place.id] : []))}
+            disabled={isEditingSteps}
+            onAdd={(placeId) => addStepAction(itinerary.id, currentGroup.dayNumber, placeId)}
+          />
         </DndContext>
       ) : (
       <div>

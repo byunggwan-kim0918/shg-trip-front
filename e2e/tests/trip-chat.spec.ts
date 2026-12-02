@@ -217,6 +217,26 @@ test.describe('trip chat input', () => {
     expect(api.answerCalls()[0].body).toMatchObject({ questionId: 'fix:dates_missing', text: '11월 13일(금)부터 15일(일)까지' });
   });
 
+  test('지정한 방문 날짜와 시각을 보완해 일정 생성을 재개한다', async ({ page }) => {
+    const fix = {
+      questionId: 'fix:visit_time', slot: 'ANCHORS', title: '호수 방문 시간을 확인해 주세요.',
+      description: '일정표의 장소명과 현지 날짜·시각을 입력해 주세요.',
+      placeholder: '장소명 | YYYY-MM-DD | HH:mm | 체류시간(분)', examples: [],
+    };
+    const api = await mockTripChat(page, {
+      current: chat({ version: 4, status: 'REVIEW', question: null, summary: { rows: ROWS, fixes: [fix], ready: false } }),
+      answer: () => ok(chat({ version: 5, status: 'REVIEW', question: null, summary: { rows: ROWS, fixes: [], ready: true } })),
+    });
+    await page.goto('/app/trips/new');
+    const generate = page.getByRole('button', { name: /이 내용으로 일정 만들기/ });
+    await expect(generate).toBeDisabled();
+    const answer = '호수 | 2027-03-18 | 16:00 | 60';
+    await page.getByPlaceholder(fix.placeholder).fill(answer);
+    await page.getByRole('button', { name: '보내기', exact: true }).click();
+    await expect(generate).toBeEnabled();
+    expect(api.answerCalls()[0].body).toMatchObject({ questionId: fix.questionId, text: answer });
+  });
+
   test('긴 한국어 답이 줄바꿈되고 화면이 가로로 넘치지 않는다', async ({ page }) => {
     await mockTripChat(page, {
       current: chat({ version: 3, question: MOOD, back: 'CITY', lastExchange: { question: '어디로 떠나볼까요?', answer: LONG_ANSWER } }),
@@ -255,10 +275,14 @@ test.describe('trip chat input', () => {
       answer: (body) => ok(chat({ version: 2, question: MOOD, back: 'CITY',
         lastExchange: { question: '어디로 떠나볼까요?', answer: body.text }, history: [{ question: '어디로 떠나볼까요?', answer: body.text }] })),
     });
+    // 회원은 랜딩에서 여행함으로 이동한다. 실제 랜딩 입력은 비회원 브라우저로 검증한다.
+    await page.context().clearCookies({ name: '__session' });
     await page.goto('/');
-    await page.evaluate((s) => sessionStorage.setItem('shg.newTripSentence', s), sentence);
-    await page.goto('/app/trips/new');
+    const landing = page.getByRole('textbox', { name: '여행 문장 입력' });
+    await landing.fill(sentence);
+    await landing.press('Enter');
 
+    await expect(page).toHaveURL(/\/app\/trips\/new/);
     await expect(page.getByRole('heading', { name: '이번 여행에서 뭘 하고 싶어요?' })).toBeVisible();
     expect(api.answerCalls()).toHaveLength(1);
     expect(api.answerCalls()[0].body).toMatchObject({ questionId: 'q-city', kind: 'text', text: sentence });

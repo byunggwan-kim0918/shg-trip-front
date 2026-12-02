@@ -1,4 +1,5 @@
 import { AlertCircle, RotateCcw } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 interface Props {
   title?: string;
@@ -10,6 +11,7 @@ interface Props {
   secondaryLabel?: string;
   onSecondary?: () => void;
   className?: string;
+  children?: ReactNode;
 }
 
 export default function ErrorState({
@@ -21,6 +23,7 @@ export default function ErrorState({
   secondaryLabel,
   onSecondary,
   className = '',
+  children,
 }: Props) {
   return (
     <div
@@ -31,6 +34,7 @@ export default function ErrorState({
       </div>
       <div className="text-[17px] font-extrabold tracking-[-0.02em] text-foreground">{title}</div>
       <div className="mt-2 text-[13px] leading-relaxed text-muted">{description}</div>
+      {children}
       <div className="mt-5 flex justify-center gap-2.5">
         {onRetry && (
           <button

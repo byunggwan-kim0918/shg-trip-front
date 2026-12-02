@@ -1,7 +1,7 @@
-import { DoorClosed, CalendarX, Phone, Globe, Ticket, BookmarkCheck } from 'lucide-react';
+import { DoorClosed, CalendarX, Phone, Globe, Ticket, Utensils, BookmarkCheck } from 'lucide-react';
 import type { ItineraryStep } from '@/lib/types/itinerary';
 import {
-  closedDaysLabel, lastEntryLabel, placeCostLabel, reservationLabel,
+  closedDaysLabel, lastEntryLabel, placeCostLabel, regularMealLabel, reservationLabel,
 } from '@/lib/itinerary/factLabels';
 import FactChip from './FactChip';
 
@@ -12,15 +12,17 @@ export default function PlaceFactsLine({ step }: { step: ItineraryStep }) {
   const cost = placeCostLabel(step);
   const entry = lastEntryLabel(facts);
   const closed = closedDaysLabel(facts);
+  const meal = regularMealLabel(facts);
   const reservation = reservationLabel(facts);
   const website = place?.websiteUrl && /^https?:\/\//.test(place.websiteUrl) ? place.websiteUrl : null;
-  if (!cost && !entry && !closed && !reservation && !website && !place?.phone) return null;
+  if (!cost && !entry && !closed && !reservation && !meal && !website && !place?.phone) return null;
 
   return (
     <>
       {cost && <FactChip label={cost} icon={<Ticket size={10} className="shrink-0" aria-hidden="true" />} />}
       {entry && <FactChip label={entry} icon={<DoorClosed size={10} className="shrink-0" aria-hidden="true" />} />}
       {closed && <FactChip label={closed} icon={<CalendarX size={10} className="shrink-0" aria-hidden="true" />} />}
+      {meal && <FactChip label={meal} icon={<Utensils size={10} className="shrink-0" aria-hidden="true" />} />}
       {reservation && <FactChip label={reservation} icon={<BookmarkCheck size={10} className="shrink-0" aria-hidden="true" />} />}
       {website && (
         <a
