@@ -80,6 +80,7 @@ export interface TransportRoute {
 
 /** 백엔드 ItineraryResponse.CostSummary. 모르는 금액은 0원으로 더하지 않고 따로 센다. */
 export interface CostSummary {
+  accessFares?: Array<{ dayNumber: number; placeId: number; mode: string; fare: RouteFare }>;
   placeCost: number;
   transportCost: number;
   unknownTransportLegs: number;

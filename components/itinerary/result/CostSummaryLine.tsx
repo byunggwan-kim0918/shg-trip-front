@@ -1,5 +1,5 @@
 import type { CostSummary } from '@/lib/types/itinerary';
-import { costSummaryLabels } from '@/lib/itinerary/factLabels';
+import { accessFareLabel, costSummaryLabels } from '@/lib/itinerary/factLabels';
 import { formatBudget } from '@/lib/utils/format';
 
 /**
@@ -23,6 +23,11 @@ export default function CostSummaryLine({ summary, budget }: { summary: CostSumm
         )}
       </span>
       <span className="mt-1 block text-xs font-normal text-muted-2">{labels.note}</span>
+      {summary.accessFares?.map(({ dayNumber, placeId, mode, fare }, index) => (
+        <span key={`${dayNumber}-${placeId}-${index}`} className="mt-1 block text-xs font-normal text-muted-2">
+          {dayNumber}일차 {accessFareLabel(mode, fare)}
+        </span>
+      ))}
     </>
   );
 }

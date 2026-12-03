@@ -114,6 +114,14 @@ export function clockOf(iso: string | null | undefined): string | null {
   return m ? `${m[1]}:${m[2]}` : null;
 }
 
+export function accessFareLabel(mode: string, fare: RouteFare): string {
+  const ticket = (LEG_MODE[mode] ?? '시설 교통') + ' 왕복';
+  if (fare.totalWon == null) return ticket + ' 추가 요금 미확인 · 합계에서 제외';
+  const local = fare.total != null && fare.currency && fare.currency !== 'KRW'
+    ? ` (${fare.total.toLocaleString('ko-KR')} ${fare.currency})` : '';
+  return `${ticket} 성인 ${fare.units}명 기준 약 ${won(fare.totalWon)}${local} 포함 · 이용 여부와 운행 확인 필요`;
+}
+
 function transportServiceLabel(leg: RouteLeg): string {
   if (leg.mode === 'RAIL') {
     if (leg.routeType === 101) return leg.routeId?.startsWith('jp-rail:') ? '신칸센' : '고속열차';

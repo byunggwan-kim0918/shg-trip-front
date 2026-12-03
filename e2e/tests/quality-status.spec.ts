@@ -151,6 +151,22 @@ test.describe('quality status', () => {
     expect(Math.abs(Number(params.get('lng')))).toBeCloseTo(180);
   });
 
+  test('시설 왕복권은 성인 추정액과 합계에서 빠진 미확인 요금을 구분한다', async ({ page }) => {
+    const detail = itinerary([], PORK);
+    detail.costSummary = {
+      total: 70240, transportCost: 30240, placeCost: 40000, complete: false, unknownTransportLegs: 1,
+      travellers: 2, perPerson: 35120, days: [], excludes: [], transportConfirmed: false, overBudget: null,
+      accessFares: [
+        { dayNumber: 1, placeId: 11, mode: 'GONDOLA', fare: { units: 2, total: 3600, totalWon: 30240, currency: 'JPY' } },
+        { dayNumber: 2, placeId: 13, mode: 'FERRY', fare: { totalWon: null } },
+      ],
+    };
+    await mockApis(page, { detail });
+    await page.goto(`/app/trips/${ID}`);
+    await expect(page.getByText(/곤돌라 왕복 성인 2명 기준 약 30,240원.*3,600 JPY/).first()).toBeVisible();
+    await expect(page.getByText(/배 왕복 추가 요금 미확인 · 합계에서 제외/).first()).toBeVisible();
+  });
+
   test('현재 비용과 선택 방문 조정안을 비교한 뒤 편집을 열 수 있다', async ({ page }) => {
     await mockApis(page, { detail: {
       ...itinerary([], PORK),
