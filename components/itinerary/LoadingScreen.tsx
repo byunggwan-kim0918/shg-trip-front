@@ -9,6 +9,7 @@ import { archiveTripChat } from '@/lib/data/tripChatService';
 import { isEnrichValidationError, enrichErrorFocus } from '@/lib/constants/enrichErrors';
 import { ACTIVE_CHAT_KEY, ACTIVE_JOB_KEY, NEW_TRIP_JOB_KEY } from '@/lib/constants/newTrip';
 import ErrorState from '@/components/common/ErrorState';
+import ConditionalConnections, { type ConditionalConnection } from './ConditionalConnections';
 import { ROUTES } from '@/lib/routes';
 import { loginHrefFor } from '@/components/auth/GuestLoginLink';
 import { displayName } from '@/lib/utils/placeName';
@@ -142,6 +143,7 @@ export default function LoadingScreen() {
   const [error, setError] = useState<string | null>(null);
   // "조건 수정"으로 돌아갈 때 강조할 항목을 정한다(UNREALISTIC_BUDGET 등).
   const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [conditionalConnections, setConditionalConnections] = useState<ConditionalConnection[]>([]);
   const [streamedDays, setStreamedDays] = useState<Record<number, StreamStep[]>>({});
   const [visible, setVisible] = useState(false);
   const [fadeOut, setFadeOut] = useState(false);
@@ -315,13 +317,14 @@ export default function LoadingScreen() {
       completedRef.current = true;
       clearStallTimer();
       eventSource.close();
-      let payload: { message?: string; errorCode?: string } | null = null;
+      let payload: { message?: string; errorCode?: string; conditionalConnections?: ConditionalConnection[] } | null = null;
       try {
         const raw = (e as MessageEvent).data;
         if (raw) payload = JSON.parse(raw);
       } catch { /* 본문이 JSON이 아니면 기본 문구 */ }
       setError(payload?.message ?? '일정 생성 중 오류가 발생했습니다.');
       setErrorCode(payload?.errorCode ?? null);
+      setConditionalConnections(Array.isArray(payload?.conditionalConnections) ? payload.conditionalConnections : []);
       // 서버가 작업을 모르면(재배포·만료) 이미 저장됐을 수 있어 목록으로 안내한다.
       if (payload?.errorCode === 'PLANNING_006') setLostJob(true);
       if (payload?.errorCode === 'PLANNING_011') {
@@ -369,23 +372,27 @@ export default function LoadingScreen() {
   }
 
   if (error) {
-    // 차단·쿼터 초과(PLANNING_003/004)와 미차감 한도에 닿은 거부는 재시도해도 소용없어 "확인"만 둔다.
+    // 생성 제한 중에도 품질 거부 사유를 보고 여행 조건을 수정할 수 있다.
     const isBlocked = errorCode === 'PLANNING_003' || errorCode === 'PLANNING_004' || retryBlocked === true;
     const guestQuotaUsed = errorCode === 'PLANNING_004';
     // 입력 검증 실패는 "조건 수정"으로 해당 항목을, 그 외는 "다시 시도"로 확인 화면을 연다. 대화 내용은 서버에 남아 있다.
     const isValidationError = isEnrichValidationError(errorCode);
     const focus = isValidationError ? enrichErrorFocus(errorCode) : null;
+    const hasReview = conditionalConnections.length > 0;
     return (
       <div className="flex min-h-[65vh] items-center justify-center px-4">
         <ErrorState
           className="w-full max-w-sm"
+          title={hasReview ? '교통 확인이 필요한 검토안' : undefined}
           description={error}
           errorCode={errorCode ?? undefined}
-          retryLabel={isValidationError ? '조건 수정' : '다시 시도'}
-          onRetry={isBlocked || retryBlocked === null ? undefined : () => router.push(`${ROUTES.newTrip}${focus ? `?focus=${focus.toLowerCase()}` : ''}`)}
+          retryLabel={isValidationError || errorCode === 'PLANNING_011' ? '조건 수정' : '다시 시도'}
+          onRetry={errorCode !== 'PLANNING_011' && (isBlocked || retryBlocked === null) ? undefined : () => router.push(`${ROUTES.newTrip}${focus ? `?focus=${focus.toLowerCase()}` : ''}`)}
           secondaryLabel={guestQuotaUsed ? '로그인하고 계속하기' : isBlocked ? '확인' : lostJob ? '내 여행 보기' : '처음으로'}
           onSecondary={() => router.push(guestQuotaUsed ? loginHrefFor(ROUTES.newTrip) : ROUTES.trips)}
-        />
+        >
+          {hasReview && <ConditionalConnections connections={conditionalConnections} />}
+        </ErrorState>
       </div>
     );
   }

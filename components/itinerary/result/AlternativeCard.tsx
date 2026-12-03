@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Star } from 'lucide-react';
 import type { AlternativeOption } from '@/lib/types/itinerary';
+import { placeCostLabel } from '@/lib/itinerary/factLabels';
 import { proxyImageUrl } from '@/lib/utils/imageUrl';
 import { displayName, originalName, originalNameLang } from '@/lib/utils/placeName';
 import ImageCredit from '@/components/common/ImageCredit';
@@ -16,6 +17,7 @@ interface AlternativeCardProps {
 
 export default function AlternativeCard({ alternative, isSelected, onSelect }: AlternativeCardProps) {
   const { place } = alternative;
+  const cost = placeCostLabel(alternative);
   const title = displayName(place);
   const original = originalName(place);
   const img = proxyImageUrl(place.imageUrl);
@@ -52,8 +54,8 @@ export default function AlternativeCard({ alternative, isSelected, onSelect }: A
                 <span className="tabular-nums">{place.rating}</span>
               </span>
             )}
-            {place.rating != null && alternative.estimatedCost != null && ' · '}
-            {alternative.estimatedCost != null && `${alternative.estimatedCost.toLocaleString()}원`}
+            {place.rating != null && cost && ' · '}
+            {cost && <span title={cost.hint}>{cost.text}</span>}
           </span>
         </span>
       </button>

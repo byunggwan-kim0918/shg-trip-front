@@ -71,6 +71,7 @@ export const TRANSPORT_ICON_MAP: Record<string, LucideIcon> = {
   BIKE: Bike,
   FLIGHT: Plane,
   DRIVE: Car,
+  FERRY: Ship,
 };
 
 export const THEME_ICON_MAP: Record<string, LucideIcon> = {

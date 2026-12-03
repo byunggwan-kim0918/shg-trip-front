@@ -46,7 +46,7 @@ function startRequestFor(sentence: string | null): string {
   }
 }
 
-function clearStart() {
+export function clearTripChatStart() {
   try {
     sessionStorage.removeItem(START_KEY);
     sessionStorage.removeItem(NEW_TRIP_SENTENCE_KEY);
@@ -109,7 +109,7 @@ export function useTripChat() {
             text: sentence, display: sentence,
           });
         } else {
-          clearStart();
+          clearTripChatStart();
         }
       } catch (e) {
         dispatch({ type: 'loadFailed', message: e instanceof Error ? e.message : '대화를 불러오지 못했어요.' });
@@ -120,7 +120,7 @@ export function useTripChat() {
   // 첫 답이 어느 경로로든 반영되면 랜딩 문장은 끝났다. 남기면 다음 "새 여행"이 같은 문장을 다시 보낸다.
   const answeredCount = state.chat?.history.length ?? 0;
   useEffect(() => {
-    if (answeredCount > 0) clearStart();
+    if (answeredCount > 0) clearTripChatStart();
   }, [answeredCount]);
 
   // 다른 탭에서 보낸 답이나 새로고침 전에 보낸 답을 정리하는 중이면 끝날 때까지 다시 불러온다.
@@ -180,7 +180,7 @@ export function useTripChat() {
   const restart = useCallback(async () => {
     const chat = await mutate(async () => {
       await archiveTripChat();
-      clearStart();
+      clearTripChatStart();
       return startTripChat(newId());
     });
     if (chat) setResumed(false);

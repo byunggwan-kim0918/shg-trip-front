@@ -26,7 +26,7 @@ const GALBI = place(14, '해운대 암소갈비', KOREAN, 35.162, 129.165);
 function step(id: number, day: number, order: number, start: string, end: string, p: Json, alternatives: Json[] = []): Json {
   return {
     id, stepOrder: order, dayNumber: day, startTime: start, endTime: end, place: p,
-    transportationMode: order === 1 ? null : 'CAR', transportationDuration: order === 1 ? null : 12,
+    transportationMode: order === 1 ? null : order === 2 ? 'BUS' : 'CAR', transportationDuration: order === 1 ? null : 12,
     transportationDistance: order === 1 ? null : 4.2, transportationCost: null,
     notes: '설명', userNotes: null, estimatedCost: 10000, alternatives, travelEstimated: order !== 1,
   };
@@ -71,13 +71,13 @@ async function mockApis(page: Page, opts: { detail?: Json; list?: Json[] } = {})
     route.fulfill(ok(itinerary([TRIP_NOTICE], GALBI))));
   await page.route(`**/api/proxy/itineraries/${ID}/steps/4/alternatives/41/preview`, (route: Route) => route.fulfill(ok({
     incoming: null, outgoing: null, costBefore: 10000, costAfter: 30000, openAtTime: null, closedThatDay: false,
-    alreadyOnDay: null, resolvedNotices: [DAY2_NOTICE], newNotices: [],
+    alreadyOnDay: null, resolvedNotices: [DAY2_NOTICE], newNotices: [], blockedReason: null, nights: 1,
   })));
 }
 
 async function mockQuota(page: Page, unbilledUsed: number) {
   await page.route('**/api/proxy/itineraries/generation-quota', (route: Route) => route.fulfill(ok({
-    used: 1, limit: 5, resetAt: '2026-12-14T14:05:55+09:00', blockedUntil: null,
+    guest: true, used: 1, limit: 5, remaining: 4, resetAt: '2026-12-14T14:05:55+09:00', blockedUntil: null,
     unbilledUsed, unbilledLimit: 3, unbilledResetAt: '2026-11-15T14:07:24+09:00',
   })));
 }
@@ -99,19 +99,136 @@ async function mockReviewChat(page: Page) {
 }
 
 /** 생성 화면이 막 시작한 작업에 붙자마자 서버가 관문 거부를 보낸 상황. */
-async function openRejectedGeneration(page: Page) {
+async function openRejectedGeneration(page: Page, conditional = false) {
   await page.addInitScript(() => {
     sessionStorage.setItem('shg.newTripJob', JSON.stringify({ jobId: 'job-rejected', days: 2, chatId: null }));
   });
   await page.route('**/api/proxy/itineraries/generate/job-rejected/stream', (route: Route) => route.fulfill({
     status: 200, contentType: 'text/event-stream',
-    body: 'event: error\ndata: {"errorCode":"PLANNING_011","status":"error","message":"마지막 날 출발 시각까지 공항·역에 닿는 일정을 만들 수 없어 저장하지 않았어요. 출발 시간을 확인한 뒤 다시 만들어 주세요. 30일 생성 횟수는 차감되지 않았어요."}\n\n',
+    body: `event: error\ndata: ${JSON.stringify({
+      errorCode: 'PLANNING_011',
+      status: 'error',
+      message: '마지막 날 출발 시각까지 공항·역에 닿는 일정을 만들 수 없어 저장하지 않았어요. 출발 시간을 확인한 뒤 다시 만들어 주세요. 생성 횟수는 차감되지 않았어요.',
+      conditionalConnections: conditional ? [{
+        evidence: 'TIMETABLE_UNVERIFIED', date: '2027-06-01', from: '교통 거점 숙소', to: '출발 공항',
+        proposedArrival: '08:20', latestArrival: '09:00', departure: true,
+      }] : undefined,
+    })}\n\n`,
   }));
   await page.goto('/app/trips/generating');
   await expect(page.getByText(/출발 시간을 확인한 뒤 다시 만들어 주세요/)).toBeVisible();
 }
 
 test.describe('quality status', () => {
+  test('저장 일정의 후속 상담은 남은 랜딩 문장 대신 현재 상담을 연다', async ({ page }) => {
+    await mockApis(page);
+    await mockReviewChat(page);
+    await mockQuota(page, 0);
+    await page.goto(`/app/trips/${ID}`);
+    await page.evaluate(() => sessionStorage.setItem('shg.newTripSentence', '이전 여행'));
+    const forked = page.waitForRequest(req => req.method() === 'POST'
+      && req.url().endsWith(`/trip-chats/from-itinerary/${ID}`));
+    await page.getByRole('button', { name: '새 일정안 상담' }).click();
+    await forked;
+    await expect(page).toHaveURL(/\/trips?\/new/);
+    expect(await page.evaluate(() => sessionStorage.getItem('shg.newTripSentence'))).toBeNull();
+  });
+
+  test('적도에서 날짜변경선을 건너는 날은 두 방문지 사이에서 주변 장소를 찾는다', async ({ page }) => {
+    const detail = { ...itinerary([], PORK), steps: [
+      step(1, 1, 1, '10:00', '11:00', place(11, 'West Pier', BEACH, 0, 179.99)),
+      step(2, 1, 2, '12:00', '13:00', place(12, 'East Pier', BEACH, 0, -179.99)),
+    ] };
+    await mockApis(page, { detail });
+    await page.route('**/api/proxy/places/search?**', route => route.fulfill(ok({ content: [] })));
+    await page.goto(`/app/trips/${ID}`);
+    await page.getByRole('button', { name: '일정 편집', exact: true }).click();
+    await page.getByLabel('넣을 장소 이름').fill('market');
+    const queried = page.waitForRequest(req => new URL(req.url()).pathname === '/api/proxy/places/search');
+    await page.getByRole('button', { name: '찾기' }).click();
+    const params = new URL((await queried).url()).searchParams;
+    expect(params.get('lat')).toBe('0');
+    expect(Math.abs(Number(params.get('lng')))).toBeCloseTo(180);
+  });
+
+  test('시설 왕복권은 성인 추정액과 합계에서 빠진 미확인 요금을 구분한다', async ({ page }) => {
+    const detail = itinerary([], PORK);
+    detail.costSummary = {
+      total: 70240, transportCost: 30240, placeCost: 40000, complete: false, unknownTransportLegs: 1,
+      travellers: 2, perPerson: 35120, days: [], excludes: [], transportConfirmed: false, overBudget: null,
+      accessFares: [
+        { dayNumber: 1, placeId: 11, mode: 'GONDOLA', fare: { units: 2, total: 3600, totalWon: 30240, currency: 'JPY' } },
+        { dayNumber: 2, placeId: 13, mode: 'FERRY', fare: { totalWon: null } },
+      ],
+    };
+    await mockApis(page, { detail });
+    await page.goto(`/app/trips/${ID}`);
+    await expect(page.getByText(/곤돌라 왕복 성인 2명 기준 약 30,240원.*3,600 JPY/).first()).toBeVisible();
+    await expect(page.getByText(/배 왕복 추가 요금 미확인 · 합계에서 제외/).first()).toBeVisible();
+  });
+
+  test('현재 비용과 선택 방문 조정안을 비교한 뒤 편집을 열 수 있다', async ({ page }) => {
+    await mockApis(page, { detail: {
+      ...itinerary([], PORK),
+      totalBudget: 300000,
+      budgetComparison: {
+        policy: 'TARGET',
+        assessment: 'ESTIMATED_OVER',
+        optionAssessment: 'UNKNOWN_REMAINS',
+        current: { lodging: 120000, meals: 106000, visits: 109800, transport: 18000,
+          confirmed: 109800, estimated: 244000, unknown: 2 },
+        option: {
+          removed: [{ placeId: 40, day: 2, name: '전망 케이블카' }],
+          projected: { lodging: 120000, meals: 106000, visits: 55800, transport: 18000,
+            confirmed: 55800, estimated: 244000, unknown: 2 },
+        },
+      },
+    } });
+    await page.goto(`/app/trips/${ID}`);
+
+    await page.getByText('비용 내역과 예산 조정', { exact: true }).click();
+    await expect(page.getByText('현재 방문 유지 · 353,800원')).toBeVisible();
+    await expect(page.getByText('선택 방문을 줄인 안 · 299,800원 예상')).toBeVisible();
+    await expect(page.getByText('추정 포함 합계 53,800원 초과')).toBeVisible();
+    await expect(page.getByText('미확인 비용이 있어 예산 충족 여부를 확인할 수 없습니다.')).toBeVisible();
+    await expect(page.getByText(/미확인 비용은 합계에서 빠져/)).toBeVisible();
+    await page.getByRole('button', { name: '선택 방문 편집' }).click();
+    await expect(page.getByRole('button', { name: '편집 완료' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Day 2' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('간식 방문과 식사 메뉴가 있는 장소를 구분해 표시한다', async ({ page }) => {
+    const snack = { ...place(21, '시장 과자점', 'Bakery', 35.16, 129.16), facts: { regularMeal: false } };
+    const restaurant = { ...PORK, facts: { regularMeal: true } };
+    await mockApis(page, { detail: { ...itinerary([], PORK), steps: [
+      step(1, 1, 1, '10:00', '10:30', snack), step(2, 1, 2, '12:00', '13:00', restaurant),
+    ] } });
+    await page.goto(`/app/trips/${ID}`);
+
+    await expect(page.getByText('한 끼 식사는 별도 계획')).toBeVisible();
+    await expect(page.getByText('식사 메뉴 있음')).toBeVisible();
+  });
+
+  test('예약 시각과 시설 안에 확보한 식사 시간을 구분해 표시한다', async ({ page }) => {
+    const booking = {
+      ...step(1, 1, 1, '10:00', '16:00',
+        place(21, '해안 테마파크', 'Arts and Entertainment > Amusement Park', 35.16, 129.16)),
+      fixed: true,
+      reservation: { date: '2026-12-04', earliestStart: '10:00:00', latestStart: null, durationMinutes: 360 },
+      mealBreaks: [{
+        meal: 'LUNCH', setting: 'INSIDE_FACILITY', startTime: '12:10', endTime: '12:50',
+        location: '해안 테마파크', costBasis: 'UNKNOWN',
+      }],
+    };
+    await mockApis(page, { detail: { ...itinerary([], PORK), steps: [booking, step(2, 1, 2, '16:20', '17:00', PORK)] } });
+    await page.goto(`/app/trips/${ID}`);
+
+    await expect(page.getByText('고정 예약 10:00')).toBeVisible();
+    await expect(page.getByText(/12:10–12:50 점심.*시설 안.*식당·비용 미확인/)).toBeVisible();
+    await page.getByRole('button', { name: '일정 편집' }).click();
+    await expect(page.getByRole('button', { name: '고정 예약은 삭제할 수 없어요' })).toBeDisabled();
+  });
+
   test('판정 안내는 그날 탭에 보이고, 대안으로 바꾸면 해결되는 안내를 미리 알리고 사라진다', async ({ page }) => {
     await mockApis(page);
     await page.goto(`/app/trips/${ID}`);
@@ -135,7 +252,8 @@ test.describe('quality status', () => {
     await mockApis(page);
     await page.goto(`/app/trips/${ID}`);
 
-    await expect(page.getByText(/약 12분/).first()).toBeVisible();
+    await expect(page.getByText(/대중교통으로 약 12분/).first()).toBeVisible();
+    await expect(page.getByText('승차·환승 시간표 미확인').first()).toBeVisible();
     await expect(page.getByText('영업시간 미확인').first()).toBeVisible();
   });
 
@@ -144,6 +262,21 @@ test.describe('quality status', () => {
     await page.goto(`/app/trips/${ID}`);
 
     await expect(page.getByText('직선거리 기준 추정')).toBeVisible();
+  });
+
+  test('여행일 운행 미확인과 도로망 계산은 별도로 보인다', async ({ page }) => {
+    const detail = itinerary([], PORK);
+    const steps = detail.steps as Json[];
+    steps[1].transportationRoute = { confidence: 'ESTIMATED', basis: 'UNVERIFIED_SCHEDULE',
+      status: 'FOUND', legs: [], unreachable: false };
+    steps[3].transportationRoute = { confidence: 'ESTIMATED', basis: 'ROAD_NETWORK',
+      status: 'FOUND', legs: [], unreachable: false };
+    await mockApis(page, { detail });
+    await page.goto(`/app/trips/${ID}`);
+
+    await expect(page.getByText('여행일 운행 미확인')).toBeVisible();
+    await page.getByRole('tab', { name: 'Day 2' }).click();
+    await expect(page.getByText('도로·보행망 계산')).toBeVisible();
   });
 
   test('확인 화면은 기준 미달 생성 수를 함께 보이고, 한도에 닿으면 풀리는 시각을 알리며 만들기를 막는다', async ({ page }) => {
@@ -167,7 +300,9 @@ test.describe('quality status', () => {
     await openRejectedGeneration(page);
 
     await expect(page.getByRole('button', { name: '확인' })).toBeVisible();
-    await expect(page.getByRole('button', { name: '다시 시도' })).toHaveCount(0);
+    await mockReviewChat(page);
+    await page.getByRole('button', { name: '조건 수정' }).click();
+    await expect(page.getByRole('button', { name: /이 내용으로 일정 만들기/ })).toBeDisabled();
   });
 
   test('관문 거부여도 한도가 남아 있으면 다시 시도할 수 있다', async ({ page }) => {
@@ -175,6 +310,20 @@ test.describe('quality status', () => {
     await mockQuota(page, 1);
     await openRejectedGeneration(page);
 
-    await expect(page.getByRole('button', { name: '다시 시도' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '조건 수정' })).toBeVisible();
+  });
+
+  test('여행일 운행 미확인은 저장 결과 대신 조건부 검토안으로 표시한다', async ({ page }) => {
+    await mockApis(page);
+    await mockQuota(page, 1);
+    await mockReviewChat(page);
+    await openRejectedGeneration(page, true);
+
+    await expect(page.getByText('교통 확인이 필요한 검토안')).toBeVisible();
+    await expect(page.getByText('참고 시간표가 있으나 여행일 운행은 미확인')).toBeVisible();
+    await expect(page.getByText('계획상 도착 08:20 · 출발편 수속 마감 09:00')).toBeVisible();
+    await expect(page.getByText(/생성 횟수는 차감되지 않았어요/)).toBeVisible();
+    await page.getByRole('button', { name: '조건 수정' }).click();
+    await expect(page).toHaveURL(/\/app\/trips\/new/);
   });
 });

@@ -81,13 +81,13 @@ const PREVIEWS: Record<number, Json> = {
     incoming: { before: leg('CAR', 12, 4.2), after: leg('WALK', 18, 1.2) },
     outgoing: { before: leg('CAR', 8, 2.0), after: leg('CAR', 10, 2.9) },
     costBefore: 10000, costAfter: 9000, openAtTime: false, closedThatDay: false, alreadyOnDay: null,
-    resolvedNotices: [], newNotices: [NEW_NOTICE],
+    resolvedNotices: [], newNotices: [NEW_NOTICE], blockedReason: null, nights: 1,
   },
   142: {
     incoming: { before: leg('CAR', 12, 4.2), after: leg('CAR', 18, 7.9) },
     outgoing: { before: leg('CAR', 8, 2.0), after: leg('CAR', 8, 2.0) },
     costBefore: null, costAfter: 30000, openAtTime: false, closedThatDay: true, alreadyOnDay: 2,
-    resolvedNotices: [], newNotices: [],
+    resolvedNotices: [], newNotices: [], blockedReason: '이렇게 바꾸면 1일차에 들어갈 수 없는 곳이 생겨 바꾸지 않았어요(민락 회센터 휴무일).', nights: 1,
   },
 };
 
@@ -179,7 +179,7 @@ test.describe('alternative preview', () => {
     await expect(page.getByRole('heading', { name: '해운대 밀면' })).toBeVisible();
   });
 
-  test('휴무일·이미 있는 장소를 알리고, Esc로 닫은 뒤 다른 대안으로 바꾸면 스텝 카드로 포커스가 돌아온다', async ({ page }) => {
+  test('휴무일·이미 있는 장소와 바꿀 수 없는 이유를 알려 바꾸기를 막고, Esc로 닫은 뒤 다른 대안으로 바꾸면 스텝 카드로 포커스가 돌아온다', async ({ page }) => {
     const calls = await mockApis(page);
     await openAlternatives(page);
     await altCard(page, '민락 회센터').click();
@@ -191,6 +191,8 @@ test.describe('alternative preview', () => {
     await more.click();
     await expect(dialog.getByRole('button', { name: '소개 접기' })).toHaveAttribute('aria-expanded', 'true');
     await expect(dialog.getByText('2일차 일정에 이미 있는 곳이에요.')).toBeVisible();
+    await expect(dialog.getByText(/1일차에 들어갈 수 없는 곳이 생겨/)).toBeVisible();
+    await expect(dialog.getByRole('button', { name: '바꾸기' })).toBeDisabled();
     await expect(dialog.getByText(/영업시간을 벗어나요/)).toHaveCount(0);
     await expect(dialog.getByText('이동 시간이 6분 늘어요 · 거리는 3.7km 늘어요')).toBeVisible();
     await expect(dialog.getByText('장소 예상 비용 30,000원')).toBeVisible();

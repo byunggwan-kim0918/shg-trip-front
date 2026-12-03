@@ -1,5 +1,5 @@
 import { authFetch } from '@/lib/api/fetchClient';
-import type { AlternativePreview, Itinerary, ItinerarySummary } from '@/lib/types/itinerary';
+import type { AlternativePreview, Itinerary, ItinerarySummary, Place } from '@/lib/types/itinerary';
 
 export interface PageResponse<T> {
   content: T[];
@@ -149,10 +149,40 @@ export async function deleteStep(itineraryId: number, stepId: number): Promise<I
   return parseJson<Itinerary>(res);
 }
 
+/** POST /api/itineraries/{id}/steps. 서버가 그날 덜 돌아가는 자리에 넣고 그날 시각을 다시 잰다. */
+export async function addStep(itineraryId: number, dayNumber: number, placeId: number): Promise<Itinerary> {
+  const res = await authFetch(`/api/itineraries/${itineraryId}/steps`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dayNumber, placeId }),
+  });
+  if (!res.ok) throw await stepEditError(res, '장소를 넣지 못했습니다.');
+  return parseJson<Itinerary>(res);
+}
+
+/** PATCH /api/itineraries/{id}/steps/{stepId}/move. 두 날의 시각을 서버가 다시 잰다. */
+export async function moveStep(itineraryId: number, stepId: number, toDay: number): Promise<Itinerary> {
+  const res = await authFetch(`/api/itineraries/${itineraryId}/steps/${stepId}/move`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ toDay }),
+  });
+  if (!res.ok) throw await stepEditError(res, '다른 날로 옮기지 못했습니다.');
+  return parseJson<Itinerary>(res);
+}
+
+/** GET /api/places/search?keyword&lat&lng. 그날 동선 둘레에서 이름으로 찾는다. */
+export async function searchPlacesNear(keyword: string, lat: number, lng: number, radiusKm = 10): Promise<Place[]> {
+  const q = new URLSearchParams({ keyword, lat: String(lat), lng: String(lng), radius: String(radiusKm), size: '10' });
+  const res = await authFetch(`/api/places/search?${q.toString()}`);
+  if (!res.ok) throw new Error(await errorMessage(res, '장소를 찾지 못했습니다.'));
+  return (await parseJson<PageResponse<Place>>(res)).content;
+}
+
 /** PUT /api/itineraries/{id} */
 export async function updateItinerary(
   id: number,
-  payload: { title?: string | null; tags?: string[] },
+  payload: { title?: string | null; tags?: string[]; totalBudget?: number },
 ): Promise<Itinerary> {
   const res = await authFetch(`/api/itineraries/${id}`, {
     method: 'PUT',

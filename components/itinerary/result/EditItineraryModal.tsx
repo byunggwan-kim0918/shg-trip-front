@@ -9,9 +9,10 @@ interface Props {
   open: boolean;
   initialTitle: string;
   initialTags: string[];
+  initialBudget: number | null;
   busy?: boolean;
   error?: string | null;
-  onSave: (payload: { title: string; tags: string[] }) => void;
+  onSave: (payload: { title: string; tags: string[]; totalBudget?: number }) => void;
   onCancel: () => void;
   /** Safari는 클릭한 버튼에 포커스를 주지 않아 닫은 뒤 돌아갈 곳을 따로 받는다. */
   returnFocusRef?: RefObject<HTMLElement | null>;
@@ -24,6 +25,7 @@ export default function EditItineraryModal({
   open,
   initialTitle,
   initialTags,
+  initialBudget,
   busy = false,
   error,
   returnFocusRef,
@@ -32,6 +34,7 @@ export default function EditItineraryModal({
 }: Props) {
   const [title, setTitle] = useState(initialTitle);
   const [tags, setTags] = useState<string[]>(initialTags);
+  const [budget, setBudget] = useState(initialBudget?.toString() ?? '');
   const [tagInput, setTagInput] = useState('');
   const titleRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -63,7 +66,9 @@ export default function EditItineraryModal({
 
   const removeTag = (t: string) => setTags(tags.filter((x) => x !== t));
 
-  const canSave = title.trim().length > 0 && !busy;
+  const changedBudget = budget !== (initialBudget?.toString() ?? '');
+  const validBudget = !changedBudget || (/^[0-9]+$/.test(budget) && Number(budget) > 0 && Number(budget) <= 100_000_000);
+  const canSave = title.trim().length > 0 && validBudget && !busy;
 
   return (
     <Portal>
@@ -133,6 +138,13 @@ export default function EditItineraryModal({
             )}
           </div>
 
+          <label className="mt-4 block text-xs font-bold text-muted-2">
+            일행 전체 예산 (원)
+            <input type="text" inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value)}
+              aria-invalid={!validBudget}
+              className="mt-1.5 w-full rounded-[10px] border border-card-border bg-surface-3 px-3.5 py-2.5 text-base text-foreground" />
+          </label>
+          {!validBudget && <p className="mt-1 text-xs text-danger">1원부터 1억 원까지 입력해 주세요.</p>}
           {error && <p className="mt-3 text-xs font-semibold text-danger">{error}</p>}
 
           <div className="mt-5 flex justify-end gap-2">
@@ -146,7 +158,7 @@ export default function EditItineraryModal({
             </button>
             <button
               type="button"
-              onClick={() => onSave({ title: title.trim(), tags })}
+              onClick={() => onSave({ title: title.trim(), tags, ...(changedBudget && { totalBudget: Number(budget) }) })}
               disabled={!canSave}
               className="min-h-[44px] rounded-[10px] bg-accent px-4 py-2 text-sm font-bold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
             >

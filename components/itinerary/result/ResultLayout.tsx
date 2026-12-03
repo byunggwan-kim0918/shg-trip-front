@@ -14,8 +14,12 @@ import Toast from '@/components/common/Toast';
 import ConfirmModal from '@/components/common/ConfirmModal';
 import EditItineraryModal from './EditItineraryModal';
 import TimelinePanel from './TimelinePanel';
+import CostSummaryLine from './CostSummaryLine';
+import BudgetOptions from './BudgetOptions';
 import MapPanel from './MapPanel';
 import ItineraryCoverThumb from '../ItineraryCoverThumb';
+import { clearTripChatStart } from '@/lib/hooks/useTripChat';
+import { continueItineraryChat } from '@/lib/data/tripChatService';
 import { ROUTES } from '@/lib/routes';
 
 /** LLM 태그 뒤쪽은 서로 비슷하거나 일정에 없는 장소라 앞쪽만 보이고 나머지는 "+N"으로 접는다. */
@@ -67,6 +71,7 @@ export default function ResultLayout() {
   const [editMode, setEditMode] = useState(false);
   const [stepToDelete, setStepToDelete] = useState<ItineraryStep | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [openingChat, setOpeningChat] = useState(false);
   const [shareNotice, setShareNotice] = useState<string | null>(null);
   const shareNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [pendingShare, setPendingShare] = useState<{ itineraryId: number; url: string; days: number } | null>(null);
@@ -114,7 +119,7 @@ export default function ResultLayout() {
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
-  const handleSaveEdit = useCallback(async (payload: { title: string; tags: string[] }) => {
+  const handleSaveEdit = useCallback(async (payload: { title: string; tags: string[]; totalBudget?: number }) => {
     if (!currentItinerary) return;
     setEditBusy(true);
     setEditError(null);
@@ -181,6 +186,19 @@ export default function ResultLayout() {
 
   const timelineRef = useRef<HTMLDivElement>(null);
 
+  async function openFollowUp() {
+    if (!currentItinerary || openingChat) return;
+    setOpeningChat(true);
+    try {
+      await continueItineraryChat(currentItinerary.id);
+      clearTripChatStart();
+      router.push(ROUTES.newTrip);
+    } catch (error) {
+      setOpeningChat(false);
+      flashShareNotice(error instanceof Error ? error.message : '상담을 열지 못했어요.');
+    }
+  }
+
   if (!currentItinerary) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
@@ -190,7 +208,8 @@ export default function ResultLayout() {
   }
 
   const { destination, startDate, endDate, totalBudget, tags } = currentItinerary;
-  const finalized = currentItinerary.status === 'FINALIZED';
+  // 서버 합계는 모르는 금액을 0원으로 더하지 않는다. 옛 응답에만 아래 화면 합산을 쓴다.
+  const costSummary = currentItinerary.costSummary ?? null;
   const hasSteps = currentItinerary.steps.length > 0;
   // 과거 데이터에는 없는 필드다.
   const qualityNotices = currentItinerary.qualityNotices ?? [];
@@ -232,14 +251,15 @@ export default function ResultLayout() {
               onClick={() => setEditOpen(true)}
               /* mt-px: 첫 줄 높이 28.75px 안에서 27px 버튼을 수직 중앙에 맞춘다. 터치 영역만 after로 44px까지 넓힌다. */
               className="relative after:absolute after:-inset-2 after:content-[''] mt-px shrink-0 rounded-[10px] p-1.5 text-muted-2 transition-colors hover:bg-surface-hover hover:text-foreground"
-              aria-label="제목·태그 편집"
+              aria-label="제목·태그 편집 및 예산 변경"
             >
               <Pencil size={15} aria-hidden="true" />
             </button>
           </div>
           <p className="mt-2 text-[13px] font-medium text-muted">
             {startDate} - {endDate} · {nightsLabel(startDate, endDate)}
-            {totalBudget != null && (
+            {costSummary && <CostSummaryLine summary={costSummary} budget={totalBudget} />}
+            {!costSummary && totalBudget != null && (
               <span
                 className={overBudget ? 'font-semibold text-danger' : undefined}
                 title="입장료·식사비 데이터가 없는 항목은 카테고리 평균으로 추정합니다. 실제 지출과 다를 수 있습니다."
@@ -249,14 +269,25 @@ export default function ResultLayout() {
                 {' / 예산 '}<span className="tabular-nums">{formatBudget(totalBudget)}원{budgetPct != null && ` (약 ${budgetPct}%)`}</span>
               </span>
             )}
-            {totalBudget == null && estimatedTotal > 0 && (
+            {!costSummary && totalBudget == null && estimatedTotal > 0 && (
               <span title="입장료·식사비 데이터가 없는 항목은 카테고리 평균으로 추정합니다.">
                 {' · 추정 '}<b className="text-foreground">{formatBudget(estimatedTotal)}원</b>
               </span>
             )}
           </p>
+          {currentItinerary.budgetComparison && totalBudget != null && (
+            <BudgetOptions
+              comparison={currentItinerary.budgetComparison}
+              budget={totalBudget}
+              onEdit={(day) => {
+                setSelectedDay(day);
+                setEditMode(true);
+              }}
+              onBudgetEdit={() => setEditOpen(true)}
+            />
+          )}
           {/* 입장료·가격대 데이터가 대부분 비어 카테고리 기본값으로 계산하므로 퍼센트를 단정하지 않고 추정임을 밝힌다. */}
-          {estimatedTotal > 0 && (
+          {!costSummary && estimatedTotal > 0 && (
             <p className="mt-1 text-xs text-muted-2">
               금액은 추정치입니다. 입장료·실제 가격 정보가 없는 항목은 카테고리 평균으로 계산했습니다.
             </p>
@@ -289,7 +320,14 @@ export default function ResultLayout() {
             >
               <Trash2 size={15} aria-hidden="true" />
             </button>
-            {!finalized && hasSteps && (
+            {hasSteps && (
+              <button type="button" disabled={openingChat}
+                className="min-h-[36px] rounded-lg border border-card-border px-3 py-2 text-[13px] font-semibold"
+                onClick={openFollowUp}>
+                {openingChat ? '상담 여는 중…' : '새 일정안 상담'}
+              </button>
+            )}
+            {hasSteps && (
               <button
                 type="button"
                 onClick={() => setEditMode((v) => !v)}
@@ -339,7 +377,7 @@ export default function ResultLayout() {
 
       {editMode && (
         <div className="border-b border-accent-soft bg-accent-soft px-4 py-2 text-center text-xs font-semibold text-accent-weak-fg sm:px-6">
-          편집 모드 · 같은 날 안에서 끌어서 순서를 바꾸거나 휴지통으로 삭제하세요. 시간과 숙소·공항 자리는 그대로예요.
+          편집 모드 · 끌어서 순서를 바꾸거나 다른 날로 옮기고, 장소를 넣거나 지울 수 있어요. 바꾼 날의 시간은 이동 시간에 맞춰 다시 정해요. 숙소·공항 자리는 그대로예요.
         </div>
       )}
 
@@ -413,10 +451,9 @@ export default function ResultLayout() {
             selectedDay={selectedDay}
             onDayChange={setSelectedDay}
             onStepClick={setSelectedStep}
-            editMode={editMode && !finalized}
+            editMode={editMode}
             onRequestDeleteStep={setStepToDelete}
             qualityNotices={qualityNotices}
-            readOnly={finalized}
           />
         </div>
       </div>
@@ -486,7 +523,7 @@ export default function ResultLayout() {
       <ConfirmModal
         open={finalizeConfirmOpen}
         title="이 일정을 확정할까요?"
-        message={`확정은 되돌릴 수 없어요. 확정하면 스톱 순서 변경·삭제와 대안 선택을 더 이상 할 수 없고, 제목과 태그만 고칠 수 있어요.`}
+        message="확정 후에도 장소와 순서를 바꿀 수 있어요. 공유 링크에는 저장한 최신 일정이 표시돼요."
         confirmLabel="확정"
         busy={finalizing}
         onConfirm={handleFinalize}
@@ -524,6 +561,7 @@ export default function ResultLayout() {
         returnFocusRef={editButtonRef}
         initialTitle={normalizeText(currentItinerary.title) || destination}
         initialTags={tags ?? []}
+        initialBudget={totalBudget}
         busy={editBusy}
         error={editError}
         onSave={handleSaveEdit}

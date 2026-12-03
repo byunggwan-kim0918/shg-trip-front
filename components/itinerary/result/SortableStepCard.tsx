@@ -14,13 +14,21 @@ interface Props {
   disabled?: boolean;
   /** day에 스텝이 1개뿐이면 false(백엔드 규칙과 같다). */
   deletable?: boolean;
+  /** 옮겨 갈 수 있는 다른 날. 비었거나 숙소·공항·역이면 옮기기를 보이지 않는다. */
+  moveDays?: number[];
+  onMove?: (toDay: number) => void;
 }
 
 /** 드래그 중 시각 혼란을 줄이려고 번호노드/커넥터 없는 단순 리스트로 그린다. */
-export default function SortableStepCard({ step, onRequestDelete, disabled = false, deletable = true }: Props) {
+export default function SortableStepCard({
+  step, onRequestDelete, disabled = false, deletable = true, moveDays = [], onMove,
+}: Props) {
+  const locked = !!step.reservation;
+  const deleteLabel = locked ? '고정 예약은 삭제할 수 없어요'
+    : deletable ? '스톱 삭제' : '이 날의 마지막 스톱은 삭제할 수 없어요';
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: step.id,
-    disabled,
+    disabled: disabled || locked,
   });
 
   const style: React.CSSProperties = {
@@ -36,7 +44,7 @@ export default function SortableStepCard({ step, onRequestDelete, disabled = fal
         type="button"
         className="flex h-9 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted-2 transition-colors hover:bg-surface-hover hover:text-foreground active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-40"
         aria-label="드래그로 순서 변경"
-        disabled={disabled}
+        disabled={disabled || locked}
         {...attributes}
         {...listeners}
       >
@@ -53,13 +61,32 @@ export default function SortableStepCard({ step, onRequestDelete, disabled = fal
         />
       </div>
 
+      {onMove && !step.fixed && moveDays.length > 0 && (
+        <select
+          value=""
+          disabled={disabled}
+          onChange={(e) => {
+            const day = Number(e.target.value);
+            if (day) onMove(day);
+          }}
+          className="h-9 shrink-0 rounded-lg border border-card-border bg-card-bg px-1.5 text-xs font-semibold text-text-2 transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
+          aria-label="다른 날로 옮기기"
+          title="다른 날로 옮기기"
+        >
+          <option value="">날 옮기기</option>
+          {moveDays.map((d) => (
+            <option key={d} value={d}>Day {d}로</option>
+          ))}
+        </select>
+      )}
+
       <button
         type="button"
         onClick={onRequestDelete}
-        disabled={disabled || !deletable}
+        disabled={disabled || !deletable || locked}
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-2 transition-colors hover:bg-danger/10 hover:text-danger disabled:cursor-not-allowed disabled:opacity-30"
-        aria-label={deletable ? '스톱 삭제' : '이 날의 마지막 스톱은 삭제할 수 없어요'}
-        title={deletable ? '스톱 삭제' : '이 날의 마지막 스톱은 삭제할 수 없어요'}
+        aria-label={deleteLabel}
+        title={deleteLabel}
       >
         <Trash2 size={16} aria-hidden="true" />
       </button>
