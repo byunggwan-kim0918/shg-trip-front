@@ -12,7 +12,7 @@ import Logo from '@/components/common/Logo';
 import { displayStatus, dateRange } from '@/lib/utils/tripStatus';
 import { ROUTES } from '@/lib/routes';
 
-export default function Sidebar() {
+export default function Sidebar({ compact = false }: { compact?: boolean }) {
   const sidebarOpen = useAppStore((s) => s.sidebarOpen);
   const setSidebarOpen = useAppStore((s) => s.setSidebarOpen);
   const { itineraries, listStatus, loadItineraries } = useItineraryStore();
@@ -47,10 +47,11 @@ export default function Sidebar() {
           transition-[width,transform] duration-200 ease-in-out
           md:relative md:z-auto
           ${sidebarOpen
-            ? 'w-[264px] translate-x-0'
+            ? `w-[264px] translate-x-0 ${compact ? 'md:w-52' : ''}`
             : '-translate-x-full md:translate-x-0 md:w-0 md:overflow-hidden md:border-r-0'
           }
         `}
+        inert={!sidebarOpen}
         role="complementary"
         aria-label="사이드바"
       >
@@ -124,6 +125,7 @@ export default function Sidebar() {
                   <Link
                     key={item.id}
                     href={ROUTES.trip(item.id)}
+                    aria-current={isActive ? 'page' : undefined}
                     className={`flex items-center gap-2.5 rounded-[10px] px-2 py-2 transition-colors ${
                       isActive ? 'bg-surface-3' : 'hover:bg-surface-hover'
                     }`}

@@ -18,6 +18,8 @@ const STAY_OR_HUB = /lodging|hotel|hostel|transport hub|airport|station|terminal
 interface StepCardProps {
   step: ItineraryStep;
   isExpanded: boolean;
+  compact?: boolean;
+  isSelected?: boolean;
   onToggleExpand: () => void;
   onClick: () => void;
   onSelectAlternative?: (alternative: AlternativeOption) => void;
@@ -30,6 +32,8 @@ interface StepCardProps {
 export default function StepCard({
   step,
   isExpanded,
+  compact = false,
+  isSelected = false,
   onToggleExpand,
   onClick,
   onSelectAlternative,
@@ -52,6 +56,7 @@ export default function StepCard({
   const missingCoords = !!place && (place.latitude == null || place.longitude == null
     || (place.latitude === 0 && place.longitude === 0));
   const rating = place?.rating;
+  const name = place ? displayName(place) : '장소 정보 없음';
 
   const timeRange = [step.startTime, step.endTime].filter(Boolean).join(' - ');
   const booking = step.reservation;
@@ -63,28 +68,36 @@ export default function StepCard({
     <div
       /* 배경이 없으면 스톱과 아래 이동 정보의 간격이 다음 스톱과의 간격과 같아져
          이동 정보가 어느 스톱에 속하는지 읽히지 않는다. */
-      className={`relative rounded-[10px] px-3.5 py-3 transition-colors ${editMode ? 'cursor-default' : 'cursor-pointer'} ${
-        isExpanded ? 'bg-accent-soft' : 'bg-card-bg hover:bg-surface-hover'
-      }`}
+      className={`relative rounded-[10px] transition-colors ${editMode ? '' : 'cursor-pointer'} ${
+        compact ? `border px-2.5 py-2.5 ${isSelected || isExpanded ? 'border-accent/50' : 'border-card-border'}` : 'px-3.5 py-3'
+      } ${isExpanded ? 'bg-accent-soft' : 'bg-card-bg hover:bg-surface-hover'}`}
       data-step-id={step.id}
       onClick={editMode ? undefined : onClick}
-      role={editMode ? undefined : 'button'}
-      tabIndex={editMode ? undefined : 0}
-      onKeyDown={editMode ? undefined : (e) => e.key === 'Enter' && onClick()}
+      role={editMode || compact ? undefined : 'button'}
+      tabIndex={editMode ? undefined : compact ? -1 : 0}
+      onKeyDown={editMode || compact ? undefined : (event) => {
+        if (event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return;
+        event.preventDefault();
+        onClick();
+      }}
     >
       {/* 카드 박스가 없어 선택 표시는 테두리가 아니라 왼쪽 띠로 한다. */}
-      {isExpanded && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-accent" aria-hidden="true" />}
+      {isExpanded && !compact && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-accent" aria-hidden="true" />}
 
-      <div className="flex gap-3">
+      <div className={compact ? 'flex items-start gap-2.5' : 'flex gap-3'}>
         <div className="min-w-0 flex-1">
-          {/* 시각을 제목과 같은 줄에 두면 세로로 훑인다. */}
-          <div className="flex items-baseline gap-2">
-            {step.startTime && (
+          {compact && timeRange && (
+            <p className="mb-0.5 text-xs font-bold tabular-nums text-accent-weak-fg">{timeRange}</p>
+          )}
+          <div className="flex min-w-0 items-baseline gap-1.5">
+            {!compact && step.startTime && (
               <span className="shrink-0 text-[13px] font-extrabold tabular-nums text-accent-weak-fg">{step.startTime}</span>
             )}
             {IconComponent && React.createElement(IconComponent, { size: 14, className: 'shrink-0 translate-y-[2px] text-muted', 'aria-hidden': 'true' })}
-            <h3 className="min-w-0 truncate text-[15px] font-bold text-foreground">
-              {place ? displayName(place) : '장소 정보 없음'}
+            <h3 className={`min-w-0 text-[15px] font-bold text-foreground ${compact ? 'leading-snug [overflow-wrap:anywhere]' : 'truncate'}`}>
+              {compact && !editMode ? (
+                <button type="button" aria-pressed={isSelected} className="text-left">{name}</button>
+              ) : name}
             </h3>
             {rating != null && (
               <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-bold tabular-nums text-muted">
@@ -111,7 +124,7 @@ export default function StepCard({
           ) : null}
 
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-2">
-            {timeRange && <span className="tabular-nums">{timeRange}</span>}
+            {!compact && timeRange && <span className="tabular-nums">{timeRange}</span>}
             {booking && (
               <span className="font-semibold tabular-nums text-accent-weak-fg">
                 {latest && latest !== earliest ? `예약 시작 가능 ${earliest}–${latest}` : `고정 예약 ${earliest}`}
@@ -172,7 +185,7 @@ export default function StepCard({
           )}
         </div>
 
-        {place && <PlacePhotoButton place={place} readOnly={readOnly} />}
+        {place && <PlacePhotoButton place={place} readOnly={readOnly} compact={compact} />}
       </div>
 
       {isExpanded && onSelectAlternative && (

@@ -8,6 +8,7 @@ import StepCard from './StepCard';
 
 interface Props {
   step: ItineraryStep;
+  compact?: boolean;
   /** 확인은 상위가 ConfirmModal로 한다. */
   onRequestDelete: () => void;
   /** 재정렬/삭제 in-flight이면 핸들·삭제를 막는다. */
@@ -21,7 +22,7 @@ interface Props {
 
 /** 드래그 중 시각 혼란을 줄이려고 번호노드/커넥터 없는 단순 리스트로 그린다. */
 export default function SortableStepCard({
-  step, onRequestDelete, disabled = false, deletable = true, moveDays = [], onMove,
+  step, compact = false, onRequestDelete, disabled = false, deletable = true, moveDays = [], onMove,
 }: Props) {
   const locked = !!step.reservation;
   const deleteLabel = locked ? '고정 예약은 삭제할 수 없어요'
@@ -53,7 +54,7 @@ export default function SortableStepCard({
 
       <div className="min-w-0 flex-1">
         <StepCard
-          step={step}
+          step={step} compact={compact}
           isExpanded={false}
           onToggleExpand={() => {}}
           onClick={() => {}}

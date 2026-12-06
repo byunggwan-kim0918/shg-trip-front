@@ -42,16 +42,17 @@ interface Props {
   alt: string;
   /** 표시 여부 등 반응형 클래스 */
   className?: string;
+  compact?: boolean;
 }
 
-export default function ItineraryCoverThumb({ itinerary, alt, className = '' }: Props) {
+export default function ItineraryCoverThumb({ itinerary, alt, className = '', compact = false }: Props) {
   const [failed, setFailed] = useState<string[]>([]);
   const photo = resolveCoverPhoto(itinerary, failed);
   // 첫 스텝은 대개 공항·숙소라 관광지 분류로 그린다.
   const artCategory = itinerary.steps.find((s) => placeCategoryLabel(s.place?.category) === '관광')?.place?.category ?? null;
 
   return (
-    <div className={`relative h-[74px] w-[74px] shrink-0 overflow-hidden rounded-xl ${className}`}>
+    <div className={`relative shrink-0 overflow-hidden ${compact ? 'size-12 rounded-[10px]' : 'size-[74px] rounded-xl'} ${className}`}>
       {photo ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
