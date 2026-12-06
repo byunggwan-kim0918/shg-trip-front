@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { MapPin } from 'lucide-react';
 import type { ItineraryStep } from '@/lib/types/itinerary';
@@ -27,14 +28,12 @@ export default function MapPanel({ steps, selectedDay, itineraryId, selectedStep
    * store 값은 apply()가 classList 토글과 같은 flushSync 안에서 커밋하므로 같은 스냅샷에 들어간다. */
   const isDark = useAppStore((s) => s.theme === 'dark');
 
-  const mappableSteps = steps.filter(
-    (s) => s.place != null && s.place.latitude != null && s.place.longitude != null
-      && s.place.latitude !== 0 && s.place.longitude !== 0,
-  );
-
-  const filteredSteps = selectedDay
-    ? mappableSteps.filter((s) => s.dayNumber === selectedDay)
-    : mappableSteps;
+  const filteredSteps = useMemo(() => steps.filter((step) => {
+    const place = step.place;
+    return (!selectedDay || step.dayNumber === selectedDay) && place != null
+      && Number.isFinite(place.latitude) && Number.isFinite(place.longitude)
+      && (place.latitude !== 0 || place.longitude !== 0);
+  }), [steps, selectedDay]);
 
   if (filteredSteps.length === 0) {
     return (

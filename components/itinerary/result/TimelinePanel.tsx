@@ -24,6 +24,7 @@ import { groupStepsByDay } from '@/lib/types/itinerary';
 import { useItineraryStore } from '@/lib/stores/useItineraryStore';
 import { formatBudget, formatDuration, isIntercityMode } from '@/lib/utils/format';
 import { displayName } from '@/lib/utils/placeName';
+import { getDayColor } from '@/lib/constants/dayColors';
 import { parseQualityNotices } from '@/lib/utils/qualityNotices';
 import StepCard from './StepCard';
 import SortableStepCard from './SortableStepCard';
@@ -79,13 +80,14 @@ function formatGap(minutes: number): string {
   return m === 0 ? `${h}시간` : `${h}시간 ${m}분`;
 }
 
-/** dayNumber(1-base)로 해당 날짜 "M.D (요일)" 계산. */
-function dayDateLabel(startDate: string, dayNumber: number): string | null {
-  const base = new Date(startDate);
-  if (Number.isNaN(base.getTime())) return null;
-  const d = new Date(base);
-  d.setDate(base.getDate() + (dayNumber - 1));
-  return `${d.getMonth() + 1}.${d.getDate()} (${WEEKDAYS[d.getDay()]})`;
+function tripDayDate(startDate: string, dayNumber: number) {
+  const date = new Date(startDate);
+  if (Number.isNaN(date.getTime())) return null;
+  date.setUTCDate(date.getUTCDate() + dayNumber - 1);
+  const month = date.getUTCMonth() + 1;
+  const day = date.getUTCDate();
+  const weekday = WEEKDAYS[date.getUTCDay()];
+  return { short: `${month}.${day}`, weekday, full: `${month}월 ${day}일 ${weekday}요일` };
 }
 
 export default function TimelinePanel({
@@ -180,7 +182,8 @@ export default function TimelinePanel({
 
   const totalDistanceKm = currentGroup.steps.reduce((sum, s) => sum + (s.transportationDistance ?? 0), 0);
   const totalTransitMin = currentGroup.steps.reduce((sum, s) => sum + (s.transportationDuration ?? 0), 0);
-  const dateLabel = dayDateLabel(itinerary.startDate, currentGroup.dayNumber);
+  const dayDate = tripDayDate(itinerary.startDate, currentGroup.dayNumber);
+  const dayColor = getDayColor(currentGroup.dayNumber).bg;
   const dayCost = itinerary.costSummary?.days.find((d) => d.dayNumber === currentGroup.dayNumber) ?? null;
   const { items: noticeItems, days: warnDays } = parseQualityNotices(qualityNotices);
   // 일차를 못 읽은 원문은 어느 날에 속하는지 모르므로 모든 Day에 보인다.
@@ -190,13 +193,13 @@ export default function TimelinePanel({
     <div className={detailView ? 'contents lg:block' : 'p-4 sm:p-5'}>
       <div
         data-day-navigation={detailView ? '' : undefined}
-        className={detailView ? 'sticky top-0 z-10 border-b border-card-border bg-surface-2 px-3 pt-2.5 pb-2 lg:px-4' : undefined}
+        className={detailView ? 'sticky top-0 z-10 rounded-tl-xl border-b border-card-border bg-card-bg px-3 pt-2.5 pb-3 lg:px-4' : undefined}
       >
         <div className={detailView ? 'mb-2 flex min-w-0 items-center gap-2' : undefined}>
           <div
             ref={tabListRef}
             className={detailView
-              ? 'flex min-w-0 flex-1 gap-1.5 overflow-x-auto [scrollbar-width:thin]'
+              ? 'flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-0.5 py-0.5 [scrollbar-width:thin]'
               : 'mb-3.5 flex gap-2 overflow-x-auto'}
             role="tablist"
             aria-label="여행 날짜"
@@ -205,6 +208,7 @@ export default function TimelinePanel({
             {dayGroups.map((group) => {
               const active = group.dayNumber === currentGroup.dayNumber;
               const warned = warnDays.includes(group.dayNumber);
+              const date = detailView ? tripDayDate(itinerary.startDate, group.dayNumber) : null;
               return (
                 <button
                   key={group.dayNumber}
@@ -213,7 +217,7 @@ export default function TimelinePanel({
                   id={`${dayPanelId}-day-${group.dayNumber}`}
                   aria-controls={dayPanelId}
                   aria-selected={active}
-                  aria-label={`Day ${group.dayNumber}`}
+                  aria-label={date ? `Day ${group.dayNumber} · ${date.full}` : `Day ${group.dayNumber}`}
                   tabIndex={active ? 0 : -1}
                   onClick={() => onDayChange(group.dayNumber)}
                   onKeyDown={(event) => {
@@ -233,17 +237,22 @@ export default function TimelinePanel({
                   }}
                   data-day={group.dayNumber}
                   className={detailView
-                    ? `inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-bold transition-colors pointer-coarse:min-h-11 ${
-                        active ? 'border-accent/30 bg-accent-soft text-accent-weak-fg' : 'border-card-border bg-card-bg text-text-2 hover:bg-surface-hover'
+                    ? `relative flex min-h-11 min-w-11 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1 text-[13px] font-bold transition-colors ${
+                        active ? 'bg-accent-soft text-accent-weak-fg' : 'text-text-2 hover:bg-surface-hover'
                       }`
                     : `inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-[10px] border px-3.5 py-2 text-sm font-bold transition-colors sm:px-5 ${
                         active ? 'border-transparent bg-accent text-accent-fg' : 'border-card-border bg-card-bg text-text-2 hover:bg-surface-hover'
                       }`}
                 >
-                  Day {group.dayNumber}
+                  {date ? (
+                    <>
+                      <span className="text-[11px] font-medium leading-none">{date.weekday}</span>
+                      <span className="leading-none tabular-nums">{date.short}</span>
+                    </>
+                  ) : `Day ${group.dayNumber}`}
                   {warned && (
                     <span
-                      className={`h-[5px] w-[5px] shrink-0 rounded-full ${active && !detailView ? 'bg-accent-fg/70' : 'bg-warn-fg'}`}
+                      className={`h-[5px] w-[5px] shrink-0 rounded-full ${detailView ? 'absolute top-1.5 right-1.5 bg-warn-fg' : active ? 'bg-accent-fg/70' : 'bg-warn-fg'}`}
                       aria-label="확인할 점 있음"
                     />
                   )}
@@ -254,13 +263,14 @@ export default function TimelinePanel({
           {viewControls}
         </div>
 
-        <div className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] font-semibold text-muted ${detailView ? '' : 'mb-4'}`}>
-          {detailView && (
-            <>
-              {dateLabel && <span className="font-bold text-foreground">{dateLabel}</span>}
-              <span className="text-xs font-medium text-muted-2">장소 {currentGroup.steps.length}곳</span>
-            </>
-          )}
+        {detailView && (
+          <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+            <h2 className="text-[16px] font-bold tracking-tight text-foreground">{dayDate?.full ?? `Day ${currentGroup.dayNumber}`}</h2>
+            <span className="text-xs font-medium text-muted-2">{currentGroup.dayNumber}일차 · 장소 {currentGroup.steps.length}곳</span>
+          </div>
+        )}
+
+        <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-muted ${detailView ? '' : 'mb-4 text-[13px]'}`}>
           {totalDistanceKm > 0 && (
             <>
               <span className="inline-flex items-center gap-1.5">
@@ -286,10 +296,10 @@ export default function TimelinePanel({
               <span className="text-xs font-medium text-muted-2">직선거리 기준 추정</span>
             </>
           )}
-          {!detailView && dateLabel && (
+          {!detailView && dayDate && (
             <>
               {totalDistanceKm > 0 && <span className="h-[3px] w-[3px] rounded-full bg-muted-2" />}
-              <span>{dateLabel}</span>
+              <span>{dayDate.short} ({dayDate.weekday})</span>
             </>
           )}
           {editMode && !readOnly && !detailView && (
@@ -301,7 +311,7 @@ export default function TimelinePanel({
       </div>
 
       {dayNotices.length > 0 && (
-        <div className={detailView ? 'px-3 pt-3 lg:px-4' : undefined}><QualityNotices items={dayNotices} /></div>
+        <div className={detailView ? `px-3 pt-3 lg:px-4 ${detailView === 'map' ? 'hidden lg:block' : ''}` : undefined}><QualityNotices items={dayNotices} /></div>
       )}
 
       <div
@@ -351,18 +361,19 @@ export default function TimelinePanel({
             const next = isLast ? null : currentGroup.steps[idx + 1];
             const gap = next ? freeGapMinutes(step, next) : 0;
             return (
-              <div key={step.id} className={detailView ? 'flex gap-2' : 'flex gap-3.5'}>
+              <div key={step.id} className={detailView ? 'flex gap-2 border-b border-divider last:border-b-0' : 'flex gap-3.5'}>
                 <div className="flex flex-col items-center">
                   <span className={detailView
                     ? `mt-2 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold tabular-nums ${
-                        step.id === selectedStepId ? 'border-accent bg-accent text-accent-fg' : 'border-accent/25 bg-surface-2 text-accent-weak-fg'
+                        step.id === selectedStepId ? 'border-transparent text-white' : 'border-card-border bg-card-bg text-muted'
                       }`
                     : 'flex size-[30px] shrink-0 items-center justify-center rounded-full bg-accent text-sm font-bold text-accent-fg'}
+                    style={detailView && step.id === selectedStepId ? { backgroundColor: dayColor } : undefined}
                   >
                     {idx + 1}
                   </span>
                   {/* card-border는 캔버스 위에서 거의 보이지 않아 레일이 끊겨 보이므로 번호 배지 계열을 쓴다. */}
-                  {!isLast && <span className="my-1.5 w-0.5 flex-1 rounded-full bg-accent/25" />}
+                  {!isLast && <span className={`my-1.5 w-0.5 flex-1 rounded-full ${detailView ? 'bg-card-border' : 'bg-accent/25'}`} />}
                 </div>
 
                 <div className="min-w-0 flex-1 pb-2">

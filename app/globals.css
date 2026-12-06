@@ -11,6 +11,9 @@
   --accent-fg: #ffffff;            /* accent 위 텍스트. 라이트=흰색(올리브 배경 5.89) */
   --accent-grad-to: #7a8729;       /* 프로그레스 바 그라데이션 종점(글자가 없어 대비 무관). 로고는 단색 */
   --accent-hover: #6e7a24;
+  --switch-off: #838d99;
+  --switch-on: var(--accent);
+  --switch-thumb: #fff;
   --accent-soft: #eef0e2;          /* accent-weak 배경 (샤르트뢰즈 틴트) */
   --accent-weak-fg: #5f6a1e;       /* accent-weak 텍스트(칩) */
 
@@ -75,6 +78,8 @@
   --accent-fg: #14161c;            /* accent 위 텍스트. 다크=잉크(밝은 accent 위) */
   --accent-grad-to: #6f7a2c;       /* 다크: 밝은 샤르트뢰즈→깊은 올리브 */
   --accent-hover: #d2da6a;
+  --switch-off: #67727e;
+  --switch-on: #748240;
   --accent-soft: rgba(200, 209, 88, 0.14);
   --accent-weak-fg: #c8d158;
 
@@ -306,5 +311,50 @@ h1, h2, h3 {
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation: none;
+  }
+}
+
+.shg-theme-switch {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 36px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 9999px;
+  background: var(--switch-off);
+}
+
+.shg-theme-switch::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--switch-thumb);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+}
+
+[role="switch"][aria-checked="true"] .shg-theme-switch {
+  background: var(--switch-on);
+}
+
+[role="switch"][aria-checked="true"] .shg-theme-switch::before {
+  transform: translateX(16px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shg-theme-switch::before {
+    transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+}
+
+@media (forced-colors: active) {
+  .shg-theme-switch {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+
+  .shg-theme-switch::before {
+    background: ButtonText;
   }
 }

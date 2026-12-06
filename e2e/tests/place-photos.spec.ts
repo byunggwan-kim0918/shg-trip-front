@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { join } from 'node:path';
 
 for (const width of [390, 1280]) {
-  test(`장소 사진 검색·대안·상세·커버 ${width}px`, async ({ page }) => {
+  test(`장소 사진 검색·대안·상세 ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const ids = [3487598, 3487599, 3487601, 3487594, 3487595, 3487597];
     const url = (id: number) => `https://tong.visitkorea.or.kr/cms/resource/${id % 100 < 10 ? '0' : ''}${id % 100}/${id}_image2_1.jpg`;
@@ -44,7 +44,6 @@ for (const width of [390, 1280]) {
       await expect.poll(() => selector.evaluate((n) => (n as HTMLImageElement).naturalWidth)).toBe(process.env.PHOTO_TEST_DIR ? 940 : 64);
     };
     await decoded(card.locator('img'));
-    if (width >= 1024) await decoded(page.getByAltText('서울 고궁 산책'));
     expect(calls).toBe(0);
     await card.getByLabel('경복궁 사진 보기').click();
     const gallery = page.getByRole('dialog', { name: '경복궁 사진' });
@@ -65,6 +64,7 @@ for (const width of [390, 1280]) {
     expect(calls).toBe(1);
     await page.getByRole('button', { name: '대안 1개', exact: true }).click();
     await decoded(page.locator('[data-step-id="2"] img').first());
+    await page.getByRole('button', { name: '일정 더보기' }).click();
     await page.getByRole('button', { name: '일정 편집', exact: true }).click();
     await page.getByLabel('넣을 장소 이름').fill('경복궁');
     await page.getByRole('button', { name: '찾기', exact: true }).click();

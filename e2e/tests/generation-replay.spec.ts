@@ -169,6 +169,7 @@ test.describe('@replay guest generation without LLM', () => {
     expect(lodging).toBeTruthy();
     await swapThroughScreen(page, id, lodging!);
 
+    await page.getByRole('button', { name: '일정 더보기' }).click();
     await page.getByRole('button', { name: '일정 편집' }).click();
     const move = page.getByLabel('다른 날로 옮기기').first();
     await expect(move).toBeVisible();
@@ -247,6 +248,7 @@ test.describe('@replay guest generation without LLM', () => {
     await swapThroughScreen(page, id, attraction!);
 
     const beforeBudget = await stepsFor(page, id);
+    await page.getByRole('button', { name: '일정 더보기' }).click();
     await page.getByRole('button', { name: /제목·태그 편집/ }).click();
     const editor = page.getByRole('dialog', { name: '일정 편집' });
     await editor.getByLabel('일행 전체 예산 (원)').fill('320000');

@@ -199,6 +199,7 @@ test.describe('story status', () => {
       (body) => itinerary({ storyStatus: 'PENDING', title: String(body.title) }));
     await page.goto(`/app/trips/${ID}`);
 
+    await page.getByRole('button', { name: '일정 더보기' }).click();
     await page.getByRole('button', { name: '제목·태그 편집' }).click();
     const dialog = page.getByRole('dialog', { name: '일정 편집' });
     await dialog.getByPlaceholder('여행 제목').fill(MY_TITLE);
@@ -216,6 +217,7 @@ test.describe('story status', () => {
       (body) => ({ ...itinerary({ storyStatus: 'PENDING', title: String(body.title) }), tags: body.tags }));
     await page.goto(`/app/trips/${ID}`);
 
+    await page.getByRole('button', { name: '일정 더보기' }).click();
     await page.getByRole('button', { name: '제목·태그 편집' }).click();
     const dialog = page.getByRole('dialog', { name: '일정 편집' });
     await dialog.getByPlaceholder('태그 입력 후 Enter').fill('장어');
@@ -260,6 +262,7 @@ test.describe('story status', () => {
     });
     await expect.poll(() => held, { timeout: 8000 }).toBe(1);
 
+    await page.getByRole('button', { name: '일정 더보기' }).click();
     await page.getByRole('button', { name: '제목·태그 편집' }).click();
     const dialog = page.getByRole('dialog', { name: '일정 편집' });
     await dialog.getByPlaceholder('여행 제목').fill(MY_TITLE);

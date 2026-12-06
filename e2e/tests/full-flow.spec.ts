@@ -95,6 +95,7 @@ test.describe('@generation full user flow', () => {
   test('edit title & tags persists to the server', async ({ page }) => {
     test.skip(!itineraryId, '생성 실패로 건너뜀');
     await page.goto(`/app/trips/${itineraryId}`);
+    await page.getByRole('button', { name: '일정 더보기' }).click();
     await page.getByRole('button', { name: '제목·태그 편집' }).click();
     const title = `E2E 수정 ${Date.now()}`;
     await page.locator('input[type="text"]').first().fill(title);
@@ -107,6 +108,7 @@ test.describe('@generation full user flow', () => {
   test('share creates a public link that renders anonymously', async ({ page, browser }) => {
     test.skip(!itineraryId, '생성 실패로 건너뜀');
     await page.goto(`/app/trips/${itineraryId}`);
+    await page.getByRole('button', { name: '일정 더보기' }).click();
     await page.getByRole('button', { name: /^공유/ }).click();
     await expect(page.getByText(/공유 링크/)).toBeVisible({ timeout: 6000 });
     const shareUrl = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
@@ -135,6 +137,7 @@ test.describe('@generation full user flow', () => {
   test('edit mode deletes a stop', async ({ page }) => {
     test.skip(!itineraryId, '생성 실패로 건너뜀');
     await page.goto(`/app/trips/${itineraryId}`);
+    await page.getByRole('button', { name: '일정 더보기' }).click();
     await page.getByRole('button', { name: '일정 편집' }).click();
     const del = page.getByRole('button', { name: '스톱 삭제' });
     const n = await del.count();

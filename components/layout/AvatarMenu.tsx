@@ -1,15 +1,18 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { LogOut, UserPen, UserX } from 'lucide-react';
-import { useAuthStore } from '@/lib/stores';
+import { useState, useRef, useEffect, useCallback, useId } from 'react';
+import { ChevronUp, LogOut, Moon, UserPen, UserX } from 'lucide-react';
+import { useAppStore, useAuthStore } from '@/lib/stores';
 import { forceLogout } from '@/lib/api/fetchClient';
 import { type Provider, getOAuthUrl } from '@/lib/auth/oauthConfig';
 import { clearWithdrawPending } from '@/lib/auth/withdrawal';
 import Portal from '@/components/common/Portal';
 import { useModalA11y } from '@/lib/hooks/useModalA11y';
+import { toggleThemeWithTransition } from '@/lib/theme';
 
-export default function AvatarMenu() {
+export default function AvatarMenu({ sidebar = false, showTheme = false }: { sidebar?: boolean; showTheme?: boolean }) {
+  const menuId = useId();
+  const theme = useAppStore((s) => s.theme);
   const user = useAuthStore((s) => s.user);
   const fetchSession = useAuthStore((s) => s.fetchSession);
   const [open, setOpen] = useState(false);
@@ -19,18 +22,18 @@ export default function AvatarMenu() {
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    function onClick(e: MouseEvent) {
+    function onClick(e: PointerEvent) {
       if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
     }
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') { setOpen(false); triggerRef.current?.focus(); }
     }
     if (open) {
-      document.addEventListener('mousedown', onClick);
+      document.addEventListener('pointerdown', onClick);
       document.addEventListener('keydown', onKey);
     }
     return () => {
-      document.removeEventListener('mousedown', onClick);
+      document.removeEventListener('pointerdown', onClick);
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
@@ -46,29 +49,37 @@ export default function AvatarMenu() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="사용자 메뉴"
-        aria-haspopup="menu"
+        aria-controls={open ? menuId : undefined}
         aria-expanded={open}
         title={user?.nickname ?? undefined}
-        className="-m-[7px] flex h-11 w-11 items-center justify-center rounded-full"
+        className={sidebar
+          ? 'flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] font-semibold text-foreground hover:bg-surface-hover aria-expanded:bg-surface-hover'
+          : '-m-[7px] flex h-11 w-11 items-center justify-center rounded-full'}
       >
         {user?.profileImage && user.profileImage !== failedImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={user.profileImage}
             alt=""
-            className="h-[30px] w-[30px] rounded-full object-cover"
+            className="h-[30px] w-[30px] shrink-0 rounded-full object-cover"
             referrerPolicy="no-referrer"
             onError={() => setFailedImage(user.profileImage ?? null)}
           />
         ) : (
-          <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-fg">
+          <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-fg">
             {initial}
           </span>
+        )}
+        {sidebar && (
+          <>
+            <span className="min-w-0 flex-1 truncate">{user?.nickname ?? '사용자'}</span>
+            <ChevronUp size={15} aria-hidden="true" className={open ? 'shrink-0 rotate-180 text-muted' : 'shrink-0 text-muted'} />
+          </>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-[10px] border border-card-border bg-card-bg shadow-lg">
+        <div id={menuId} className={`absolute z-50 overflow-hidden rounded-[10px] border border-card-border bg-card-bg shadow-lg ${sidebar ? 'inset-x-0 bottom-full mb-2' : 'right-0 top-full mt-2 w-56'}`}>
           <div className="border-b border-divider px-4 py-3">
             <p className="truncate text-sm font-bold text-foreground" title={user?.nickname ?? undefined}>{user?.nickname ?? '사용자'}</p>
             <p className="truncate text-xs text-muted-2">{user?.email ?? ''}</p>
@@ -80,6 +91,18 @@ export default function AvatarMenu() {
           >
             <UserPen size={15} aria-hidden="true" /> 닉네임 변경
           </button>
+          {showTheme && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={theme === 'dark'}
+              onClick={toggleThemeWithTransition}
+              className="flex min-h-11 w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm font-semibold text-text-2 hover:bg-surface-hover"
+            >
+              <Moon size={15} aria-hidden="true" /> 다크 모드
+              <span className="shg-theme-switch ml-auto" aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             onClick={forceLogout}

@@ -3,16 +3,21 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
-import { Plus, PanelLeftClose, MapPin } from 'lucide-react';
+import { Plus, PanelLeftClose, PanelLeftOpen, MapPin } from 'lucide-react';
 import { normalizeText } from '@/lib/utils/text';
-import { useAppStore } from '@/lib/stores';
+import { useAppStore, useAuthStore } from '@/lib/stores';
 import { useItineraryStore } from '@/lib/stores/useItineraryStore';
 import StatusDot from '@/components/common/StatusDot';
 import Logo from '@/components/common/Logo';
 import { displayStatus, dateRange } from '@/lib/utils/tripStatus';
 import { ROUTES } from '@/lib/routes';
+import AvatarMenu from './AvatarMenu';
+import HeaderSearch from './HeaderSearch';
+import GuestLoginLink from '@/components/auth/GuestLoginLink';
+import ThemeToggle from '@/components/common/ThemeToggle';
 
 export default function Sidebar({ compact = false }: { compact?: boolean }) {
+  const isGuest = useAuthStore((s) => s.user?.guest === true);
   const sidebarOpen = useAppStore((s) => s.sidebarOpen);
   const setSidebarOpen = useAppStore((s) => s.setSidebarOpen);
   const { itineraries, listStatus, loadItineraries } = useItineraryStore();
@@ -39,7 +44,20 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
         />
       )}
 
+      {compact && !sidebarOpen && (
+        <aside aria-label="접힌 사이드바" className="hidden w-14 shrink-0 justify-center border-r border-sidebar-border bg-sidebar-bg pt-2 lg:flex">
+          <button id="rail-sidebar-open" type="button" aria-controls="app-sidebar" aria-label="사이드바 열기"
+            onClick={(event) => {
+              setSidebarOpen(true);
+              if (event.detail === 0) requestAnimationFrame(() => document.getElementById('sidebar-fold')?.focus());
+            }}
+            className="grid size-11 place-items-center rounded-lg text-muted hover:bg-surface-hover">
+            <PanelLeftOpen size={17} aria-hidden="true" />
+          </button>
+        </aside>
+      )}
       <aside
+        id="app-sidebar"
         className={`
           fixed top-0 left-0 z-40 h-full
           flex flex-col
@@ -65,7 +83,15 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
             <span className="text-[15px] font-extrabold tracking-[-0.02em] text-foreground">SHG trip</span>
           </Link>
           <button
-            onClick={() => setSidebarOpen(false)}
+            id="sidebar-fold"
+            type="button"
+            onClick={(event) => {
+              setSidebarOpen(false);
+              if (event.detail === 0) {
+                const desktopRail = compact && window.matchMedia('(min-width: 64rem)').matches;
+                requestAnimationFrame(() => document.getElementById(desktopRail ? 'rail-sidebar-open' : 'header-sidebar-open')?.focus());
+              }
+            }}
             className="flex h-11 w-11 items-center justify-center rounded-[10px] text-muted hover:bg-surface-hover transition-colors"
             aria-label="사이드바 접기"
           >
@@ -83,11 +109,11 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3.5 pb-4" aria-label="내 여행함">
-          <h2 className="px-1.5 pb-2.5 text-xs font-bold tracking-[0.04em] text-muted-2">
-            내 여행함
-          </h2>
-
+        <div className="relative mx-3.5 flex shrink-0 items-center justify-between px-1.5 pb-2">
+          <h2 id="my-trips-heading" className="text-xs font-bold tracking-[0.04em] text-muted-2">내 여행함</h2>
+          {compact && sidebarOpen && <div className="hidden lg:block"><HeaderSearch sidebar /></div>}
+        </div>
+        <nav className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-4" aria-labelledby="my-trips-heading">
           <div className="flex flex-col gap-0.5">
             {listStatus === 'error' ? (
               <p className="px-2.5 py-2 text-xs leading-relaxed text-muted">
@@ -149,6 +175,16 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
             )}
           </div>
         </nav>
+        {compact && sidebarOpen && (
+          <div className="relative z-20 hidden shrink-0 border-t border-sidebar-border px-2.5 py-2 lg:block">
+            {isGuest ? (
+              <div className="flex items-center justify-between gap-2">
+                <GuestLoginLink className="rounded-lg px-2.5 py-2 text-sm font-semibold text-foreground hover:bg-surface-hover" />
+                <ThemeToggle />
+              </div>
+            ) : <AvatarMenu sidebar showTheme />}
+          </div>
+        )}
       </aside>
     </>
   );
