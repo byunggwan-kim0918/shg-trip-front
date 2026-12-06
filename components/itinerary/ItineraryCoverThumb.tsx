@@ -18,9 +18,9 @@ interface CoverPhoto {
  * 과거 데이터의 상대경로(/api/places/{id}/photo)는 깨지므로 절대 URL만 쓰고,
  * 없으면 비동기 업로드로 함께 채워지는 첫 스텝 사진을 쓴다. 출처는 고른 사진의 것을 따른다.
  */
-function resolveCoverPhoto(itinerary: Itinerary): CoverPhoto | null {
-  const { coverImage } = itinerary;
-  if (coverImage && /^https?:\/\//.test(coverImage)) {
+function resolveCoverPhoto(itinerary: Itinerary, failed: string[]): CoverPhoto | null {
+  const coverImage = proxyImageUrl(itinerary.coverImage);
+  if (coverImage && !failed.includes(coverImage)) {
     return {
       url: coverImage,
       credit: itinerary.coverImageCredit,
@@ -28,7 +28,10 @@ function resolveCoverPhoto(itinerary: Itinerary): CoverPhoto | null {
       sourceUrl: itinerary.coverImageSourceUrl,
     };
   }
-  const place = itinerary.steps.find((s) => s.place?.imageUrl)?.place;
+  const place = itinerary.steps.find((s) => {
+    const url = proxyImageUrl(s.place?.imageUrl);
+    return url && !failed.includes(url);
+  })?.place;
   const url = proxyImageUrl(place?.imageUrl);
   if (!place || !url) return null;
   return { url, credit: place.imageCredit, license: place.imageLicense, sourceUrl: place.imageSourceUrl };
@@ -42,17 +45,17 @@ interface Props {
 }
 
 export default function ItineraryCoverThumb({ itinerary, alt, className = '' }: Props) {
-  const photo = resolveCoverPhoto(itinerary);
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string[]>([]);
+  const photo = resolveCoverPhoto(itinerary, failed);
   // 첫 스텝은 대개 공항·숙소라 관광지 분류로 그린다.
   const artCategory = itinerary.steps.find((s) => placeCategoryLabel(s.place?.category) === '관광')?.place?.category ?? null;
 
   return (
     <div className={`relative h-[74px] w-[74px] shrink-0 overflow-hidden rounded-xl ${className}`}>
-      {photo && photo.url !== failedUrl ? (
+      {photo ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={photo.url} alt={alt} className="h-full w-full object-cover" onError={() => setFailedUrl(photo.url)} />
+          <img decoding="async" referrerPolicy="no-referrer" src={photo.url} alt={alt} className="h-full w-full object-cover" onError={() => setFailed((urls) => [...urls, photo.url])} />
           <ImageCredit
             credit={photo.credit}
             license={photo.license}

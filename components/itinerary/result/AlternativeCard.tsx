@@ -37,7 +37,7 @@ export default function AlternativeCard({ alternative, isSelected, onSelect }: A
         <span className="h-11 w-11 shrink-0 overflow-hidden rounded-lg">
           {img && !imgError ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={img} alt={title} className="h-full w-full object-cover" loading="lazy" onError={() => setImgError(true)} />
+            <img src={img} alt={title} className="h-full w-full object-cover" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImgError(true)} />
           ) : (
             <PlaceFallbackArt category={place.category} size="sm" className="h-full w-full" />
           )}

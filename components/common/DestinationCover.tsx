@@ -46,7 +46,7 @@ export default function DestinationCover({
     <div className={`relative overflow-hidden ${className}`}>
       {img && !imgError ? (
         <img
-          src={img}
+          src={img} decoding="async" referrerPolicy="no-referrer"
           alt={destination}
           className="absolute inset-0 h-full w-full object-cover"
           loading="lazy"

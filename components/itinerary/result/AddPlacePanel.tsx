@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import type { ItineraryStep, Place } from '@/lib/types/itinerary';
+import PlacePhotoButton from '@/components/common/PlacePhotoButton';
 import { searchPlacesNear } from '@/lib/data/itineraryService';
 import { displayName } from '@/lib/utils/placeName';
 
@@ -94,6 +95,7 @@ export default function AddPlacePanel({ dayNumber, steps, placeIds, disabled = f
         <ul className="mt-2 divide-y divide-card-border">
           {results.map((p) => (
             <li key={p.id} className="flex items-center gap-2 py-2">
+              <PlacePhotoButton place={p} small />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold text-foreground">{displayName(p)}</span>
                 <span className="block truncate text-xs text-muted-2">{p.address}</span>
