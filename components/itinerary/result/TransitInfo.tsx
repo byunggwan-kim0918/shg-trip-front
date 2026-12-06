@@ -59,6 +59,8 @@ export default function TransitInfo({ mode, duration, distance, estimated = fals
           {distance != null && <span className="tabular-nums">{distance.toFixed(1)}km</span>}
         </>
       )}
+      {mode === 'TAXI' && <span>배차 가능 여부 미확인</span>}
+      {mode === 'DRIVE' && <span>렌터카 예약 여부 미확인</span>}
       {unknownService && <span>승차·환승 시간표 미확인</span>}
       {isUnrealistic && (
         <span

@@ -43,6 +43,9 @@ export interface RouteFare {
 
 /** 백엔드 TransportRoute.Leg. 시각은 현지 시간대가 붙은 ISO-8601이다. */
 export interface RouteLeg {
+  polyline6?: string | null;
+  distanceMeters?: number | null;
+  durationSeconds?: number | null;
   routeType?: number | null;
   routeId?: string | null;
   mode: string;
@@ -62,6 +65,8 @@ export interface RouteLeg {
 
 /** 백엔드 TransportRoute. 경로 엔진이 확인한 구간 근거다. */
 export interface TransportRoute {
+  fromPlaceId?: number | null;
+  toPlaceId?: number | null;
   /** OFFICIAL_SCHEDULE·GTFS_SCHEDULE·ESTIMATED·UNAVAILABLE */
   confidence: string;
   basis?: string | null;
