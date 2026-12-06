@@ -214,3 +214,18 @@ export async function finalizeItinerary(id: number): Promise<Itinerary> {
   if (!res.ok) throw new Error(await errorMessage(res, '일정 확정에 실패했습니다.'));
   return parseJson<Itinerary>(res);
 }
+
+export interface PlacePhoto {
+  url: string;
+  credit?: string | null;
+  license?: string | null;
+  sourceUrl?: string | null;
+}
+
+export async function getPlacePhotos(id: number, signal: AbortSignal) {
+  const res = await authFetch(`/api/places/${id}`, { signal });
+  if (!res.ok) throw new Error('장소 사진을 불러오지 못했습니다.');
+  return parseJson<Pick<Place, 'imageUrl' | 'imageCredit' | 'imageLicense' | 'imageSourceUrl'> & {
+    images?: PlacePhoto[];
+  }>(res);
+}

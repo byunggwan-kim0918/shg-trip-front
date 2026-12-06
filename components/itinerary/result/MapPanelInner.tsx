@@ -403,10 +403,10 @@ export default function MapPanelInner({
               const color = getDayColor(infoStep.dayNumber, isDark);
               return (
                 <div className="text-sm min-w-[180px] max-w-[220px]">
-                  {place.imageUrl && (
+                  {proxyImageUrl(place.imageUrl) && (
                     <div className="relative w-full h-24 rounded-lg mb-2 overflow-hidden bg-surface-3">
                       <img
-                        src={proxyImageUrl(place.imageUrl)!}
+                        src={proxyImageUrl(place.imageUrl)!} decoding="async" referrerPolicy="no-referrer"
                         alt={displayName(place)}
                         className="w-full h-full object-cover"
                         loading="lazy"
