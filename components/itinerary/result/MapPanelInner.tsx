@@ -3,7 +3,7 @@
 import { useEffect, useCallback, useState, useMemo, useRef, Fragment } from 'react';
 import { Star } from 'lucide-react';
 import L from 'leaflet';
-import { MapContainer, TileLayer, Marker, Polyline, Popup, Tooltip, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Polyline, Popup, Tooltip, ZoomControl, useMap } from 'react-leaflet';
 import { roadPath } from '@/lib/itinerary/roadPath';
 import { formatDuration } from '@/lib/utils/format';
 import { placeCategoryLabel } from '@/lib/utils/placeCategory';
@@ -158,10 +158,10 @@ function pathMidpoint(path: LatLngTuple[]): { pos: LatLngTuple; angle: number } 
 }
 
 function StepMarker({
-  lat, lng, label, name, fill, stroke, selected, onClick,
+  lat, lng, label, name, fill, stroke, selected, showLabel, onClick,
 }: {
   lat: number; lng: number; label: string; name: string; fill: string; stroke: string; selected: boolean;
-  onClick: () => void;
+  showLabel: boolean; onClick: () => void;
 }) {
   const icon = useMemo(() => stepIcon(fill, stroke, label, selected), [fill, stroke, label, selected]);
   return (
@@ -171,7 +171,11 @@ function StepMarker({
       zIndexOffset={selected ? 1000 : 0}
       title={`${label}번 ${name}`}
       eventHandlers={{ click: onClick }}
-    />
+    >
+      {showLabel && (
+        <Tooltip permanent opacity={1} offset={[18, 0]} className="shg-selected-marker-label">{name}</Tooltip>
+      )}
+    </Marker>
   );
 }
 
@@ -303,7 +307,17 @@ function ItineraryMapController({
         map.invalidateSize({ animate: false, debounceMoveend: true });
         if (!state.manual && points.length > 0) {
           const padding = Math.min(56, Math.floor(Math.min(clientWidth, clientHeight) / 7));
-          map.fitBounds(L.latLngBounds(points), { animate: false, maxZoom: 15, padding: [padding, padding] });
+          const info = container.closest('[data-trip-workspace]')?.querySelector('[data-trip-info]')?.getBoundingClientRect();
+          const viewport = container.getBoundingClientRect();
+          const overlayHeight = info && info.top >= viewport.top
+            ? Math.min(info.bottom - viewport.top + 16, clientHeight / 3)
+            : 0;
+          map.fitBounds(L.latLngBounds(points), {
+            animate: false,
+            maxZoom: 15,
+            paddingTopLeft: [padding, Math.max(padding, overlayHeight)],
+            paddingBottomRight: [padding, padding],
+          });
         }
       } finally {
         state.syncing = false;
@@ -409,6 +423,19 @@ export default function MapPanelInner({
           color: var(--foreground);
           box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
         }
+        .leaflet-tooltip.shg-selected-marker-label {
+          max-width: 180px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          border: 1px solid var(--card-border);
+          border-radius: 8px;
+          background: var(--card-bg);
+          color: var(--foreground);
+          font-size: 12px;
+          font-weight: 650;
+          pointer-events: none;
+        }
+        .shg-selected-marker-label::before { display: none; }
         .leaflet-popup-content-wrapper { border-radius: 10px; }
         .leaflet-popup-content { margin: 10px 12px; }
         .leaflet-popup-close-button { color: var(--muted-2) !important; }
@@ -418,6 +445,7 @@ export default function MapPanelInner({
         center={center}
         zoom={13}
         maxZoom={TILE_MAX_ZOOM}
+        zoomControl={itineraryView == null}
         style={{ width: '100%', height: '100%' }}
         className="z-0"
       >
@@ -428,6 +456,7 @@ export default function MapPanelInner({
         )}
 
         <AttributionPrefix />
+        {itineraryView != null && <ZoomControl position="bottomright" />}
         {itineraryView != null ? (
           <ItineraryMapController steps={steps} selectedStepId={selectedStepId} view={itineraryView} />
         ) : (
@@ -455,6 +484,7 @@ export default function MapPanelInner({
               fill={color.bg}
               stroke={isSelected ? '#ffffff' : color.border}
               selected={isSelected}
+              showLabel={itineraryView != null && isSelected && infoStep?.id !== step.id}
               onClick={() => handleMarkerClick(step.id)}
             />
           );

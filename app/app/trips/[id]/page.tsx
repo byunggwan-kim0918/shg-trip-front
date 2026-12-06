@@ -16,8 +16,12 @@ const STORY_POLL_MAX_ATTEMPTS = 16;
 
 export default function ItineraryDetailPage() {
   const params = useParams();
-  const router = useRouter();
   const id = Number(params.id);
+  return <ItineraryDetail key={id} id={id} />;
+}
+
+function ItineraryDetail({ id }: { id: number }) {
+  const router = useRouter();
   const { currentItinerary, setCurrentItinerary, applyAsyncFill, setStoryPending, settleEnriching } =
     useItineraryStore();
   const [notFound, setNotFound] = useState(false);
@@ -28,10 +32,12 @@ export default function ItineraryDetailPage() {
     if (!id || isNaN(id)) { setNotFound(true); setIsLoading(false); return; }
     if (currentItinerary?.id === id) { setIsLoading(false); return; }
 
+    let cancelled = false;
     fetchItinerary(id)
-      .then((itin) => setCurrentItinerary(itin))
-      .catch(() => setNotFound(true))
-      .finally(() => setIsLoading(false));
+      .then((itin) => { if (!cancelled) setCurrentItinerary(itin); })
+      .catch(() => { if (!cancelled) setNotFound(true); })
+      .finally(() => { if (!cancelled) setIsLoading(false); });
+    return () => { cancelled = true; };
   }, [id, currentItinerary?.id, setCurrentItinerary]);
 
   // 사진은 장소 적재 때 정해져 생성 뒤에 채워지지 않으므로 story와 장소 보강만 기다린다.

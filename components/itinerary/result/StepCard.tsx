@@ -58,6 +58,7 @@ export default function StepCard({
   const rating = place?.rating;
   const name = place ? displayName(place) : '장소 정보 없음';
 
+  const timeColumn = compact && !editMode;
   const timeRange = [step.startTime, step.endTime].filter(Boolean).join(' - ');
   const booking = step.reservation;
   const earliest = booking?.earliestStart.slice(0, 5);
@@ -69,8 +70,8 @@ export default function StepCard({
       /* 배경이 없으면 스톱과 아래 이동 정보의 간격이 다음 스톱과의 간격과 같아져
          이동 정보가 어느 스톱에 속하는지 읽히지 않는다. */
       className={`relative rounded-[10px] transition-colors ${editMode ? '' : 'cursor-pointer'} ${
-        compact ? `border px-2.5 py-2.5 ${isSelected || isExpanded ? 'border-accent/50' : 'border-card-border'}` : 'px-3.5 py-3'
-      } ${isExpanded ? 'bg-accent-soft' : 'bg-card-bg hover:bg-surface-hover'}`}
+        compact ? 'px-2.5 py-2.5' : 'px-3.5 py-3'
+      } ${isExpanded ? 'bg-accent-soft' : isSelected && timeColumn ? 'bg-surface-3' : 'bg-card-bg hover:bg-surface-hover'}`}
       data-step-id={step.id}
       onClick={editMode ? undefined : onClick}
       role={editMode || compact ? undefined : 'button'}
@@ -84,9 +85,15 @@ export default function StepCard({
       {/* 카드 박스가 없어 선택 표시는 테두리가 아니라 왼쪽 띠로 한다. */}
       {isExpanded && !compact && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-accent" aria-hidden="true" />}
 
-      <div className={compact ? 'flex items-start gap-2.5' : 'flex gap-3'}>
+      <div className={compact ? 'flex items-start gap-2 sm:gap-2.5' : 'flex gap-3'}>
+        {timeColumn && (step.startTime || step.endTime) && (
+          <div className="w-9 shrink-0 text-xs leading-5 font-semibold tabular-nums text-muted-2">
+            {step.startTime && <span className="block font-bold text-foreground">{step.startTime}</span>}
+            {step.endTime && <span className="block">{step.endTime}</span>}
+          </div>
+        )}
         <div className="min-w-0 flex-1">
-          {compact && timeRange && (
+          {compact && !timeColumn && timeRange && (
             <p className="mb-0.5 text-xs font-bold tabular-nums text-accent-weak-fg">{timeRange}</p>
           )}
           <div className="flex min-w-0 items-baseline gap-1.5">

@@ -120,6 +120,33 @@ async function openRejectedGeneration(page: Page, conditional = false) {
 }
 
 test.describe('quality status', () => {
+  test('여행 정보를 접은 채 날짜를 바꾸고 프로필의 다크 모드를 사용할 수 있다', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockApis(page);
+    await page.addInitScript(() => localStorage.setItem('theme', 'light'));
+    await page.goto(`/app/trips/${ID}`);
+    await expect(page.getByRole('banner')).toBeHidden();
+    await expect(page.getByText(/금액은 추정치입니다/)).toBeVisible();
+    await page.getByRole('button', { name: '여행 정보 접기' }).click();
+    const expand = page.getByRole('button', { name: '여행 정보 펼치기' });
+    await expect(expand).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByText(/금액은 추정치입니다/)).toBeHidden();
+    await page.getByRole('tab', { name: /Day 2/ }).click();
+    await expect(expand).toBeVisible();
+    await page.getByRole('button', { name: '사용자 메뉴' }).click();
+    const theme = page.getByRole('switch', { name: '다크 모드' });
+    await expect(theme).toHaveAttribute('aria-checked', 'false');
+    await theme.focus();
+    await page.keyboard.press('Space');
+    await expect(theme).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: '사용자 메뉴' })).toBeFocused();
+    await expect(expand).toBeVisible();
+    await expand.click();
+    await expect(page.getByText(/금액은 추정치입니다/)).toBeVisible();
+  });
+
   test('저장 일정의 후속 상담은 남은 랜딩 문장 대신 현재 상담을 연다', async ({ page }) => {
     await mockApis(page);
     await mockReviewChat(page);
@@ -128,6 +155,7 @@ test.describe('quality status', () => {
     await page.evaluate(() => sessionStorage.setItem('shg.newTripSentence', '이전 여행'));
     const forked = page.waitForRequest(req => req.method() === 'POST'
       && req.url().endsWith(`/trip-chats/from-itinerary/${ID}`));
+    await page.getByRole('button', { name: '일정 더보기' }).click();
     await page.getByRole('button', { name: '새 일정안 상담' }).click();
     await forked;
     await expect(page).toHaveURL(/\/trips?\/new/);
@@ -142,6 +170,7 @@ test.describe('quality status', () => {
     await mockApis(page, { detail });
     await page.route('**/api/proxy/places/search?**', route => route.fulfill(ok({ content: [] })));
     await page.goto(`/app/trips/${ID}`);
+    await page.getByRole('button', { name: '일정 더보기' }).click();
     await page.getByRole('button', { name: '일정 편집', exact: true }).click();
     await page.getByLabel('넣을 장소 이름').fill('market');
     const queried = page.waitForRequest(req => new URL(req.url()).pathname === '/api/proxy/places/search');
@@ -225,6 +254,7 @@ test.describe('quality status', () => {
 
     await expect(page.getByText('고정 예약 10:00')).toBeVisible();
     await expect(page.getByText(/12:10–12:50 점심.*시설 안.*식당·비용 미확인/)).toBeVisible();
+    await page.getByRole('button', { name: '일정 더보기' }).click();
     await page.getByRole('button', { name: '일정 편집' }).click();
     await expect(page.getByRole('button', { name: '고정 예약은 삭제할 수 없어요' })).toBeDisabled();
   });

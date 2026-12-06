@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useId } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, Info, List, Map as MapIcon, Share2, Pencil, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronUp, Ellipsis, Info, List, Map as MapIcon, MessageCircle, Pencil, Share2, Tags, Trash2, X } from 'lucide-react';
 import { normalizeText } from '@/lib/utils/text';
 import { useItineraryStore } from '@/lib/stores/useItineraryStore';
 import type { ItineraryStep } from '@/lib/types/itinerary';
@@ -17,13 +17,24 @@ import TimelinePanel from './TimelinePanel';
 import CostSummaryLine from './CostSummaryLine';
 import BudgetOptions from './BudgetOptions';
 import MapPanel from './MapPanel';
-import ItineraryCoverThumb from '../ItineraryCoverThumb';
 import { clearTripChatStart } from '@/lib/hooks/useTripChat';
 import { continueItineraryChat } from '@/lib/data/tripChatService';
 import { ROUTES } from '@/lib/routes';
 
 /** LLM 태그 뒤쪽은 서로 비슷하거나 일정에 없는 장소라 앞쪽만 보이고 나머지는 "+N"으로 접는다. */
 const MAX_VISIBLE_TAGS = 6;
+const ACTION_ITEM = 'flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-semibold hover:bg-surface-hover disabled:opacity-50 pointer-coarse:min-h-11';
+
+function formatTripPeriod(start: string, end: string) {
+  const [year, month, day] = start.split('-').map(Number);
+  const [endYear, endMonth, endDay] = end.split('-').map(Number);
+  const first = `${year}. ${month}. ${day}`;
+  if (start === end) return first;
+  const last = endYear === year
+    ? `${endMonth}. ${endDay}`
+    : `${endYear}. ${endMonth}. ${endDay}`;
+  return `${first} – ${last}`;
+}
 
 function daysUntilExpiry(iso: string): number {
   const diff = new Date(iso).getTime() - Date.now();
@@ -63,6 +74,12 @@ export default function ResultLayout() {
     deleteStepAction, isEditingSteps, stepError, clearStepError,
     patchItinerarySummary, removeItinerary, isDeleting } = useItineraryStore();
   const [mobileView, setMobileView] = useState<'itinerary' | 'map'>('itinerary');
+  const [tripInfoOpen, setTripInfoOpen] = useState(true);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const tripInfoId = useId();
+  const actionsId = useId();
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
   const [finalizing, setFinalizing] = useState(false);
   const [finalizeError, setFinalizeError] = useState<string | null>(null);
   const [finalizeConfirmOpen, setFinalizeConfirmOpen] = useState(false);
@@ -115,7 +132,6 @@ export default function ResultLayout() {
   }, [pendingShare, flashShareNotice]);
 
   const [editOpen, setEditOpen] = useState(false);
-  const editButtonRef = useRef<HTMLButtonElement>(null);
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
@@ -134,7 +150,6 @@ export default function ResultLayout() {
     setEditBusy(false);
   }, [currentItinerary, applyInfoEdit, patchItinerarySummary]);
 
-  // 헤더 버튼과 모바일 고정 바가 확인 모달을 거쳐 같은 콜백을 쓴다.
   const handleFinalize = useCallback(async () => {
     if (!currentItinerary) return;
     setFinalizing(true);
@@ -174,6 +189,21 @@ export default function ResultLayout() {
   useEffect(() => () => {
     if (shareNoticeTimer.current) clearTimeout(shareNoticeTimer.current);
   }, []);
+
+  useEffect(() => {
+    if (!actionsOpen) return;
+    function dismissOutside(event: PointerEvent) {
+      if (!actionsRef.current?.contains(event.target as Node)) setActionsOpen(false);
+    }
+    document.addEventListener('pointerdown', dismissOutside);
+    return () => document.removeEventListener('pointerdown', dismissOutside);
+  }, [actionsOpen]);
+
+  function chooseAction(action: () => void) {
+    moreButtonRef.current?.focus();
+    setActionsOpen(false);
+    action();
+  }
 
   // 탭 여러 개를 띄워도 어느 여행인지 구분되게 한다. 컴포넌트 <title>은 레이아웃 metadata 제목과
   // head에 함께 올라가 어느 쪽이 적용될지 보장되지 않아 직접 바꾼다.
@@ -231,6 +261,7 @@ export default function ResultLayout() {
   }
 
   const { destination, startDate, endDate, totalBudget, tags } = currentItinerary;
+  const title = normalizeText(currentItinerary.title) || destination;
   // 서버 합계는 모르는 금액을 0원으로 더하지 않는다. 옛 응답에만 아래 화면 합산을 쓴다.
   const costSummary = currentItinerary.costSummary ?? null;
   const hasSteps = currentItinerary.steps.length > 0;
@@ -254,147 +285,6 @@ export default function ResultLayout() {
 
   return (
     <div className={`flex min-w-0 flex-col lg:h-full ${mobileView === 'map' ? 'min-h-full' : ''}`}>
-      <header className="grid min-w-0 items-center gap-x-4 gap-y-2 px-4 pt-3 pb-3 lg:px-0 lg:pt-0 lg:pb-2 xl:grid-cols-[minmax(0,1fr)_auto]">
-        <div className="flex min-w-0 items-start gap-3 sm:items-center">
-          <ItineraryCoverThumb
-            itinerary={currentItinerary}
-            alt={normalizeText(currentItinerary.title) || destination}
-            compact
-            className="mt-0.5 self-start sm:mt-0 sm:self-center"
-          />
-
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start gap-2">
-              <h1 className="min-w-0 line-clamp-2 text-[23px] font-extrabold leading-tight tracking-[-0.03em] text-foreground sm:text-[26px]">
-                {normalizeText(currentItinerary.title) || destination}
-              </h1>
-              <button
-                ref={editButtonRef}
-                type="button"
-                onClick={() => setEditOpen(true)}
-                className="relative mt-px shrink-0 rounded-[10px] p-1.5 text-muted-2 transition-colors after:absolute after:-inset-2 after:content-[''] hover:bg-surface-hover hover:text-foreground"
-                aria-label="제목·태그 편집 및 예산 변경"
-              >
-                <Pencil size={15} aria-hidden="true" />
-              </button>
-            </div>
-            <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px] font-medium text-muted">
-              <span className="tabular-nums">{startDate} – {endDate} · {nightsLabel(startDate, endDate)}</span>
-              {costSummary && <CostSummaryLine summary={costSummary} budget={totalBudget} compact />}
-              {!costSummary && totalBudget != null && (
-                <span
-                  className={overBudget ? 'font-semibold text-danger' : undefined}
-                  title="입장료·식사비 데이터가 없는 항목은 카테고리 평균으로 추정합니다. 실제 지출과 다를 수 있습니다."
-                >
-                  {'추정 '}
-                  <b className="text-foreground">{formatBudget(estimatedTotal)}원</b>
-                  {' / 예산 '}<span className="tabular-nums">{formatBudget(totalBudget)}원{budgetPct != null && ` (약 ${budgetPct}%)`}</span>
-                </span>
-              )}
-              {!costSummary && totalBudget == null && estimatedTotal > 0 && (
-                <span title="입장료·식사비 데이터가 없는 항목은 카테고리 평균으로 추정합니다.">
-                  {'추정 '}<b className="text-foreground">{formatBudget(estimatedTotal)}원</b>
-                </span>
-              )}
-              {/* 데이터는 그대로 두고 표시만 줄인다. 편집 모달에서는 전체를 다룬다. */}
-              {tags && tags.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1">
-                  {tags.slice(0, MAX_VISIBLE_TAGS).map((tag) => (
-                    <span key={tag} className="rounded-md bg-surface-3 px-1.5 py-0.5 text-xs font-semibold text-muted-2">
-                      {tag}
-                    </span>
-                  ))}
-                  {tags.length > MAX_VISIBLE_TAGS && (
-                    <span className="text-xs font-semibold text-muted-2" title={tags.slice(MAX_VISIBLE_TAGS).join(' · ')}>
-                      +{tags.length - MAX_VISIBLE_TAGS}
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="row-start-3 flex flex-wrap items-center gap-1.5 lg:row-auto xl:justify-end">
-          <button
-            type="button"
-            onClick={() => setDeleteConfirmOpen(true)}
-            className="order-last ml-auto grid size-9 place-items-center rounded-lg text-muted-2 transition-colors hover:bg-surface-hover hover:text-danger pointer-coarse:size-11 xl:order-first xl:ml-0"
-            aria-label="일정 삭제"
-            title="일정 삭제"
-          >
-            <Trash2 size={15} aria-hidden="true" />
-          </button>
-          {hasSteps && (
-            <button type="button" disabled={openingChat}
-              className="min-h-9 whitespace-nowrap rounded-lg border border-card-border bg-card-bg px-2.5 text-[13px] font-semibold hover:bg-surface-hover pointer-coarse:min-h-11"
-              onClick={openFollowUp}>
-              {openingChat ? '상담 여는 중…' : '새 일정안 상담'}
-            </button>
-          )}
-          {hasSteps && (
-            <button
-              type="button"
-              onClick={() => {
-                setMobileView('itinerary');
-                setEditMode((v) => !v);
-              }}
-              aria-pressed={editMode}
-              className={`min-h-9 whitespace-nowrap rounded-lg border px-2.5 text-[13px] font-semibold transition-colors pointer-coarse:min-h-11 ${
-                editMode
-                  ? 'border-accent bg-accent text-accent-fg hover:brightness-105'
-                  : 'border-card-border bg-card-bg text-text-2 hover:bg-surface-hover'
-              }`}
-            >
-              {editMode ? '편집 완료' : '일정 편집'}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={handleShare}
-            disabled={sharing}
-            className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-card-border bg-card-bg px-2.5 text-[13px] font-semibold text-text-2 transition-colors hover:bg-surface-hover disabled:opacity-50 pointer-coarse:min-h-11"
-          >
-            <Share2 size={14} aria-hidden="true" /> {sharing ? '생성 중...' : '공유'}
-          </button>
-          {currentItinerary.status === 'DRAFT' && (
-            // 모바일은 하단 고정 확정 바가 맡으므로 헤더 버튼은 lg 이상에서만 보인다.
-            <button
-              type="button"
-              disabled={finalizing || !hasSteps}
-              title={hasSteps ? undefined : '장소가 없는 일정은 확정할 수 없어요'}
-              onClick={() => setFinalizeConfirmOpen(true)}
-              className="hidden min-h-9 whitespace-nowrap rounded-lg bg-accent px-3.5 text-[13px] font-bold text-accent-fg transition-[filter] hover:brightness-105 disabled:opacity-50 lg:block disabled:shadow-none"
-            >
-              {finalizing ? '확정 중...' : '일정 확정'}
-            </button>
-          )}
-          {currentItinerary.status === 'FINALIZED' && (
-            <span className="rounded-[10px] bg-status-done-bg px-3.5 py-2 text-[13px] font-semibold text-status-done">확정됨</span>
-          )}
-        </div>
-        {!costSummary && estimatedTotal > 0 && (
-          <p className="row-start-2 flex items-start gap-1.5 text-xs leading-snug text-muted-2 lg:col-span-full lg:row-auto">
-            <Info className="mt-0.5 shrink-0" size={13} aria-hidden="true" />
-            <span>금액은 추정치입니다. 입장료·실제 가격 정보가 없는 항목은 카테고리 평균으로 계산했습니다.</span>
-          </p>
-        )}
-        {currentItinerary.budgetComparison && totalBudget != null && (
-          <div className="col-span-full">
-            <BudgetOptions
-              comparison={currentItinerary.budgetComparison}
-              budget={totalBudget}
-              onEdit={(day) => {
-                setSelectedDay(day);
-                setMobileView('itinerary');
-                setEditMode(true);
-              }}
-              onBudgetEdit={() => setEditOpen(true)}
-            />
-          </div>
-        )}
-      </header>
-
       {editMode && (
         <div className="border-b border-accent-soft bg-accent-soft px-4 py-2 text-center text-xs font-semibold text-accent-weak-fg sm:px-6">
           편집 모드 · 끌어서 순서를 바꾸거나 다른 날로 옮기고, 장소를 넣거나 지울 수 있어요. 바꾼 날의 시간은 이동 시간에 맞춰 다시 정해요. 숙소·공항 자리는 그대로예요.
@@ -450,13 +340,158 @@ export default function ResultLayout() {
         </div>
       )}
 
-      <div className="flex flex-1 flex-col border-y border-card-border bg-surface-2 lg:grid lg:min-h-72 lg:grid-cols-[minmax(21rem,43fr)_minmax(0,57fr)] lg:overflow-hidden lg:rounded-xl lg:border">
+      <div data-trip-workspace className="flex flex-1 flex-col border-y border-card-border bg-card-bg lg:isolate lg:grid lg:min-h-72 lg:grid-cols-[minmax(20.5rem,43fr)_minmax(0,57fr)] lg:grid-rows-[minmax(0,1fr)] lg:rounded-xl lg:border">
+        <header className="z-20 flex min-w-0 items-start justify-between gap-2 border-b border-card-border px-3 py-2.5 max-[374px]:grid max-[374px]:grid-cols-[minmax(0,1fr)_auto_auto] max-[374px]:items-center max-[374px]:gap-y-1 lg:pointer-events-none lg:col-start-2 lg:row-start-1 lg:self-start lg:gap-3 lg:border-none lg:p-3.5">
+          <div data-trip-info className={`relative min-w-0 max-[374px]:contents lg:pointer-events-auto lg:rounded-xl lg:border lg:border-card-border lg:bg-card-bg lg:shadow-sm ${tripInfoOpen ? 'flex-1 lg:max-w-[15.5rem] lg:p-3.5' : ''}`}>
+            <button
+              type="button"
+              aria-expanded={tripInfoOpen}
+              aria-controls={tripInfoId}
+              aria-label={tripInfoOpen ? '여행 정보 접기' : '여행 정보 펼치기'}
+              className={`flex min-h-9 items-center gap-1.5 rounded-lg text-muted hover:bg-surface-hover hover:text-foreground pointer-coarse:min-h-11 ${tripInfoOpen ? 'absolute -top-1 right-0 size-9 justify-center max-[374px]:static max-[374px]:col-start-2 max-[374px]:row-start-1 lg:top-1.5 lg:right-1.5 pointer-coarse:size-11' : 'px-2.5 text-xs font-semibold max-[374px]:col-span-2 max-[374px]:row-start-1 max-[374px]:justify-self-start'}`}
+              onClick={() => setTripInfoOpen((open) => !open)}
+            >
+              {tripInfoOpen ? <ChevronUp size={15} aria-hidden="true" /> : <><Info size={15} aria-hidden="true" /> 여행 정보</>}
+            </button>
+            <h1 className={tripInfoOpen
+              ? 'pr-9 text-[21px] font-extrabold leading-tight tracking-[-0.035em] break-words text-foreground max-[374px]:col-start-1 max-[374px]:row-start-1 max-[374px]:pr-0 lg:text-[23px]'
+              : 'sr-only'}>
+              {title}
+            </h1>
+            <div
+              id={tripInfoId}
+              hidden={!tripInfoOpen}
+              className="mt-1.5 max-h-[min(13rem,35dvh)] overflow-y-auto overscroll-contain [scrollbar-width:thin] max-[374px]:col-span-full max-[374px]:row-start-2 max-[374px]:mt-0"
+            >
+              <p className="text-xs font-medium tabular-nums text-muted">
+                {formatTripPeriod(startDate, endDate)} · {nightsLabel(startDate, endDate)}
+              </p>
+              <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13px] text-muted empty:hidden">
+                {costSummary && <CostSummaryLine summary={costSummary} budget={totalBudget} compact />}
+                {!costSummary && (totalBudget != null || estimatedTotal > 0) && (
+                  <span className={overBudget ? 'font-semibold text-danger' : undefined}>
+                    추정 <b className="tabular-nums text-foreground">{formatBudget(estimatedTotal)}원</b>
+                    {totalBudget != null && (
+                      <> / 예산 <span className="tabular-nums">{formatBudget(totalBudget)}원{budgetPct != null && ` (약 ${budgetPct}%)`}</span></>
+                    )}
+                  </span>
+                )}
+                {!costSummary && estimatedTotal > 0 && (
+                  <p className="basis-full text-xs text-muted-2">금액은 추정치입니다. 입장료·실제 가격 정보가 없는 항목은 카테고리 평균으로 계산했습니다.</p>
+                )}
+              </div>
+              {currentItinerary.budgetComparison && totalBudget != null && (
+                <BudgetOptions
+                  comparison={currentItinerary.budgetComparison}
+                  budget={totalBudget}
+                  onEdit={(day) => {
+                    setSelectedDay(day);
+                    setMobileView('itinerary');
+                    setEditMode(true);
+                  }}
+                  onBudgetEdit={() => setEditOpen(true)}
+                />
+              )}
+              {tags && tags.length > 0 && (
+                <details className="mt-2 text-xs text-muted-2">
+                  <summary className="w-fit cursor-pointer font-semibold">여행 태그</summary>
+                  <ul className="mt-1.5 flex flex-wrap gap-1">
+                    {tags.slice(0, MAX_VISIBLE_TAGS).map((tag) => (
+                      <li key={tag} className="rounded-md bg-surface-3 px-1.5 py-0.5">{tag}</li>
+                    ))}
+                    {tags.length > MAX_VISIBLE_TAGS && (
+                      <li className="px-1 py-0.5" title={tags.slice(MAX_VISIBLE_TAGS).join(' · ')}>+{tags.length - MAX_VISIBLE_TAGS}</li>
+                    )}
+                  </ul>
+                </details>
+              )}
+            </div>
+          </div>
+
+          <div className="relative z-10 flex shrink-0 items-center gap-1 max-[374px]:col-start-3 max-[374px]:row-start-1 lg:pointer-events-auto lg:rounded-[10px] lg:border lg:border-card-border lg:bg-card-bg lg:p-1 lg:shadow-sm">
+            <div
+              ref={actionsRef}
+              onBlur={(event) => {
+                if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setActionsOpen(false);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && actionsOpen) {
+                  event.stopPropagation();
+                  setActionsOpen(false);
+                  moreButtonRef.current?.focus();
+                }
+              }}
+            >
+              <button
+                ref={moreButtonRef}
+                type="button"
+                aria-label="일정 더보기"
+                aria-expanded={actionsOpen}
+                aria-controls={actionsOpen ? actionsId : undefined}
+                className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-hover hover:text-foreground pointer-coarse:size-11"
+                onClick={() => setActionsOpen((open) => !open)}
+              >
+                <Ellipsis size={18} aria-hidden="true" />
+              </button>
+              {actionsOpen && (
+                <div id={actionsId} className="absolute top-full right-0 mt-1.5 w-48 space-y-0.5 rounded-xl border border-card-border bg-card-bg p-1 shadow-lg">
+                  {hasSteps && !editMode && (
+                    <button type="button" className={ACTION_ITEM} onClick={() => chooseAction(() => {
+                      setMobileView('itinerary');
+                      setEditMode(true);
+                    })}>
+                      <Pencil size={15} aria-hidden="true" /> 일정 편집
+                    </button>
+                  )}
+                  {editMode && currentItinerary.status === 'DRAFT' && (
+                    <button type="button" className={ACTION_ITEM} disabled={finalizing || !hasSteps}
+                      onClick={() => chooseAction(() => setFinalizeConfirmOpen(true))}>
+                      <Check size={15} aria-hidden="true" /> 일정 확정
+                    </button>
+                  )}
+                  <button type="button" className={ACTION_ITEM} disabled={sharing} onClick={() => chooseAction(handleShare)}>
+                    <Share2 size={15} aria-hidden="true" /> {sharing ? '생성 중…' : '공유'}
+                  </button>
+                  {hasSteps && (
+                    <button type="button" className={ACTION_ITEM} disabled={openingChat} onClick={() => chooseAction(openFollowUp)}>
+                      <MessageCircle size={15} aria-hidden="true" /> {openingChat ? '상담 여는 중…' : '새 일정안 상담'}
+                    </button>
+                  )}
+                  <button type="button" aria-label="제목·태그 편집 및 예산 변경" className={ACTION_ITEM} onClick={() => chooseAction(() => setEditOpen(true))}>
+                    <Tags size={15} aria-hidden="true" /> 제목·태그·예산 편집
+                  </button>
+                  <button type="button" className={`${ACTION_ITEM} text-danger`} onClick={() => chooseAction(() => setDeleteConfirmOpen(true))}>
+                    <Trash2 size={15} aria-hidden="true" /> 일정 삭제
+                  </button>
+                </div>
+              )}
+            </div>
+            {editMode ? (
+              <button type="button" aria-pressed="true" onClick={() => setEditMode(false)}
+                className="min-h-9 rounded-lg bg-accent px-3 text-[13px] font-bold whitespace-nowrap text-accent-fg hover:bg-accent-hover pointer-coarse:min-h-11">
+                편집 완료
+              </button>
+            ) : currentItinerary.status === 'DRAFT' ? (
+              <button
+                type="button"
+                disabled={finalizing || !hasSteps}
+                title={hasSteps ? undefined : '장소가 없는 일정은 확정할 수 없어요'}
+                onClick={() => setFinalizeConfirmOpen(true)}
+                className="min-h-9 rounded-lg bg-accent px-3 text-[13px] font-bold whitespace-nowrap text-accent-fg hover:bg-accent-hover disabled:opacity-50 pointer-coarse:min-h-11"
+              >
+                {finalizing ? '확정 중…' : '일정 확정'}
+              </button>
+            ) : currentItinerary.status === 'FINALIZED' && (
+              <span className="rounded-lg bg-status-done-bg px-2.5 py-2 text-xs font-semibold text-status-done">확정됨</span>
+            )}
+          </div>
+        </header>
         <div
           ref={timelineRef}
           role="region"
           aria-label="여행 일정"
           tabIndex={0}
-          className="contents lg:block lg:min-w-0 lg:overflow-y-auto lg:overscroll-y-contain lg:[scrollbar-width:thin] lg:[scrollbar-color:color-mix(in_srgb,var(--muted-2)_45%,transparent)_transparent]"
+          className="contents lg:col-start-1 lg:row-start-1 lg:block lg:min-w-0 lg:overflow-y-auto lg:overscroll-y-contain lg:[scrollbar-width:thin] lg:[scrollbar-color:color-mix(in_srgb,var(--muted-2)_45%,transparent)_transparent]"
         >
           <TimelinePanel
             itinerary={currentItinerary}
@@ -495,7 +530,7 @@ export default function ResultLayout() {
         </div>
         <section
           aria-label="여행 지도"
-          className={`relative min-h-72 min-w-0 flex-1 overflow-hidden lg:block lg:h-full lg:min-h-0 lg:border-l lg:border-card-border ${mobileView === 'map' ? '' : 'hidden'}`}
+          className={`relative min-h-72 min-w-0 flex-1 overflow-hidden lg:col-start-2 lg:row-start-1 lg:block lg:h-full lg:min-h-0 lg:rounded-r-xl lg:border-l lg:border-card-border ${mobileView === 'map' ? '' : 'hidden'}`}
         >
           <div className="absolute inset-0">
             <MapPanel
@@ -508,19 +543,6 @@ export default function ResultLayout() {
           </div>
         </section>
       </div>
-
-      {currentItinerary.status === 'DRAFT' && (
-        <div className="sticky bottom-0 z-20 shrink-0 border-t border-card-border bg-card-bg px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:hidden">
-          <button
-            type="button"
-            disabled={finalizing || !hasSteps}
-            onClick={() => setFinalizeConfirmOpen(true)}
-            className="min-h-11 w-full rounded-[10px] bg-accent py-2.5 text-[15px] font-bold text-accent-fg transition-[filter] hover:brightness-105 disabled:opacity-50 disabled:shadow-none"
-          >
-            {finalizing ? '확정 중...' : '일정 확정'}
-          </button>
-        </div>
-      )}
 
       {alternativeError && (
         <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
@@ -584,6 +606,7 @@ export default function ResultLayout() {
       <ConfirmModal
         open={deleteConfirmOpen}
         title="이 일정을 삭제할까요?"
+        returnFocusRef={moreButtonRef}
         message="삭제한 일정은 되돌릴 수 없고, 공유 링크도 더 이상 열리지 않아요."
         confirmLabel="삭제"
         danger
@@ -609,7 +632,7 @@ export default function ResultLayout() {
       <EditItineraryModal
         key={editOpen ? 'edit-open' : 'edit-closed'}
         open={editOpen}
-        returnFocusRef={editButtonRef}
+        returnFocusRef={moreButtonRef}
         initialTitle={normalizeText(currentItinerary.title) || destination}
         initialTags={tags ?? []}
         initialBudget={totalBudget}
