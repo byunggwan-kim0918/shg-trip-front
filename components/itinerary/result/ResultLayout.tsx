@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, Share2, Pencil, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Info, List, Map as MapIcon, Share2, Pencil, Trash2, X } from 'lucide-react';
 import { normalizeText } from '@/lib/utils/text';
 import { useItineraryStore } from '@/lib/stores/useItineraryStore';
 import type { ItineraryStep } from '@/lib/types/itinerary';
@@ -62,7 +62,7 @@ export default function ResultLayout() {
     applyInfoEdit, alternativeError, clearAlternativeError,
     deleteStepAction, isEditingSteps, stepError, clearStepError,
     patchItinerarySummary, removeItinerary, isDeleting } = useItineraryStore();
-  const [showMap, setShowMap] = useState(true);
+  const [mobileView, setMobileView] = useState<'itinerary' | 'map'>('itinerary');
   const [finalizing, setFinalizing] = useState(false);
   const [finalizeError, setFinalizeError] = useState<string | null>(null);
   const [finalizeConfirmOpen, setFinalizeConfirmOpen] = useState(false);
@@ -185,6 +185,29 @@ export default function ResultLayout() {
   }, [pageTitle]);
 
   const timelineRef = useRef<HTMLDivElement>(null);
+  const wideLayout = () => window.matchMedia('(min-width: 64rem)').matches;
+
+  function revealStep(stepId: number) {
+    const timeline = timelineRef.current;
+    const card = timeline?.querySelector<HTMLElement>(`[data-step-id="${stepId}"]`);
+    if (!card) return;
+    const dayHeader = timeline?.querySelector<HTMLElement>('[data-day-navigation]');
+    card.style.scrollMarginTop = `${(dayHeader?.offsetHeight ?? 0) + 8}px`;
+    card.scrollIntoView({ block: 'nearest' });
+  }
+
+  function selectMarker(stepId: number) {
+    setSelectedStep(stepId);
+    if (wideLayout()) revealStep(stepId);
+  }
+
+  function changeMobileView(view: 'itinerary' | 'map') {
+    if (view === mobileView) return;
+    setMobileView(view);
+    if (view === 'itinerary' && selectedStepId != null) {
+      requestAnimationFrame(() => revealStep(selectedStepId));
+    }
+  }
 
   async function openFollowUp() {
     if (!currentItinerary || openingChat) return;
@@ -230,150 +253,147 @@ export default function ResultLayout() {
   const shownPendingShare = pendingShare?.itineraryId === currentItinerary.id ? pendingShare : null;
 
   return (
-    <div className="flex flex-col lg:h-[calc(100dvh-8rem)]">
-      <div className="flex flex-wrap items-start gap-x-4 gap-y-3 border-b border-card-border px-4 py-4 sm:px-6 sm:py-5 lg:flex-nowrap">
-        <ItineraryCoverThumb
-          itinerary={currentItinerary}
-          alt={normalizeText(currentItinerary.title) || destination}
-          className="hidden lg:block"
-        />
+    <div className={`flex min-w-0 flex-col lg:h-full ${mobileView === 'map' ? 'min-h-full' : ''}`}>
+      <header className="grid min-w-0 items-center gap-x-4 gap-y-2 px-4 pt-3 pb-3 lg:px-0 lg:pt-0 lg:pb-2 xl:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="flex min-w-0 items-start gap-3 sm:items-center">
+          <ItineraryCoverThumb
+            itinerary={currentItinerary}
+            alt={normalizeText(currentItinerary.title) || destination}
+            compact
+            className="mt-0.5 self-start sm:mt-0 sm:self-center"
+          />
 
-        <div className="min-w-0 flex-1">
-          {/* items-center면 제목이 2줄일 때 연필 버튼이 두 줄 사이 중앙에 놓인다. */}
-          <div className="flex items-start gap-2">
-            {/* LLM 제목은 60자를 넘는 문장이라 30px + truncate면 무슨 여행인지 안 보여 23px 2줄로 둔다. */}
-            <h1 className="min-w-0 line-clamp-2 text-balance text-[23px] font-extrabold leading-[1.25] tracking-[-0.03em] text-foreground">
-              {normalizeText(currentItinerary.title) || destination}
-            </h1>
-            <button
-              ref={editButtonRef}
-              type="button"
-              onClick={() => setEditOpen(true)}
-              /* mt-px: 첫 줄 높이 28.75px 안에서 27px 버튼을 수직 중앙에 맞춘다. 터치 영역만 after로 44px까지 넓힌다. */
-              className="relative after:absolute after:-inset-2 after:content-[''] mt-px shrink-0 rounded-[10px] p-1.5 text-muted-2 transition-colors hover:bg-surface-hover hover:text-foreground"
-              aria-label="제목·태그 편집 및 예산 변경"
-            >
-              <Pencil size={15} aria-hidden="true" />
-            </button>
-          </div>
-          <p className="mt-2 text-[13px] font-medium text-muted">
-            {startDate} - {endDate} · {nightsLabel(startDate, endDate)}
-            {costSummary && <CostSummaryLine summary={costSummary} budget={totalBudget} />}
-            {!costSummary && totalBudget != null && (
-              <span
-                className={overBudget ? 'font-semibold text-danger' : undefined}
-                title="입장료·식사비 데이터가 없는 항목은 카테고리 평균으로 추정합니다. 실제 지출과 다를 수 있습니다."
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start gap-2">
+              <h1 className="min-w-0 line-clamp-2 text-[23px] font-extrabold leading-tight tracking-[-0.03em] text-foreground sm:text-[26px]">
+                {normalizeText(currentItinerary.title) || destination}
+              </h1>
+              <button
+                ref={editButtonRef}
+                type="button"
+                onClick={() => setEditOpen(true)}
+                className="relative mt-px shrink-0 rounded-[10px] p-1.5 text-muted-2 transition-colors after:absolute after:-inset-2 after:content-[''] hover:bg-surface-hover hover:text-foreground"
+                aria-label="제목·태그 편집 및 예산 변경"
               >
-                {' · 추정 '}
-                <b className="text-foreground">{formatBudget(estimatedTotal)}원</b>
-                {' / 예산 '}<span className="tabular-nums">{formatBudget(totalBudget)}원{budgetPct != null && ` (약 ${budgetPct}%)`}</span>
-              </span>
-            )}
-            {!costSummary && totalBudget == null && estimatedTotal > 0 && (
-              <span title="입장료·식사비 데이터가 없는 항목은 카테고리 평균으로 추정합니다.">
-                {' · 추정 '}<b className="text-foreground">{formatBudget(estimatedTotal)}원</b>
-              </span>
-            )}
+                <Pencil size={15} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px] font-medium text-muted">
+              <span className="tabular-nums">{startDate} – {endDate} · {nightsLabel(startDate, endDate)}</span>
+              {costSummary && <CostSummaryLine summary={costSummary} budget={totalBudget} compact />}
+              {!costSummary && totalBudget != null && (
+                <span
+                  className={overBudget ? 'font-semibold text-danger' : undefined}
+                  title="입장료·식사비 데이터가 없는 항목은 카테고리 평균으로 추정합니다. 실제 지출과 다를 수 있습니다."
+                >
+                  {'추정 '}
+                  <b className="text-foreground">{formatBudget(estimatedTotal)}원</b>
+                  {' / 예산 '}<span className="tabular-nums">{formatBudget(totalBudget)}원{budgetPct != null && ` (약 ${budgetPct}%)`}</span>
+                </span>
+              )}
+              {!costSummary && totalBudget == null && estimatedTotal > 0 && (
+                <span title="입장료·식사비 데이터가 없는 항목은 카테고리 평균으로 추정합니다.">
+                  {'추정 '}<b className="text-foreground">{formatBudget(estimatedTotal)}원</b>
+                </span>
+              )}
+              {/* 데이터는 그대로 두고 표시만 줄인다. 편집 모달에서는 전체를 다룬다. */}
+              {tags && tags.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1">
+                  {tags.slice(0, MAX_VISIBLE_TAGS).map((tag) => (
+                    <span key={tag} className="rounded-md bg-surface-3 px-1.5 py-0.5 text-xs font-semibold text-muted-2">
+                      {tag}
+                    </span>
+                  ))}
+                  {tags.length > MAX_VISIBLE_TAGS && (
+                    <span className="text-xs font-semibold text-muted-2" title={tags.slice(MAX_VISIBLE_TAGS).join(' · ')}>
+                      +{tags.length - MAX_VISIBLE_TAGS}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="row-start-3 flex flex-wrap items-center gap-1.5 lg:row-auto xl:justify-end">
+          <button
+            type="button"
+            onClick={() => setDeleteConfirmOpen(true)}
+            className="order-last ml-auto grid size-9 place-items-center rounded-lg text-muted-2 transition-colors hover:bg-surface-hover hover:text-danger pointer-coarse:size-11 xl:order-first xl:ml-0"
+            aria-label="일정 삭제"
+            title="일정 삭제"
+          >
+            <Trash2 size={15} aria-hidden="true" />
+          </button>
+          {hasSteps && (
+            <button type="button" disabled={openingChat}
+              className="min-h-9 whitespace-nowrap rounded-lg border border-card-border bg-card-bg px-2.5 text-[13px] font-semibold hover:bg-surface-hover pointer-coarse:min-h-11"
+              onClick={openFollowUp}>
+              {openingChat ? '상담 여는 중…' : '새 일정안 상담'}
+            </button>
+          )}
+          {hasSteps && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileView('itinerary');
+                setEditMode((v) => !v);
+              }}
+              aria-pressed={editMode}
+              className={`min-h-9 whitespace-nowrap rounded-lg border px-2.5 text-[13px] font-semibold transition-colors pointer-coarse:min-h-11 ${
+                editMode
+                  ? 'border-accent bg-accent text-accent-fg hover:brightness-105'
+                  : 'border-card-border bg-card-bg text-text-2 hover:bg-surface-hover'
+              }`}
+            >
+              {editMode ? '편집 완료' : '일정 편집'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleShare}
+            disabled={sharing}
+            className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-card-border bg-card-bg px-2.5 text-[13px] font-semibold text-text-2 transition-colors hover:bg-surface-hover disabled:opacity-50 pointer-coarse:min-h-11"
+          >
+            <Share2 size={14} aria-hidden="true" /> {sharing ? '생성 중...' : '공유'}
+          </button>
+          {currentItinerary.status === 'DRAFT' && (
+            // 모바일은 하단 고정 확정 바가 맡으므로 헤더 버튼은 lg 이상에서만 보인다.
+            <button
+              type="button"
+              disabled={finalizing || !hasSteps}
+              title={hasSteps ? undefined : '장소가 없는 일정은 확정할 수 없어요'}
+              onClick={() => setFinalizeConfirmOpen(true)}
+              className="hidden min-h-9 whitespace-nowrap rounded-lg bg-accent px-3.5 text-[13px] font-bold text-accent-fg transition-[filter] hover:brightness-105 disabled:opacity-50 lg:block disabled:shadow-none"
+            >
+              {finalizing ? '확정 중...' : '일정 확정'}
+            </button>
+          )}
+          {currentItinerary.status === 'FINALIZED' && (
+            <span className="rounded-[10px] bg-status-done-bg px-3.5 py-2 text-[13px] font-semibold text-status-done">확정됨</span>
+          )}
+        </div>
+        {!costSummary && estimatedTotal > 0 && (
+          <p className="row-start-2 flex items-start gap-1.5 text-xs leading-snug text-muted-2 lg:col-span-full lg:row-auto">
+            <Info className="mt-0.5 shrink-0" size={13} aria-hidden="true" />
+            <span>금액은 추정치입니다. 입장료·실제 가격 정보가 없는 항목은 카테고리 평균으로 계산했습니다.</span>
           </p>
-          {currentItinerary.budgetComparison && totalBudget != null && (
+        )}
+        {currentItinerary.budgetComparison && totalBudget != null && (
+          <div className="col-span-full">
             <BudgetOptions
               comparison={currentItinerary.budgetComparison}
               budget={totalBudget}
               onEdit={(day) => {
                 setSelectedDay(day);
+                setMobileView('itinerary');
                 setEditMode(true);
               }}
               onBudgetEdit={() => setEditOpen(true)}
             />
-          )}
-          {/* 입장료·가격대 데이터가 대부분 비어 카테고리 기본값으로 계산하므로 퍼센트를 단정하지 않고 추정임을 밝힌다. */}
-          {!costSummary && estimatedTotal > 0 && (
-            <p className="mt-1 text-xs text-muted-2">
-              금액은 추정치입니다. 입장료·실제 가격 정보가 없는 항목은 카테고리 평균으로 계산했습니다.
-            </p>
-          )}
-          {/* 데이터는 그대로 두고 표시만 줄인다. 편집 모달에서는 전체를 다룬다. */}
-          {tags && tags.length > 0 && (
-            <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              {tags.slice(0, MAX_VISIBLE_TAGS).map((tag) => (
-                <span key={tag} className="rounded-full px-2 py-0.5 text-xs font-semibold text-muted-2 ring-1 ring-card-border">
-                  {tag}
-                </span>
-              ))}
-              {tags.length > MAX_VISIBLE_TAGS && (
-                <span className="text-xs font-semibold text-muted-2" title={tags.slice(MAX_VISIBLE_TAGS).join(' · ')}>
-                  +{tags.length - MAX_VISIBLE_TAGS}
-                </span>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto lg:shrink-0 lg:flex-col lg:items-end">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setDeleteConfirmOpen(true)}
-              className="min-h-[36px] rounded-lg p-2 text-muted-2 transition-colors hover:bg-surface-hover hover:text-danger"
-              aria-label="일정 삭제"
-              title="일정 삭제"
-            >
-              <Trash2 size={15} aria-hidden="true" />
-            </button>
-            {hasSteps && (
-              <button type="button" disabled={openingChat}
-                className="min-h-[36px] rounded-lg border border-card-border px-3 py-2 text-[13px] font-semibold"
-                onClick={openFollowUp}>
-                {openingChat ? '상담 여는 중…' : '새 일정안 상담'}
-              </button>
-            )}
-            {hasSteps && (
-              <button
-                type="button"
-                onClick={() => setEditMode((v) => !v)}
-                aria-pressed={editMode}
-                className={`min-h-[36px] rounded-lg border px-3.5 py-2 text-[13px] font-semibold transition-colors ${
-                  editMode
-                    ? 'border-accent bg-accent text-accent-fg hover:brightness-105'
-                    : 'border-card-border bg-card-bg text-text-2 hover:bg-surface-hover'
-                }`}
-              >
-                {editMode ? '편집 완료' : '일정 편집'}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleShare}
-              disabled={sharing}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-card-border bg-card-bg px-3.5 py-2 text-[13px] font-semibold text-text-2 transition-colors hover:bg-surface-hover disabled:opacity-50"
-            >
-              <Share2 size={14} aria-hidden="true" /> {sharing ? '생성 중...' : '공유'}
-            </button>
-            {currentItinerary.status === 'DRAFT' && (
-              // 모바일은 하단 고정 확정 바가 맡으므로 헤더 버튼은 lg 이상에서만 보인다.
-              <button
-                type="button"
-                disabled={finalizing || !hasSteps}
-                title={hasSteps ? undefined : '장소가 없는 일정은 확정할 수 없어요'}
-                onClick={() => setFinalizeConfirmOpen(true)}
-                className="hidden min-h-[36px] rounded-lg bg-accent px-4 py-2 text-[13px] font-bold text-accent-fg shadow-[0_8px_18px_-8px_rgba(20,22,28,0.45)] transition-[filter] hover:brightness-105 disabled:opacity-50 lg:block disabled:shadow-none"
-              >
-                {finalizing ? '확정 중...' : '일정 확정'}
-              </button>
-            )}
-            {currentItinerary.status === 'FINALIZED' && (
-              <span className="rounded-[10px] bg-status-done-bg px-3.5 py-2 text-[13px] font-semibold text-status-done">확정됨</span>
-            )}
           </div>
-          <button
-            type="button"
-            onClick={() => setShowMap((v) => !v)}
-            className="min-h-[32px] rounded-lg border border-card-border bg-card-bg px-3 py-1.5 text-xs font-semibold text-text-2 transition-colors hover:bg-surface-hover lg:hidden"
-          >
-            {showMap ? '지도 숨기기' : '지도 보기'}
-          </button>
-        </div>
-      </div>
+        )}
+      </header>
 
       {editMode && (
         <div className="border-b border-accent-soft bg-accent-soft px-4 py-2 text-center text-xs font-semibold text-accent-weak-fg sm:px-6">
@@ -430,41 +450,72 @@ export default function ResultLayout() {
         </div>
       )}
 
-      <div className="flex flex-1 flex-col lg:flex-row lg:overflow-hidden">
+      <div className="flex flex-1 flex-col border-y border-card-border bg-surface-2 lg:grid lg:min-h-72 lg:grid-cols-[minmax(21rem,43fr)_minmax(0,57fr)] lg:overflow-hidden lg:rounded-xl lg:border">
         <div
-          className={`w-full shrink-0 overflow-hidden border-b border-card-border lg:order-2 lg:h-auto lg:w-[52%] lg:shrink lg:border-b-0 lg:border-l ${
-            showMap ? 'block h-[50vh]' : 'hidden lg:block'
-          }`}
+          ref={timelineRef}
+          role="region"
+          aria-label="여행 일정"
+          tabIndex={0}
+          className="contents lg:block lg:min-w-0 lg:overflow-y-auto lg:overscroll-y-contain lg:[scrollbar-width:thin] lg:[scrollbar-color:color-mix(in_srgb,var(--muted-2)_45%,transparent)_transparent]"
         >
-          <MapPanel
-            steps={currentItinerary.steps}
-            selectedDay={selectedDay}
-            selectedStepId={selectedStepId}
-            onMarkerClick={setSelectedStep}
-          />
-        </div>
-
-        {/* 폭은 flex-1이 정하므로 비율은 지도의 lg:w-[52%]로만 바뀐다. 여기 w-[48%]는 실효가 없다. */}
-        <div ref={timelineRef} className="w-full flex-1 lg:order-1 lg:w-[48%] lg:overflow-y-auto">
           <TimelinePanel
             itinerary={currentItinerary}
             selectedDay={selectedDay}
-            onDayChange={setSelectedDay}
+            selectedStepId={selectedStepId}
+            onDayChange={(day) => {
+              setSelectedDay(day);
+              if (wideLayout() && timelineRef.current) timelineRef.current.scrollTop = 0;
+            }}
             onStepClick={setSelectedStep}
             editMode={editMode}
             onRequestDeleteStep={setStepToDelete}
             qualityNotices={qualityNotices}
+            detailView={mobileView}
+            viewControls={(
+              <div role="group" aria-label="일정·지도 보기" className="flex shrink-0 gap-0.5 rounded-lg bg-surface-3 p-0.5 lg:hidden">
+                <button
+                  type="button"
+                  aria-pressed={mobileView === 'itinerary'}
+                  onClick={() => changeMobileView('itinerary')}
+                  className="flex min-h-10 items-center gap-1 rounded-[7px] px-2 text-xs font-bold text-muted aria-pressed:bg-card-bg aria-pressed:text-foreground pointer-coarse:min-h-11"
+                >
+                  <List size={14} aria-hidden="true" /> 일정
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={mobileView === 'map'}
+                  onClick={() => changeMobileView('map')}
+                  className="flex min-h-10 items-center gap-1 rounded-[7px] px-2 text-xs font-bold text-muted aria-pressed:bg-card-bg aria-pressed:text-foreground pointer-coarse:min-h-11"
+                >
+                  <MapIcon size={14} aria-hidden="true" /> 지도
+                </button>
+              </div>
+            )}
           />
         </div>
+        <section
+          aria-label="여행 지도"
+          className={`relative min-h-72 min-w-0 flex-1 overflow-hidden lg:block lg:h-full lg:min-h-0 lg:border-l lg:border-card-border ${mobileView === 'map' ? '' : 'hidden'}`}
+        >
+          <div className="absolute inset-0">
+            <MapPanel
+              steps={currentItinerary.steps}
+              itineraryId={currentItinerary.id}
+              selectedDay={selectedDay}
+              selectedStepId={selectedStepId}
+              onMarkerClick={selectMarker}
+            />
+          </div>
+        </section>
       </div>
 
       {currentItinerary.status === 'DRAFT' && (
-        <div className="sticky bottom-0 z-10 shrink-0 border-t border-card-border bg-card-bg px-4 py-3 lg:hidden">
+        <div className="sticky bottom-0 z-20 shrink-0 border-t border-card-border bg-card-bg px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:hidden">
           <button
             type="button"
             disabled={finalizing || !hasSteps}
             onClick={() => setFinalizeConfirmOpen(true)}
-            className="w-full rounded-[10px] bg-accent py-3.5 text-[15px] font-bold text-accent-fg shadow-[0_8px_20px_-8px_rgba(20,22,28,0.45)] transition-[filter] hover:brightness-105 disabled:opacity-50 disabled:shadow-none"
+            className="min-h-11 w-full rounded-[10px] bg-accent py-2.5 text-[15px] font-bold text-accent-fg transition-[filter] hover:brightness-105 disabled:opacity-50 disabled:shadow-none"
           >
             {finalizing ? '확정 중...' : '일정 확정'}
           </button>

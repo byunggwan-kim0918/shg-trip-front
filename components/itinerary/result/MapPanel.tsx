@@ -17,11 +17,12 @@ const MapPanelInner = dynamic(() => import('./MapPanelInner'), {
 interface MapPanelProps {
   steps: ItineraryStep[];
   selectedDay?: number;
+  itineraryId?: number;
   selectedStepId: number | null;
   onMarkerClick: (stepId: number) => void;
 }
 
-export default function MapPanel({ steps, selectedDay, selectedStepId, onMarkerClick }: MapPanelProps) {
+export default function MapPanel({ steps, selectedDay, itineraryId, selectedStepId, onMarkerClick }: MapPanelProps) {
   /* MutationObserver 콜백은 테마 전환 스냅샷 뒤에 와서 지도만 늦게 바뀐다.
    * store 값은 apply()가 classList 토글과 같은 flushSync 안에서 커밋하므로 같은 스냅샷에 들어간다. */
   const isDark = useAppStore((s) => s.theme === 'dark');
@@ -55,6 +56,7 @@ export default function MapPanel({ steps, selectedDay, selectedStepId, onMarkerC
         selectedStepId={selectedStepId}
         onMarkerClick={onMarkerClick}
         isDark={isDark}
+        itineraryView={itineraryId == null ? undefined : `${itineraryId}:${selectedDay ?? 'all'}`}
       />
     </div>
   );

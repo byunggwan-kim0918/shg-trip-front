@@ -259,6 +259,69 @@ function MapController({
   return null;
 }
 
+function ItineraryMapController({
+  steps,
+  selectedStepId,
+  view,
+}: {
+  steps: ItineraryStep[];
+  selectedStepId: number | null;
+  view: string;
+}) {
+  const map = useMap();
+  const camera = useRef({ view, manual: false, syncing: false });
+  const points = useMemo(() => steps.flatMap(({ place }): LatLngTuple[] => (
+    place && Number.isFinite(place.latitude) && Number.isFinite(place.longitude)
+      ? [[place.latitude, place.longitude]] : []
+  )), [steps]);
+  const selectedPoint = steps.find((step) => step.id === selectedStepId)?.place;
+  const latitude = selectedPoint?.latitude;
+  const longitude = selectedPoint?.longitude;
+
+  useEffect(() => {
+    const onMove = () => {
+      if (!camera.current.syncing) camera.current.manual = true;
+    };
+    map.on('movestart zoomstart', onMove);
+    return () => { map.off('movestart zoomstart', onMove); };
+  }, [map]);
+
+  useEffect(() => {
+    if (camera.current.view !== view) {
+      camera.current = { view, manual: false, syncing: false };
+    }
+    const container = map.getContainer();
+    function sync() {
+      const { clientWidth, clientHeight } = container;
+      if (!clientWidth || !clientHeight) return;
+      const state = camera.current;
+      state.syncing = true;
+      try {
+        // 숨겼다 펼친 지도도 중심 좌표와 배율을 유지한 상태에서 표시 영역을 다시 계산한다.
+        map.invalidateSize({ animate: false, debounceMoveend: true });
+        if (!state.manual && points.length > 0) {
+          const padding = Math.min(56, Math.floor(Math.min(clientWidth, clientHeight) / 7));
+          map.fitBounds(L.latLngBounds(points), { animate: false, maxZoom: 15, padding: [padding, padding] });
+        }
+      } finally {
+        state.syncing = false;
+      }
+    }
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [map, points, view]);
+
+  useEffect(() => {
+    if (latitude == null || longitude == null || !map.getContainer().clientWidth) return;
+    // 목록에서 고른 장소가 화면 밖으로 나갔을 때만 현재 배율에서 지도 중심을 움직인다.
+    map.panInside([latitude, longitude], { padding: [32, 32], animate: false });
+  }, [map, latitude, longitude]);
+
+  return null;
+}
+
 function useDayStepIndex(steps: ItineraryStep[]) {
   return useMemo(() => {
     const indexMap = new Map<number, number>();
@@ -277,6 +340,7 @@ interface MapPanelInnerProps {
   selectedStepId: number | null;
   onMarkerClick: (stepId: number) => void;
   isDark: boolean;
+  itineraryView?: string;
 }
 
 export default function MapPanelInner({
@@ -284,6 +348,7 @@ export default function MapPanelInner({
   selectedStepId,
   onMarkerClick,
   isDark,
+  itineraryView,
 }: MapPanelInnerProps) {
   const [infoStepId, setInfoStepId] = useState<number | null>(null);
   // ssr:false로만 마운트되므로 초기화 시점에 document가 있다. 한 번만 재고 유지한다.
@@ -361,8 +426,14 @@ export default function MapPanelInner({
         )}
 
         <AttributionPrefix />
-        <ResizeSync />
-        <MapController steps={steps} selectedStepId={selectedStepId} />
+        {itineraryView != null ? (
+          <ItineraryMapController steps={steps} selectedStepId={selectedStepId} view={itineraryView} />
+        ) : (
+          <>
+            <ResizeSync />
+            <MapController steps={steps} selectedStepId={selectedStepId} />
+          </>
+        )}
         <DayPolylines steps={steps} isDark={isDark} />
 
         {steps.map((step) => {

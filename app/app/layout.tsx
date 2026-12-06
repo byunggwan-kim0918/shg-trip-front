@@ -1,5 +1,6 @@
 'use client';
 
+import { useSelectedLayoutSegments } from 'next/navigation';
 import AuthGuard from '@/components/auth/AuthGuard';
 import Sidebar from '@/components/layout/Sidebar';
 import Header from '@/components/layout/Header';
@@ -40,10 +41,13 @@ export default function MainLayout({
   children: React.ReactNode;
 }>) {
 
+  const [section, tripId, nested] = useSelectedLayoutSegments();
+  const isItineraryDetail = section === 'trips' && !nested && tripId != null && /^\d+$/.test(tripId);
+
   return (
     <AuthGuard fallback={<MainShellSkeleton />}>
       <div className="flex h-[100dvh] overflow-hidden bg-background">
-        <Sidebar />
+        <Sidebar compact={isItineraryDetail} />
         <div
           className={`
             flex flex-col flex-1 min-w-0
@@ -52,7 +56,9 @@ export default function MainLayout({
         >
           <Header />
           <main
-            className="flex-1 overflow-y-auto px-4 py-5 [scrollbar-gutter:stable] md:px-7 md:py-6"
+            className={isItineraryDetail
+              ? 'min-h-0 flex-1 overflow-y-auto lg:px-5 lg:py-4'
+              : 'flex-1 overflow-y-auto px-4 py-5 [scrollbar-gutter:stable] md:px-7 md:py-6'}
             role="main"
             aria-label="메인 콘텐츠"
           >

@@ -22,13 +22,13 @@ function photos(p: Awaited<ReturnType<typeof getPlacePhotos>>) {
   return result.slice(0, 7);
 }
 
-export default function PlacePhotoButton({ place, small = false, readOnly = false }: {
-  place: Place; small?: boolean; readOnly?: boolean;
+export default function PlacePhotoButton({ place, small = false, readOnly = false, compact = false }: {
+  place: Place; small?: boolean; readOnly?: boolean; compact?: boolean;
 }) {
-  return <PhotoViewer key={JSON.stringify([place.id, place.imageUrl])} place={place} small={small} readOnly={readOnly} />;
+  return <PhotoViewer key={JSON.stringify([place.id, place.imageUrl])} place={place} small={small} readOnly={readOnly} compact={compact} />;
 }
 
-function PhotoViewer({ place, small, readOnly }: { place: Place; small: boolean; readOnly: boolean }) {
+function PhotoViewer({ place, small, readOnly, compact }: { place: Place; small: boolean; readOnly: boolean; compact: boolean }) {
   const name = displayName(place);
   const [items, setItems] = useState(() => photos(place));
   const [failed, setFailed] = useState<string[]>([]);
@@ -59,9 +59,10 @@ function PhotoViewer({ place, small, readOnly }: { place: Place; small: boolean;
   }, [open, place.id, readOnly, status]);
 
   return (
-    <div className={`relative shrink-0 overflow-hidden rounded-[10px] ${small ? 'h-11 w-11' : 'h-[72px] w-[72px]'}`}
+    <div className={`relative shrink-0 overflow-hidden rounded-[10px] ${small ? 'size-11' : compact ? 'size-14 sm:size-16 lg:size-[68px]' : 'size-[72px]'}`}
       onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      <button type="button" className="block h-full w-full" disabled={readOnly && !first}
+      <button type="button" className={`block h-full w-full ${compact ? 'cursor-zoom-in focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent' : ''}`}
+        disabled={readOnly && !first}
         aria-label={first ? `${name} 사진 보기` : `${name} 사진 확인 · 기본 그림`}
         onClick={() => {
           setIndex(0);
@@ -75,7 +76,7 @@ function PhotoViewer({ place, small, readOnly }: { place: Place; small: boolean;
             onError={() => reject(first.url)} />
         ) : <PlaceFallbackArt category={place.category} size={small ? 'sm' : 'md'} className="h-full w-full" />}
       </button>
-      {first && <ImageCredit credit={first.credit} license={first.license} sourceUrl={first.sourceUrl}
+      {first && !compact && <ImageCredit credit={first.credit} license={first.license} sourceUrl={first.sourceUrl}
         size={small ? 'sm' : 'md'} className="bottom-1 right-1" />}
       {open && (
         <dialog ref={dialog} aria-label={`${name} 사진`} onClose={() => setOpen(false)}
