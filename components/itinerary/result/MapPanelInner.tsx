@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useCallback, useState, useMemo, useRef, Fragment } from 'react';
+import { useEffect, useCallback, useState, useMemo, useRef, Fragment, type RefObject } from 'react';
 import { Star } from 'lucide-react';
 import L from 'leaflet';
 import { MapContainer, TileLayer, Marker, Polyline, Popup, Tooltip, ZoomControl, useMap } from 'react-leaflet';
@@ -338,6 +338,63 @@ function ItineraryMapController({
   return null;
 }
 
+const POPUP_GAP = 12;
+
+function popupPanOffset(popup: DOMRect, viewport: DOMRect, overlays: DOMRect[]) {
+  const { width, height, left, top } = popup;
+  const clampX = (x: number) => Math.max(viewport.left + POPUP_GAP, Math.min(x, viewport.right - width - POPUP_GAP));
+  const clampY = (y: number) => Math.max(viewport.top + POPUP_GAP, Math.min(y, viewport.bottom - height - POPUP_GAP));
+  const x = clampX(left);
+  const y = clampY(top);
+  const xs = [x, ...overlays.flatMap((box) => [clampX(box.left - width - POPUP_GAP), clampX(box.right + POPUP_GAP)])];
+  const ys = [y, ...overlays.flatMap((box) => [clampY(box.top - height - POPUP_GAP), clampY(box.bottom + POPUP_GAP)])];
+  const candidates = xs.flatMap((cx) => ys.map((cy) => ({ x: cx, y: cy })))
+    .filter(({ x, y }) => overlays.every((box) => (
+      x + width <= box.left - POPUP_GAP || x >= box.right + POPUP_GAP
+      || y + height <= box.top - POPUP_GAP || y >= box.bottom + POPUP_GAP
+    )));
+  const nearest = candidates.reduce<{ x: number; y: number } | null>((best, point) => (
+    !best || Math.hypot(point.x - left, point.y - top) < Math.hypot(best.x - left, best.y - top) ? point : best
+  ), null);
+
+  return L.point(Math.round(left - (nearest?.x ?? x)), Math.round(top - (nearest?.y ?? y)));
+}
+
+function KeepPopupClear({ popupRef }: { popupRef: RefObject<L.Popup | null> }) {
+  const map = useMap();
+
+  useEffect(() => {
+    const element = popupRef.current?.getElement();
+    if (!element) return;
+    const container = map.getContainer();
+    const overlays = Array.from(container.closest('[data-trip-workspace]')
+      ?.querySelectorAll<HTMLElement>('[data-trip-info], [data-trip-actions]') ?? []);
+
+    function reveal() {
+      if (!element?.isConnected || !container.clientWidth || !container.clientHeight
+        || getComputedStyle(container).visibility === 'hidden') return;
+      const viewport = container.getBoundingClientRect();
+      const popup = element.getBoundingClientRect();
+      const obstructions = overlays.map((overlay) => overlay.getBoundingClientRect()).filter((box) => (
+        box.width > 0 && box.height > 0 && box.right > viewport.left && box.left < viewport.right
+        && box.bottom > viewport.top && box.top < viewport.bottom
+      ));
+      const offset = popupPanOffset(popup, viewport, obstructions);
+      if (offset.x || offset.y) map.panBy(offset, { animate: false, noMoveStart: true });
+    }
+
+    // 카드가 접히거나 지도가 리사이즈될 때만 다시 계산하고 사용자의 지도 이동은 그대로 둔다.
+    const observer = new ResizeObserver(reveal);
+    reveal();
+    observer.observe(container);
+    observer.observe(element);
+    for (const overlay of overlays) observer.observe(overlay);
+    return () => observer.disconnect();
+  }, [map, popupRef]);
+
+  return null;
+}
+
 function useDayStepIndex(steps: ItineraryStep[]) {
   return useMemo(() => {
     const indexMap = new Map<number, number>();
@@ -367,6 +424,7 @@ export default function MapPanelInner({
   itineraryView,
 }: MapPanelInnerProps) {
   const [infoStepId, setInfoStepId] = useState<number | null>(null);
+  const popupRef = useRef<L.Popup>(null);
   // ssr:false로만 마운트되므로 초기화 시점에 document가 있다. 한 번만 재고 유지한다.
   const [webgl] = useState(hasWebGL);
   const dayStepIndex = useDayStepIndex(steps);
@@ -390,6 +448,11 @@ export default function MapPanelInner({
   }, [steps]);
 
   const infoStep = infoStepId != null ? steps.find((s) => s.id === infoStepId) : undefined;
+  const latitude = Number(infoStep?.place?.latitude ?? NaN);
+  const longitude = Number(infoStep?.place?.longitude ?? NaN);
+  const popupPosition = useMemo(() => (
+    Number.isFinite(latitude) && Number.isFinite(longitude) ? L.latLng(latitude, longitude) : null
+  ), [latitude, longitude]);
 
   return (
     <div className="relative w-full h-full">
@@ -492,14 +555,18 @@ export default function MapPanelInner({
 
         {/* 같은 마커 재클릭이 토글로 동작하려면 열림 상태를 우리가 들고 있어야 해서 독립 Popup을 쓴다.
             `remove`는 ×·배경클릭과 언마운트 모두에서 불리므로 prev를 비교해 다른 스톱으로 옮긴 경우를 거른다. */}
-        {infoStep?.place && (
+        {infoStep?.place && popupPosition && (
           <Popup
-            position={[infoStep.place.latitude, infoStep.place.longitude]}
+            key={infoStep.id}
+            ref={popupRef}
+            position={popupPosition}
             offset={[0, -16]}
+            autoPan={itineraryView == null}
             eventHandlers={{
               remove: () => setInfoStepId((prev) => (prev === infoStep.id ? null : prev)),
             }}
           >
+            {itineraryView != null && <KeepPopupClear popupRef={popupRef} />}
             {(() => {
               const place = infoStep.place!;
               const original = originalName(place);

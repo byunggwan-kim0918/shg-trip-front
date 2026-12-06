@@ -340,7 +340,7 @@ export default function ResultLayout() {
         </div>
       )}
 
-      <div data-trip-workspace className="flex flex-1 flex-col border-y border-card-border bg-card-bg lg:isolate lg:grid lg:min-h-72 lg:grid-cols-[minmax(20.5rem,43fr)_minmax(0,57fr)] lg:grid-rows-[minmax(0,1fr)] lg:rounded-xl lg:border">
+      <div data-trip-workspace className="relative flex flex-1 flex-col border-y border-card-border bg-card-bg lg:isolate lg:grid lg:min-h-72 lg:grid-cols-[minmax(20.5rem,43fr)_minmax(0,57fr)] lg:grid-rows-[minmax(0,1fr)] lg:rounded-xl lg:border">
         <header className="z-20 flex min-w-0 items-start justify-between gap-2 border-b border-card-border px-3 py-2.5 max-[374px]:grid max-[374px]:grid-cols-[minmax(0,1fr)_auto_auto] max-[374px]:items-center max-[374px]:gap-y-1 lg:pointer-events-none lg:col-start-2 lg:row-start-1 lg:self-start lg:gap-3 lg:border-none lg:p-3.5">
           <div data-trip-info className={`relative min-w-0 max-[374px]:contents lg:pointer-events-auto lg:rounded-xl lg:border lg:border-card-border lg:bg-card-bg lg:shadow-sm ${tripInfoOpen ? 'flex-1 lg:max-w-[15.5rem] lg:p-3.5' : ''}`}>
             <button
@@ -408,7 +408,7 @@ export default function ResultLayout() {
             </div>
           </div>
 
-          <div className="relative z-10 flex shrink-0 items-center gap-1 max-[374px]:col-start-3 max-[374px]:row-start-1 lg:pointer-events-auto lg:rounded-[10px] lg:border lg:border-card-border lg:bg-card-bg lg:p-1 lg:shadow-sm">
+          <div data-trip-actions className="relative z-10 flex shrink-0 items-center gap-1 max-[374px]:col-start-3 max-[374px]:row-start-1 lg:pointer-events-auto lg:rounded-[10px] lg:border lg:border-card-border lg:bg-card-bg lg:p-1 lg:shadow-sm">
             <div
               ref={actionsRef}
               onBlur={(event) => {
@@ -528,9 +528,10 @@ export default function ResultLayout() {
             )}
           />
         </div>
+        {/* WebGL이 0×0으로 초기화되거나 리사이즈되지 않게 접힌 지도도 레이아웃 크기를 유지한다. */}
         <section
           aria-label="여행 지도"
-          className={`relative min-h-72 min-w-0 flex-1 overflow-hidden lg:col-start-2 lg:row-start-1 lg:block lg:h-full lg:min-h-0 lg:rounded-r-xl lg:border-l lg:border-card-border ${mobileView === 'map' ? '' : 'hidden'}`}
+          className={`min-h-72 min-w-0 flex-1 overflow-hidden lg:visible lg:relative lg:col-start-2 lg:row-start-1 lg:h-full lg:min-h-0 lg:rounded-r-xl lg:border-l lg:border-card-border ${mobileView === 'map' ? 'relative' : 'invisible absolute inset-x-0 top-0 h-72'}`}
         >
           <div className="absolute inset-0">
             <MapPanel
