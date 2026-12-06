@@ -8,7 +8,7 @@ const VIEWPORT_MARGIN = 8;
 const POPOVER_GAP = 6;
 
 const TRIGGER_SIZE = {
-  sm: { box: 'h-3.5 w-3.5 after:-inset-1.5', icon: 14 },
+  sm: { box: 'h-3.5 w-3.5 after:-inset-1.5 after:rounded-full', icon: 14 },
   md: { box: 'h-4 w-4 after:-inset-2.5', icon: 16 },
 } as const;
 
