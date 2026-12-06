@@ -27,13 +27,34 @@ export function decodeRoadPath(encoded: string): Point[] {
   return points.length >= 2 ? points : [];
 }
 
-export function roadPath(from: ItineraryStep, to: ItineraryStep): Point[] {
-  const r = to.transportationRoute;
+function matchingRoute(from: ItineraryStep, to: ItineraryStep) {
+  const route = to.transportationRoute;
   if (!from.place || !to.place || from.dayNumber !== to.dayNumber ||
-      r?.status !== 'FOUND' || r.basis !== 'ROAD_NETWORK' || r.unreachable ||
-      r.fromPlaceId !== from.place.id || r.toPlaceId !== to.place.id || r.legs.length !== 1) return [];
+      route?.status !== 'FOUND' || route.unreachable ||
+      route.fromPlaceId !== from.place.id || route.toPlaceId !== to.place.id) return null;
+  return route;
+}
+
+export function roadPath(from: ItineraryStep, to: ItineraryStep): Point[] {
+  const r = matchingRoute(from, to);
+  if (r?.basis !== 'ROAD_NETWORK' || r.legs.length !== 1) return [];
   const leg = r.legs[0];
   const mode = to.transportationMode === 'DRIVE' ? 'CAR' : to.transportationMode;
   if (!leg.polyline6 || leg.mode !== mode || !['CAR', 'WALK', 'TAXI'].includes(leg.mode)) return [];
   return decodeRoadPath(leg.polyline6);
+}
+
+
+// Show only complete geometry for a dated, confirmed land journey. The map does not connect gaps.
+export function transitPaths(from: ItineraryStep, to: ItineraryStep) {
+  const route = matchingRoute(from, to);
+  if (!route || !['GTFS_SCHEDULE', 'OFFICIAL_SCHEDULE', 'REALTIME'].includes(route.basis ?? '')) return [];
+  const allowed = ['WALK', 'BICYCLE', 'BUS', 'RAIL', 'TRAM', 'SUBWAY', 'CABLE'];
+  if (!route.legs.every(leg => allowed.includes(leg.mode) && leg.polyline6)) return [];
+  const paths = route.legs.map(leg => ({
+    path: decodeRoadPath(leg.polyline6 ?? ''),
+    distance: leg.distanceMeters == null ? null : leg.distanceMeters / 1000,
+    duration: leg.durationSeconds == null ? leg.minutes : Math.ceil(leg.durationSeconds / 60),
+  }));
+  return paths.every(part => part.path.length >= 2) ? paths : [];
 }
