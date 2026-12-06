@@ -63,6 +63,8 @@ const STAGE_BUCKET: Record<string, number> = {
   SELECTING: 0,
   GENERATING: 0,
   OPTIMIZING: 1,
+  TRANSFER_WAITING: 2,
+  TRANSFER_DEFERRED: 2,
   VALIDATING: 2,
   SAVING: 3,
   COMPLETE: 3,
@@ -130,6 +132,8 @@ const stageMessages: Record<string, string> = {
   SYNCING: '최신 장소 정보를 확인하고 있어요',
   SELECTING: '일자별로 장소를 배치하고 있어요',
   OPTIMIZING: '동선과 이동 시간을 다듬고 있어요',
+  TRANSFER_WAITING: '환승 교통편을 확인하고 있어요',
+  TRANSFER_DEFERRED: '교통편 준비가 늦어져 같은 초안으로 계속 확인하고 있어요',
   VALIDATING: '시간 배분과 동선을 검증하고 있어요',
   SAVING: '예산을 정리하고 일정을 저장하고 있어요',
   COMPLETE: '일정이 완성됐어요!',
@@ -260,9 +264,10 @@ export default function LoadingScreen() {
 
     eventSource.addEventListener('progress', (e) => {
       armStallTimer(jobId, eventSource);
-      const payload = JSON.parse(e.data) as { percentage: number; message: string; stage: string };
+      const payload = JSON.parse(e.data) as { percentage: number; message: string; stage: string; transferState?: string };
       setTarget(payload.percentage);
-      setStage(payload.stage);
+      const transfer = payload.transferState;
+      setStage(transfer === 'WAITING' || transfer === 'DEFERRED' ? `TRANSFER_${transfer}` : payload.stage);
     });
 
     eventSource.addEventListener('step-stream', (e) => {
@@ -349,7 +354,7 @@ export default function LoadingScreen() {
         return;
       }
       setLostJob(true);
-      setError('서버 연결이 끊어졌습니다. 다시 시도해주세요.');
+      setError('연결이 끊어졌어요. 내 여행에서 저장 여부를 먼저 확인하고, 저장되지 않았다면 다시 시도해 주세요.');
       sessionStorage.removeItem(SESSION_KEY);
     };
   }
@@ -379,6 +384,7 @@ export default function LoadingScreen() {
     const isValidationError = isEnrichValidationError(errorCode);
     const focus = isValidationError ? enrichErrorFocus(errorCode) : null;
     const hasReview = conditionalConnections.length > 0;
+    const pendingOnly = hasReview && conditionalConnections.every((c) => c.evidence === 'LOOKUP_INCOMPLETE');
     return (
       <div className="flex min-h-[65vh] items-center justify-center px-4">
         <ErrorState
@@ -386,7 +392,7 @@ export default function LoadingScreen() {
           title={hasReview ? '교통 확인이 필요한 검토안' : undefined}
           description={error}
           errorCode={errorCode ?? undefined}
-          retryLabel={isValidationError || errorCode === 'PLANNING_011' ? '조건 수정' : '다시 시도'}
+          retryLabel={isValidationError || (errorCode === 'PLANNING_011' && (!pendingOnly || retryBlocked !== false)) ? '조건 수정' : '다시 시도'}
           onRetry={errorCode !== 'PLANNING_011' && (isBlocked || retryBlocked === null) ? undefined : () => router.push(`${ROUTES.newTrip}${focus ? `?focus=${focus.toLowerCase()}` : ''}`)}
           secondaryLabel={guestQuotaUsed ? '로그인하고 계속하기' : isBlocked ? '확인' : lostJob ? '내 여행 보기' : '처음으로'}
           onSecondary={() => router.push(guestQuotaUsed ? loginHrefFor(ROUTES.newTrip) : ROUTES.trips)}
