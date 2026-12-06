@@ -120,6 +120,76 @@ async function openRejectedGeneration(page: Page, conditional = false) {
 }
 
 test.describe('quality status', () => {
+  test('지도 팝업은 여행 정보 카드와 액션 영역에 가려지지 않는다', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const stops = [
+      place(31, '홋카이도 신궁', BEACH, 43.05447, 141.30792),
+      place(32, '스시도코로 기쿠스이', KOREAN, 43.07227, 141.32736),
+      place(33, '미기시 요시타로 미술관', BEACH, 43.06222, 141.33489),
+    ];
+    await mockApis(page, { detail: {
+      ...itinerary([], PORK),
+      title: '삿포로 맛집과 후라노 라벤더',
+      steps: stops.map((stop, index) => step(index + 1, 1, index + 1, '10:00', '11:00', stop)),
+    } });
+    await page.goto(`/app/trips/${ID}`);
+
+    const map = page.getByRole('region', { name: '여행 지도' });
+    const marker = map.locator('[title="2번 스시도코로 기쿠스이"]');
+    await expect(marker).toBeVisible();
+    const bounds = (await map.boundingBox())!;
+    const fromX = bounds.x + bounds.width * 0.63;
+    const fromY = bounds.y + bounds.height * 0.7;
+    await page.mouse.move(fromX, fromY);
+    await page.mouse.down();
+    await page.mouse.move(fromX - 205, fromY - 80, { steps: 10 });
+    await page.mouse.up();
+
+    await marker.click();
+    const popup = map.locator('.leaflet-popup-content-wrapper');
+    await expect(popup).toContainText('스시도코로 기쿠스이');
+    await expect.poll(() => popup.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      const boxes = document.querySelectorAll('[data-trip-info], [data-trip-actions]');
+      return [...boxes].some((box) => {
+        const outer = box.getBoundingClientRect();
+        return rect.left < outer.right && rect.right > outer.left && rect.top < outer.bottom && rect.bottom > outer.top;
+      });
+    })).toBe(false);
+
+    await page.getByRole('button', { name: '여행 정보 접기' }).click();
+    await expect(popup).toBeVisible();
+    await page.getByRole('button', { name: '여행 정보 펼치기' }).click();
+    await expect(popup).toBeVisible();
+    await map.getByRole('button', { name: 'Close popup' }).click();
+    await expect(popup).toBeHidden();
+  });
+
+  test('모바일에서 일정을 보는 동안 지도 크기를 유지하고 여러 번 돌아올 수 있다', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockApis(page);
+    await page.goto(`/app/trips/${ID}`);
+
+    const map = page.locator('section[aria-label="여행 지도"]');
+    const leaflet = map.locator('.leaflet-container');
+    await expect(leaflet).toBeAttached();
+    const expectMeasuredMap = () => expect.poll(() => leaflet.evaluate((element) =>
+      Math.min(element.clientWidth, element.clientHeight))).toBeGreaterThan(0);
+
+    await expect(map).toBeHidden();
+    await expectMeasuredMap();
+
+    for (let turn = 0; turn < 6; turn++) {
+      await page.getByRole('button', { name: '지도', exact: true }).click();
+      await expect(map).toBeVisible();
+      await expect(map.locator('.shg-step-marker')).toHaveCount(2);
+      await expectMeasuredMap();
+      await page.getByRole('button', { name: '일정', exact: true }).click();
+      await expect(map).toBeHidden();
+      await expectMeasuredMap();
+    }
+  });
+
   test('여행 정보를 접은 채 날짜를 바꾸고 프로필의 다크 모드를 사용할 수 있다', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await mockApis(page);
