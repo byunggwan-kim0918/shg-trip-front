@@ -3,7 +3,9 @@
 import { useEffect, useCallback, useState, useMemo, useRef, Fragment } from 'react';
 import { Star } from 'lucide-react';
 import L from 'leaflet';
-import { MapContainer, TileLayer, Marker, Polyline, Popup, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Polyline, Popup, Tooltip, useMap } from 'react-leaflet';
+import { roadPath } from '@/lib/itinerary/roadPath';
+import { formatDuration } from '@/lib/utils/format';
 import { placeCategoryLabel } from '@/lib/utils/placeCategory';
 import 'leaflet/dist/leaflet.css';
 import { setWorkerUrl } from 'maplibre-gl';
@@ -175,35 +177,35 @@ function StepMarker({
 
 function DayPolylines({ steps, isDark }: { steps: ItineraryStep[]; isDark: boolean }) {
   const paths = useMemo(() => {
-    const byDay = new Map<number, ItineraryStep[]>();
-    for (const step of steps) {
-      if (!step.place) continue;
-      const list = byDay.get(step.dayNumber) ?? [];
-      list.push(step);
-      byDay.set(step.dayNumber, list);
-    }
-    return Array.from(byDay.entries())
-      .map(([dayNumber, daySteps]) => ({
-        dayNumber,
-        path: [...daySteps]
-          .sort((a, b) => a.stepOrder - b.stepOrder)
-          .map((s): LatLngTuple => [s.place!.latitude, s.place!.longitude]),
-      }))
-      .filter((d) => d.path.length >= 2);
+    const ordered = [...steps].sort((a, b) => a.dayNumber - b.dayNumber || a.stepOrder - b.stepOrder);
+    return ordered.flatMap((to, i) => {
+      const from = ordered[i - 1];
+      if (!from?.place || !to.place || from.dayNumber !== to.dayNumber) return [];
+      const route = to.transportationRoute;
+      if (route?.unreachable || route?.legs.some((leg) => leg.mode === 'FERRY')) return [];
+      const shape = roadPath(from, to);
+      const path: LatLngTuple[] = shape.length ? shape : [
+        [from.place.latitude, from.place.longitude], [to.place.latitude, to.place.longitude],
+      ];
+      const detail = [to.transportationDistance == null ? null : to.transportationDistance.toFixed(1) + 'km',
+        to.transportationDuration == null ? null : formatDuration(to.transportationDuration)].filter(Boolean).join(' · ');
+      return [{ dayNumber: to.dayNumber, key: from.id + '-' + to.id, path, actual: shape.length > 0, detail }];
+    });
   }, [steps]);
 
   return (
     <>
-      {paths.map(({ dayNumber, path }) => {
+      {paths.map(({ dayNumber, key, path, actual, detail }) => {
         const color = getDayColor(dayNumber, isDark);
         const mid = pathMidpoint(path);
         return (
-          <Fragment key={dayNumber}>
+          <Fragment key={key}>
             <Polyline
               positions={path}
-              pathOptions={{ color: color.line, opacity: 0.7, weight: 3 }}
-              interactive={false}
-            />
+              pathOptions={{ color: color.line, opacity: actual ? 0.8 : 0.5, weight: 3, dashArray: actual ? undefined : '5 7' }}
+            >
+              <Tooltip sticky>{actual ? '도로망 경로' : '방문 순서 · 실제 경로 미확인'}{detail && ' · ' + detail}</Tooltip>
+            </Polyline>
             {mid && (
               <Marker
                 position={mid.pos}
