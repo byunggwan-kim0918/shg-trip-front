@@ -10,7 +10,7 @@ import { ROUTES } from '@/lib/routes';
 
 const MAX_RESULTS = 8;
 
-export default function HeaderSearch({ sidebar = false }: { sidebar?: boolean }) {
+export default function HeaderSearch() {
   const router = useRouter();
   const { itineraries, loadItineraries } = useItineraryStore();
   const [query, setQuery] = useState('');
@@ -73,7 +73,7 @@ export default function HeaderSearch({ sidebar = false }: { sidebar?: boolean })
   return (
     <div
       ref={boxRef}
-      className={sidebar ? 'relative z-20 size-9 pointer-coarse:size-11' : expanded
+      className={expanded
         ? 'absolute inset-x-3 top-1/2 z-50 -translate-y-1/2 sm:relative sm:inset-x-auto sm:top-auto sm:max-w-[360px] sm:flex-1 sm:translate-y-0'
         : 'relative ml-auto sm:ml-0 sm:max-w-[360px] sm:flex-1'}
     >
@@ -82,13 +82,13 @@ export default function HeaderSearch({ sidebar = false }: { sidebar?: boolean })
           ref={toggleRef}
           type="button"
           onClick={() => setExpanded(true)}
-          className={`flex items-center justify-center rounded-lg text-muted hover:bg-surface-hover ${sidebar ? 'size-9 pointer-coarse:size-11' : 'size-11 sm:hidden'}`}
+          className="flex size-11 items-center justify-center rounded-lg text-muted hover:bg-surface-hover sm:hidden"
           aria-label="여행 검색 열기"
         >
           <Search size={17} aria-hidden="true" />
         </button>
       )}
-      {(!sidebar || expanded) && <label className={`${sidebar ? 'absolute top-1/2 right-0 z-10 flex w-44 -translate-y-1/2 shadow-sm' : expanded ? 'flex' : 'hidden sm:flex'} h-10 items-center gap-2 rounded-lg border border-transparent bg-surface-3 px-3 transition-colors focus-within:border-accent sm:h-9`}>
+      <label className={`${expanded ? 'flex' : 'hidden sm:flex'} h-10 items-center gap-2 rounded-lg border border-transparent bg-surface-3 px-3 transition-colors focus-within:border-accent sm:h-9`}>
         <Search size={14} className="shrink-0 text-muted-2" aria-hidden="true" />
         <input
           ref={inputRef}
@@ -121,10 +121,10 @@ export default function HeaderSearch({ sidebar = false }: { sidebar?: boolean })
           className="w-full bg-transparent text-base text-text-2 outline-none placeholder:text-muted-2 sm:text-[13px]"
           aria-label="여행 검색"
         />
-      </label>}
+      </label>
 
       {open && query.trim() && (
-        <div className={`absolute right-0 top-full z-50 mt-1.5 overflow-hidden rounded-[10px] border border-card-border bg-card-bg shadow-lg ${sidebar ? 'w-44' : 'left-0'}`}>
+        <div className="absolute inset-x-0 top-full z-50 mt-1.5 overflow-hidden rounded-[10px] border border-card-border bg-card-bg shadow-lg">
           {results.length === 0 ? (
             <p className="px-4 py-3 text-[13px] text-muted-2">일치하는 여행이 없어요.</p>
           ) : (

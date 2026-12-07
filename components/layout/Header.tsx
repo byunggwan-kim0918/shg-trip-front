@@ -28,7 +28,7 @@ export default function Header({ itineraryDetail = false }: { itineraryDetail?: 
             <Link
               href={ROUTES.trips}
               aria-label="홈으로 이동"
-              className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+              className="flex items-center gap-2 transition-opacity hover:opacity-80 md:hidden"
             >
               <Logo size={26} />
               <span className="text-[15px] font-bold text-foreground">SHG trip</span>
@@ -37,11 +37,12 @@ export default function Header({ itineraryDetail = false }: { itineraryDetail?: 
               id="header-sidebar-open"
               type="button"
               aria-controls="app-sidebar"
+              aria-expanded={sidebarOpen}
               onClick={(event) => {
                 setSidebarOpen(true);
                 if (event.detail === 0) requestAnimationFrame(() => document.getElementById('sidebar-fold')?.focus());
               }}
-              className="flex h-11 w-11 items-center justify-center rounded-[10px] text-muted hover:bg-surface-hover transition-colors"
+              className="flex h-11 w-11 items-center justify-center rounded-[10px] text-muted transition-colors hover:bg-surface-hover md:hidden"
               aria-label="사이드바 열기"
             >
               <PanelLeftOpen size={17} aria-hidden="true" />

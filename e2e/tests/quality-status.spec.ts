@@ -137,13 +137,25 @@ test.describe('quality status', () => {
     const map = page.getByRole('region', { name: '여행 지도' });
     const marker = map.locator('[title="2번 스시도코로 기쿠스이"]');
     await expect(marker).toBeVisible();
+    await marker.click({ trial: true });
     const bounds = (await map.boundingBox())!;
-    const fromX = bounds.x + bounds.width * 0.63;
-    const fromY = bounds.y + bounds.height * 0.7;
+    const info = (await page.locator('[data-trip-info]').boundingBox())!;
+    const pin = (await marker.boundingBox())!;
+    const fromX = bounds.x + bounds.width * 0.78;
+    const fromY = bounds.y + bounds.height * 0.75;
+    const toX = fromX + info.x + info.width / 2 - (pin.x + pin.width / 2);
+    const toY = fromY + info.y + info.height + 48 - (pin.y + pin.height / 2);
     await page.mouse.move(fromX, fromY);
     await page.mouse.down();
-    await page.mouse.move(fromX - 205, fromY - 80, { steps: 10 });
+    await page.mouse.move(toX, toY, { steps: 10 });
+    // 드래그 끝에서 멈췄다 놓아야 관성으로 마커가 지도 밖까지 밀리지 않는다.
+    await page.waitForTimeout(120);
     await page.mouse.up();
+    await expect.poll(async () => {
+      const position = (await marker.boundingBox())!;
+      const x = position.x + position.width / 2;
+      return x > info.x && x < info.x + info.width && position.y > info.y + info.height;
+    }).toBe(true);
 
     await marker.click();
     const popup = map.locator('.leaflet-popup-content-wrapper');

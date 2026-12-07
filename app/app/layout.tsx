@@ -14,7 +14,10 @@ function MainShellSkeleton({ itineraryDetail }: { itineraryDetail: boolean }) {
           <div className="h-7 w-7 rounded-lg shg-shimmer" />
           <div className="h-3.5 w-20 rounded shg-shimmer" />
         </div>
-        <div className="h-[46px] rounded-[10px] shg-shimmer" />
+        <div className="space-y-2">
+          <div className="h-5 w-16 rounded shg-shimmer" />
+          <div className="h-10 rounded-[10px] shg-shimmer" />
+        </div>
         <div className="flex flex-col gap-3 px-1">
           <div className="h-3 w-3/4 rounded shg-shimmer" />
           <div className="h-3 w-2/3 rounded shg-shimmer" />

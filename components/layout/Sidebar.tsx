@@ -1,20 +1,65 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter, usePathname } from 'next/navigation';
-import { Plus, PanelLeftClose, PanelLeftOpen, MapPin } from 'lucide-react';
-import { normalizeText } from '@/lib/utils/text';
+import { usePathname, useRouter } from 'next/navigation';
+import { ChevronLeft, ChevronRight, List, MapPin, Plus, Search } from 'lucide-react';
+import GuestLoginLink from '@/components/auth/GuestLoginLink';
+import Logo from '@/components/common/Logo';
+import ThemeToggle from '@/components/common/ThemeToggle';
+import { ROUTES } from '@/lib/routes';
 import { useAppStore, useAuthStore } from '@/lib/stores';
 import { useItineraryStore } from '@/lib/stores/useItineraryStore';
-import StatusDot from '@/components/common/StatusDot';
-import Logo from '@/components/common/Logo';
-import { displayStatus, dateRange } from '@/lib/utils/tripStatus';
-import { ROUTES } from '@/lib/routes';
+import type { ItineraryStatus, ItinerarySummary } from '@/lib/types/itinerary';
+import { normalizeText } from '@/lib/utils/text';
+import { dateRange } from '@/lib/utils/tripStatus';
 import AvatarMenu from './AvatarMenu';
-import HeaderSearch from './HeaderSearch';
-import GuestLoginLink from '@/components/auth/GuestLoginLink';
-import ThemeToggle from '@/components/common/ThemeToggle';
+
+const STATUS_LABELS: Record<ItineraryStatus, string> = {
+  DRAFT: '계획 중',
+  FINALIZED: '확정됨',
+  ARCHIVED: '보관됨',
+};
+
+function destinationName(trip: ItinerarySummary) {
+  return normalizeText(trip.destination) || '여행지 미정';
+}
+
+function tripTitle(trip: ItinerarySummary) {
+  return normalizeText(trip.title) || destinationName(trip);
+}
+
+function isMobile() {
+  return window.matchMedia('(width < 48rem)').matches;
+}
+
+function isComposing(event: KeyboardEvent) {
+  return event.isComposing || event.keyCode === 229;
+}
+
+function TripLink({ trip, active, showDestination, onNavigate }: {
+  trip: ItinerarySummary;
+  active: boolean;
+  showDestination?: boolean;
+  onNavigate: () => void;
+}) {
+  return (
+    <li>
+      <Link
+        href={ROUTES.trip(trip.id)}
+        aria-current={active ? 'page' : undefined}
+        onNavigate={onNavigate}
+        className="relative flex min-h-[50px] flex-col justify-center gap-0.5 rounded-lg px-2.5 py-1.5 pl-3.5 text-foreground hover:bg-surface-hover aria-[current=page]:bg-accent-soft aria-[current=page]:before:absolute aria-[current=page]:before:inset-y-2.5 aria-[current=page]:before:left-1 aria-[current=page]:before:w-0.5 aria-[current=page]:before:rounded-full aria-[current=page]:before:bg-accent"
+      >
+        <span className="break-words text-sm leading-tight font-semibold">{tripTitle(trip)}</span>
+        <span className="text-xs leading-snug text-muted tabular-nums">
+          {showDestination && <>{destinationName(trip)} · </>}
+          {dateRange(trip.startDate, trip.endDate)}{STATUS_LABELS[trip.status] && <> · {STATUS_LABELS[trip.status]}</>}
+        </span>
+      </Link>
+    </li>
+  );
+}
 
 export default function Sidebar({ compact = false }: { compact?: boolean }) {
   const isGuest = useAuthStore((s) => s.user?.guest === true);
@@ -23,100 +68,169 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
   const { itineraries, listStatus, loadItineraries } = useItineraryStore();
   const router = useRouter();
   const pathname = usePathname();
+  const navRef = useRef<HTMLElement>(null);
+  const [search, setSearch] = useState({ pathname, query: '' });
+  const [groupSelection, setGroupSelection] = useState<{ pathname: string; name: string | null } | null>(null);
 
   useEffect(() => {
     void loadItineraries();
   }, [loadItineraries]);
 
-  // 스토어 기본값(sidebarOpen: true)은 데스크톱 기준이라 모바일에서 드로어가 열린 채 시작해
-  // 콘텐츠를 덮는다. 첫 마운트 때 뷰포트를 보고 모바일이면 닫는다.
   useEffect(() => {
-    if (window.matchMedia('(max-width: 767px)').matches) setSidebarOpen(false);
+    if (isMobile()) setSidebarOpen(false);
   }, [setSidebarOpen]);
+
+  const groups = useMemo(() => {
+    const grouped = new Map<string, ItinerarySummary[]>();
+    for (const trip of itineraries) {
+      const name = destinationName(trip);
+      const group = grouped.get(name);
+      if (group) group.push(trip);
+      else grouped.set(name, [trip]);
+    }
+    return [...grouped.entries()];
+  }, [itineraries]);
+  const activeTrip = itineraries.find((trip) => pathname === ROUTES.trip(trip.id));
+  const activeDestination = activeTrip ? destinationName(activeTrip) : null;
+  const expandedDestination = groupSelection?.pathname === pathname
+    ? groupSelection.name
+    : (activeDestination ?? groups[0]?.[0]);
+  const query = search.pathname === pathname ? search.query : '';
+  const searchTerm = normalizeText(query).normalize('NFC').toLowerCase();
+  const results = searchTerm ? itineraries.filter((trip) =>
+    [tripTitle(trip), destinationName(trip)].some((value) => value.normalize('NFC').toLowerCase().includes(searchTerm)),
+  ) : [];
+
+  useEffect(() => {
+    if (!sidebarOpen || !activeDestination) return;
+    const nav = navRef.current;
+    const link = nav?.querySelector('[aria-current="page"]');
+    if (!nav || !link) return;
+    const row = link.getBoundingClientRect();
+    const list = nav.getBoundingClientRect();
+    if (row.top < list.top) nav.scrollTop += row.top - list.top;
+    else if (row.bottom > list.bottom) nav.scrollTop += row.bottom - list.bottom;
+  }, [activeDestination, pathname, sidebarOpen]);
+
+  function dismissMobileSidebar() {
+    setSidebarOpen(false);
+    requestAnimationFrame(() => document.getElementById('header-sidebar-open')?.focus());
+  }
+
+  function onSidebarNavigate() {
+    setGroupSelection(null);
+    setSearch({ pathname, query: '' });
+    if (isMobile()) setSidebarOpen(false);
+  }
 
   return (
     <>
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-30 bg-black/40 md:hidden"
-          onClick={() => setSidebarOpen(false)}
+          onClick={dismissMobileSidebar}
           aria-hidden="true"
         />
       )}
 
-      {compact && !sidebarOpen && (
-        <aside aria-label="접힌 사이드바" className="hidden w-14 shrink-0 justify-center border-r border-sidebar-border bg-sidebar-bg pt-2 lg:flex">
-          <button id="rail-sidebar-open" type="button" aria-controls="app-sidebar" aria-label="사이드바 열기"
-            onClick={(event) => {
-              setSidebarOpen(true);
-              if (event.detail === 0) requestAnimationFrame(() => document.getElementById('sidebar-fold')?.focus());
-            }}
-            className="grid size-11 place-items-center rounded-lg text-muted hover:bg-surface-hover">
-            <PanelLeftOpen size={17} aria-hidden="true" />
-          </button>
-        </aside>
-      )}
       <aside
         id="app-sidebar"
-        className={`
-          fixed top-0 left-0 z-40 h-full
-          flex flex-col
-          bg-sidebar-bg border-r border-sidebar-border
-          transition-[width,transform] duration-200 ease-in-out
-          md:relative md:z-auto
-          ${sidebarOpen
-            ? `w-[264px] translate-x-0 ${compact ? 'md:w-52' : ''}`
-            : '-translate-x-full md:translate-x-0 md:w-0 md:overflow-hidden md:border-r-0'
-          }
-        `}
-        inert={!sidebarOpen}
-        role="complementary"
         aria-label="사이드바"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && !isComposing(event.nativeEvent) && isMobile()) dismissMobileSidebar();
+        }}
+        className={`fixed top-0 left-0 z-40 flex h-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar-bg motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-in-out md:relative md:z-auto ${sidebarOpen
+          ? `w-[264px] translate-x-0 ${compact ? 'md:w-52' : ''}`
+          : 'invisible w-[264px] -translate-x-full md:visible md:w-14 md:translate-x-0'}`}
       >
-        <div className="flex items-center justify-between h-14 px-4 shrink-0">
+        <div className="relative flex h-14 shrink-0 items-center px-1.5">
           <Link
             href={ROUTES.trips}
-            aria-label="홈으로 이동"
-            className="flex items-center gap-2.5 hover:opacity-80 transition-opacity"
+            aria-label="SHG trip 홈으로 이동"
+            onNavigate={() => {
+              onSidebarNavigate();
+              if (!isMobile()) setSidebarOpen(true);
+            }}
+            className="flex h-11 items-center gap-2 rounded-lg px-2 hover:bg-surface-hover"
           >
             <Logo size={28} />
-            <span className="text-[15px] font-extrabold tracking-[-0.02em] text-foreground">SHG trip</span>
+            {sidebarOpen && <span className="text-[15px] font-extrabold tracking-[-0.02em] text-foreground">SHG trip</span>}
           </Link>
           <button
             id="sidebar-fold"
             type="button"
-            onClick={(event) => {
-              setSidebarOpen(false);
-              if (event.detail === 0) {
-                const desktopRail = compact && window.matchMedia('(min-width: 64rem)').matches;
-                requestAnimationFrame(() => document.getElementById(desktopRail ? 'rail-sidebar-open' : 'header-sidebar-open')?.focus());
-              }
+            aria-controls="app-sidebar-content"
+            aria-expanded={sidebarOpen}
+            aria-label={sidebarOpen ? '사이드바 접기' : '사이드바 열기'}
+            title={sidebarOpen ? '사이드바 접기' : '여행함 열기'}
+            onClick={() => {
+              if (sidebarOpen && isMobile()) dismissMobileSidebar();
+              else setSidebarOpen(!sidebarOpen);
             }}
-            className="flex h-11 w-11 items-center justify-center rounded-[10px] text-muted hover:bg-surface-hover transition-colors"
-            aria-label="사이드바 접기"
+            className={`absolute grid size-11 place-content-center justify-items-center rounded-lg hover:bg-surface-hover ${sidebarOpen
+              ? 'right-1.5 top-1.5 text-muted'
+              : 'left-1.5 top-[58px] gap-0.5 bg-accent-soft text-[11px] font-semibold text-accent-weak-fg hover:bg-surface-3'}`}
           >
-            <PanelLeftClose size={17} aria-hidden="true" />
+            {sidebarOpen ? <ChevronLeft size={17} aria-hidden="true" /> : (
+              <>
+                <List size={16} aria-hidden="true" />
+                <span>여행함</span>
+              </>
+            )}
           </button>
         </div>
 
-        <div className="px-3.5 mb-5">
-          <button
-            onClick={() => router.push(ROUTES.newTrip)}
-            className="flex w-full items-center gap-2 rounded-[10px] border border-card-border bg-surface-2 px-4 py-3 text-sm font-semibold text-foreground transition-colors hover:border-accent hover:text-accent-weak-fg"
-          >
-            <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
-            <span>새 여행</span>
-          </button>
-        </div>
+        <div id="app-sidebar-content" hidden={!sidebarOpen} className={sidebarOpen ? 'flex min-h-0 flex-1 flex-col' : undefined}>
+          <div className="shrink-0 px-4 pb-2">
+            <div className="flex min-h-11 items-center justify-between gap-2">
+              <h2 id="my-trips-heading" className="text-[23px] leading-tight font-bold tracking-[-0.035em] text-foreground">내 여행</h2>
+              <Link
+                href={ROUTES.newTrip}
+                onNavigate={onSidebarNavigate}
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-1 text-[13px] font-semibold text-accent-weak-fg hover:bg-surface-hover"
+              >
+                <Plus size={15} aria-hidden="true" /> 새 여행
+              </Link>
+            </div>
 
-        <div className="relative mx-3.5 flex shrink-0 items-center justify-between px-1.5 pb-2">
-          <h2 id="my-trips-heading" className="text-xs font-bold tracking-[0.04em] text-muted-2">내 여행함</h2>
-          {compact && sidebarOpen && <div className="hidden lg:block"><HeaderSearch sidebar /></div>}
-        </div>
-        <nav className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-4" aria-labelledby="my-trips-heading">
-          <div className="flex flex-col gap-0.5">
+            <form
+              role="search"
+              aria-label="내 여행 검색"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (listStatus !== 'success' || !results[0]) return;
+                onSidebarNavigate();
+                router.push(ROUTES.trip(results[0].id));
+              }}
+              className="mt-1.5 flex min-h-10 items-center gap-2 rounded-[10px] border border-sidebar-border bg-field px-2.5 text-muted focus-within:border-accent pointer-coarse:min-h-11"
+            >
+              <Search size={15} className="shrink-0" aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="여행지 또는 일정 이름"
+                placeholder="여행지 또는 일정 이름"
+                value={query}
+                onChange={(event) => setSearch({ pathname, query: event.target.value })}
+                onKeyDown={(event) => {
+                  if (isComposing(event.nativeEvent)) {
+                    if (event.key === 'Enter' || event.code === 'Enter' || event.code === 'NumpadEnter') {
+                      event.preventDefault();
+                    }
+                    return;
+                  }
+                  if (event.key !== 'Escape' || !query) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setSearch({ pathname, query: '' });
+                }}
+                className="min-w-0 flex-1 bg-transparent py-1 text-base text-foreground placeholder:text-muted-2 focus-visible:outline-offset-0 md:text-[13px]"
+              />
+            </form>
+          </div>
+
+          <nav ref={navRef} aria-labelledby="my-trips-heading" className="min-h-0 flex-1 overflow-y-auto px-4 pb-3 [scrollbar-color:var(--sidebar-border)_transparent] [scrollbar-width:thin]">
             {listStatus === 'error' ? (
-              <p className="px-2.5 py-2 text-xs leading-relaxed text-muted">
+              <p className="px-1 py-2 text-xs leading-relaxed text-muted">
                 목록을 불러오지 못했어요.{' '}
                 <button
                   type="button"
@@ -127,7 +241,7 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
                 </button>
               </p>
             ) : listStatus !== 'success' ? (
-              <div className="flex flex-col gap-4 px-2.5 py-2" aria-busy="true" aria-label="여행 목록을 불러오는 중">
+              <div className="flex flex-col gap-4 px-1 py-2" aria-busy="true" aria-label="여행 목록을 불러오는 중">
                 {[0, 1, 2].map((i) => (
                   <div key={i} className="flex flex-col gap-2">
                     <div className="h-3.5 w-4/5 rounded shg-shimmer" />
@@ -136,55 +250,68 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
                 ))}
               </div>
             ) : itineraries.length === 0 ? (
-              <div className="flex flex-col items-center gap-2.5 px-5 py-6 text-center">
-                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-3 text-muted-2">
+              <div className="flex flex-col items-center gap-2.5 px-4 py-6 text-center">
+                <span className="grid size-10 place-items-center rounded-lg bg-surface-3 text-muted-2">
                   <MapPin size={18} aria-hidden="true" />
                 </span>
-                <span className="text-xs leading-relaxed text-muted-2">
-                  여기에 만든<br />여행이 쌓여요
-                </span>
+                <span className="text-xs leading-relaxed text-muted-2">여기에 만든<br />여행이 쌓여요</span>
               </div>
+            ) : searchTerm ? (
+              results.length > 0 ? (
+                <ul aria-label="여행 검색 결과">
+                  {results.map((trip) => (
+                    <TripLink key={trip.id} trip={trip} active={trip.id === activeTrip?.id} showDestination onNavigate={onSidebarNavigate} />
+                  ))}
+                </ul>
+              ) : <p role="status" className="px-1 py-3 text-[13px] text-muted">일치하는 여행이 없어요.</p>
             ) : (
-              itineraries.map((item) => {
-                const isActive = pathname === ROUTES.trip(item.id);
-                return (
-                  <Link
-                    key={item.id}
-                    href={ROUTES.trip(item.id)}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`flex items-center gap-2.5 rounded-[10px] px-2 py-2 transition-colors ${
-                      isActive ? 'bg-surface-3' : 'hover:bg-surface-hover'
-                    }`}
-                  >
-                    <StatusDot status={displayStatus(item)} showLabel={false} size={8} />
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span
-                        className={`truncate text-[13px] font-semibold ${
-                          isActive ? 'text-foreground' : 'text-text-2'
-                        }`}
+              <ul className="divide-y divide-sidebar-border">
+                {groups.map(([name, trips]) => {
+                  const expanded = name === expandedDestination;
+                  const groupId = `sidebar-destination-${trips[0].id}`;
+                  return (
+                    <li key={name}>
+                      <button
+                        type="button"
+                        aria-expanded={expanded}
+                        aria-controls={groupId}
+                        onClick={() => setGroupSelection({ pathname, name: expanded ? null : name })}
+                        className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-left text-sm font-semibold text-foreground hover:bg-surface-hover pointer-coarse:min-h-11"
                       >
-                        {normalizeText(item.title) || item.destination}
-                      </span>
-                      <span className="truncate text-xs text-muted-2">
-                        {item.destination} · {dateRange(item.startDate, item.endDate)}
-                      </span>
-                    </span>
-                  </Link>
-                );
-              })
+                        <span className="min-w-0 break-words">
+                          {name}
+                          {!expanded && name === activeDestination && (
+                            <>
+                              <span className="ml-1.5 inline-block size-1.5 rounded-full bg-accent align-middle" aria-hidden="true" />
+                              <span className="sr-only"> 현재 여행이 있는 여행지</span>
+                            </>
+                          )}
+                        </span>
+                        <ChevronRight size={15} aria-hidden="true" className={`shrink-0 text-muted ${expanded ? 'rotate-90' : ''}`} />
+                      </button>
+                      <ul id={groupId} aria-label={`${name} 일정`} hidden={!expanded} className="pb-1.5">
+                        {trips.map((trip) => (
+                          <TripLink key={trip.id} trip={trip} active={trip.id === activeTrip?.id} onNavigate={onSidebarNavigate} />
+                        ))}
+                      </ul>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-          </div>
-        </nav>
-        {compact && sidebarOpen && (
-          <div className="relative z-20 hidden shrink-0 border-t border-sidebar-border px-2.5 py-2 lg:block">
-            {isGuest ? (
-              <div className="flex items-center justify-between gap-2">
-                <GuestLoginLink className="rounded-lg px-2.5 py-2 text-sm font-semibold text-foreground hover:bg-surface-hover" />
-                <ThemeToggle />
-              </div>
-            ) : <AvatarMenu sidebar showTheme />}
-          </div>
-        )}
+          </nav>
+
+          {compact && sidebarOpen && (
+            <div className="relative z-20 hidden shrink-0 border-t border-sidebar-border px-3 py-1 lg:block">
+              {isGuest ? (
+                <div className="flex items-center justify-between gap-2">
+                  <GuestLoginLink className="rounded-lg px-2.5 py-2 text-sm font-semibold text-foreground hover:bg-surface-hover" />
+                  <ThemeToggle />
+                </div>
+              ) : <AvatarMenu sidebar showTheme />}
+            </div>
+          )}
+        </div>
       </aside>
     </>
   );
