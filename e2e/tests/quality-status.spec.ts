@@ -353,18 +353,18 @@ test.describe('quality status', () => {
     await page.goto(`/app/trips/${ID}`);
 
     await expect(page.getByText(/대중교통으로 약 12분/).first()).toBeVisible();
-    await expect(page.getByText('승차·환승 시간표 미확인').first()).toBeVisible();
+    await expect(page.getByText('시간표 확인 필요').first()).toBeVisible();
     await expect(page.getByText('영업시간 미확인').first()).toBeVisible();
   });
 
-  test('이동 거리는 직선거리 기준 추정이라고 밝힌다', async ({ page }) => {
+  test('확인하지 못한 구간을 포함한 일자별 이동을 예상 이동으로 구분한다', async ({ page }) => {
     await mockApis(page);
     await page.goto(`/app/trips/${ID}`);
 
-    await expect(page.getByText('직선거리 기준 추정')).toBeVisible();
+    await expect(page.getByText('예상 이동 포함')).toBeVisible();
   });
 
-  test('여행일 운행 미확인과 도로망 계산은 별도로 보인다', async ({ page }) => {
+  test('시간표 확인 필요와 예상 이동을 구분해 보인다', async ({ page }) => {
     const detail = itinerary([], PORK);
     const steps = detail.steps as Json[];
     steps[1].transportationRoute = { confidence: 'ESTIMATED', basis: 'UNVERIFIED_SCHEDULE',
@@ -374,9 +374,114 @@ test.describe('quality status', () => {
     await mockApis(page, { detail });
     await page.goto(`/app/trips/${ID}`);
 
-    await expect(page.getByText('여행일 운행 미확인')).toBeVisible();
+    await expect(page.getByText('시간표 확인 필요')).toBeVisible();
     await page.getByRole('tab', { name: 'Day 2' }).click();
-    await expect(page.getByText('도로·보행망 계산')).toBeVisible();
+    await expect(page.getByText('예상 이동', { exact: true })).toHaveCount(2);
+    await expect(page.getByText('도로·보행망 계산')).toHaveCount(0);
+  });
+
+  for (const { confidence, complete, solid, title } of [
+    { confidence: 'ESTIMATED', complete: true, solid: false, title: '추정 신뢰도' },
+    { confidence: 'GTFS_SCHEDULE', complete: true, solid: true, title: '확인된 복합 경로' },
+    { confidence: 'GTFS_SCHEDULE', complete: false, solid: false, title: '일부 형상 미확인' },
+  ]) {
+    test(`GTFS 교통의 카드 표시와 지도 경로선 · ${title}`, async ({ page }) => {
+      const detail = itinerary([], PORK);
+      const steps = detail.steps as Json[];
+      steps[1] = {
+        ...steps[1],
+        travelEstimated: false,
+        transportationRoute: {
+          basis: 'GTFS_SCHEDULE',
+          confidence,
+          status: 'FOUND',
+          unreachable: false,
+          fromPlaceId: 11,
+          toPlaceId: 12,
+          legs: [
+            { mode: 'WALK', minutes: 3, polyline6: 'o||`bA_shjuFgpAgiB' },
+            { mode: 'BUS', line: '테스트 노선', departAt: '2026-12-04T11:48:00+09:00',
+              minutes: 9, polyline6: complete ? 'wm_abAg}kjuFwgDgpA' : null },
+          ],
+        },
+      };
+      await mockApis(page, { detail });
+      await page.goto(`/app/trips/${ID}`);
+
+      const day = page.getByRole('tabpanel');
+      const schedule = day.getByText('시간표 기준', { exact: true });
+      const warning = day.getByText('예상 이동 · 시간표 확인 필요');
+      if (confidence === 'ESTIMATED') {
+        await expect(day.getByText(/버스로 약 12분/)).toBeVisible();
+        await expect(page.getByText('예상 이동 포함')).toBeVisible();
+        await expect(warning).toBeVisible();
+        await expect(schedule).toHaveCount(0);
+      } else {
+        await expect(day.getByText(/버스로 12분/)).toBeVisible();
+        await expect(warning).toHaveCount(0);
+        await expect(schedule).toBeVisible();
+      }
+      await day.getByRole('button', { name: '버스로 가는 경로 자세히 보기' }).click();
+      await expect(day.getByText(/버스 테스트 노선/)).toBeVisible();
+      await expect(day.getByText(/11:48/)).toHaveCount(confidence === 'ESTIMATED' ? 0 : 1);
+
+      const map = page.getByRole('region', { name: '여행 지도' });
+      const paths = map.locator('.leaflet-overlay-pane path');
+      await expect(paths).toHaveCount(solid ? 2 : 1);
+      await expect(paths.and(map.locator('[stroke-dasharray="5 7"]'))).toHaveCount(solid ? 0 : 1);
+
+      const point = await paths.first().evaluate((element, solid) => {
+        const path = element as SVGPathElement;
+        const length = path.getTotalLength();
+        const offset = solid ? length / 2 : Math.floor(length / 24) * 12 + 2;
+        const point = path.getPointAtLength(offset).matrixTransform(path.getScreenCTM()!);
+        return { x: point.x, y: point.y };
+      }, solid);
+      await page.mouse.move(point.x, point.y);
+      const tooltip = map.locator('.leaflet-tooltip');
+      await expect(tooltip).toContainText(solid ? '시간표 경로' : '예상 이동 · 실제 경로 미확인');
+      if (!solid) await expect(tooltip).toContainText('약 12분');
+    });
+  }
+
+  test('출발 비용과 시설 왕복 비용의 집계 근거를 표시하고 미확인 출발 시각은 숨긴다', async ({ page }) => {
+    const detail = itinerary([], PORK);
+    const steps = detail.steps as Json[];
+    steps[0] = { ...steps[0], transportationMode: 'BUS', transportationDuration: 9,
+      transportationDistance: 2, transportationCost: 4500, travelEstimated: true,
+      transportationRoute: { confidence: 'ESTIMATED', basis: 'UNVERIFIED_SCHEDULE',
+        status: 'FOUND', unreachable: false, legs: [{ mode: 'BUS', line: '테스트 노선',
+          departAt: '2026-12-04T08:17:00+09:00', minutes: 9 }] } };
+    steps[1] = { ...steps[1], transportationCost: 3500,
+      transportationRoute: { status: 'NOT_COVERED', legs: [], unreachable: false } };
+    steps[3] = { ...steps[3], transportationMode: 'TRAIN', travelEstimated: false,
+      transportationRoute: { confidence: 'OFFICIAL_SCHEDULE', status: 'FOUND',
+        unreachable: false, legs: [{ mode: 'RAIL', line: '확인 노선',
+          departAt: '2026-12-05T15:13:00+09:00', minutes: 12 }] } };
+    detail.costSummary = { total: 10000, transportCost: 10000, complete: false,
+      transportConfirmed: false, unknownTransportLegs: 0, days: [{ dayNumber: 1, transportCost: 10000, unknownTransportLegs: 0 }],
+      excludes: [], accessFares: [{ dayNumber: 1, placeId: 11, mode: 'GONDOLA',
+        fare: { units: 2, totalWon: 2000, currency: 'KRW' } }] };
+    await mockApis(page, { detail });
+    await page.goto(`/app/trips/${ID}`);
+
+    const day = page.getByRole('tabpanel');
+    await expect(page.getByText('교통비 약 10,000원')).toBeVisible();
+    await expect(page.getByText(/곤돌라 왕복 성인 2명 기준 약 2,000원 포함/).last()).toBeVisible();
+    await expect(day.getByText('숙소에서 출발')).toBeVisible();
+    await expect(day.getByText('요금 약 4,500원')).toBeVisible();
+    await expect(day.getByText('요금 약 3,500원')).toBeVisible();
+    await expect(day.getByText('시간표 확인 필요')).toHaveCount(2);
+    await expect(page.getByText('경로 데이터 미지원')).toHaveCount(0);
+
+    await day.getByRole('button', { name: '버스로 가는 경로 자세히 보기' }).click();
+    await expect(day.getByText(/버스 테스트 노선/)).toBeVisible();
+    await expect(day.getByText(/08:17/)).toHaveCount(0);
+
+    await page.getByRole('tab', { name: /Day 2/ }).click();
+    await expect(day.getByText('공식 시간표 기준')).toBeVisible();
+    await day.getByRole('button', { name: '열차로 가는 경로 자세히 보기' }).click();
+    await expect(day.getByText(/15:13.*확인 노선/)).toBeVisible();
   });
 
   test('확인 화면은 기준 미달 생성 수를 함께 보이고, 한도에 닿으면 풀리는 시각을 알리며 만들기를 막는다', async ({ page }) => {

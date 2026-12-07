@@ -4,7 +4,8 @@ import { useEffect, useCallback, useState, useMemo, useRef, Fragment, type RefOb
 import { Star } from 'lucide-react';
 import L from 'leaflet';
 import { MapContainer, TileLayer, Marker, Polyline, Popup, Tooltip, ZoomControl, useMap } from 'react-leaflet';
-import { roadPath } from '@/lib/itinerary/roadPath';
+import { isEstimatedTravel } from '@/lib/itinerary/factLabels';
+import { roadPath, transitPaths } from '@/lib/itinerary/roadPath';
 import { formatDuration } from '@/lib/utils/format';
 import { placeCategoryLabel } from '@/lib/utils/placeCategory';
 import 'leaflet/dist/leaflet.css';
@@ -179,6 +180,11 @@ function StepMarker({
   );
 }
 
+function transitDetail(distance: number | null, duration: number | null, approximate = false) {
+  return [distance == null ? null : distance.toFixed(1) + 'km',
+    duration == null ? null : (approximate ? '약 ' : '') + formatDuration(duration)].filter(Boolean).join(' · ');
+}
+
 function DayPolylines({ steps, isDark }: { steps: ItineraryStep[]; isDark: boolean }) {
   const paths = useMemo(() => {
     const ordered = [...steps].sort((a, b) => a.dayNumber - b.dayNumber || a.stepOrder - b.stepOrder);
@@ -187,19 +193,35 @@ function DayPolylines({ steps, isDark }: { steps: ItineraryStep[]; isDark: boole
       if (!from?.place || !to.place || from.dayNumber !== to.dayNumber) return [];
       const route = to.transportationRoute;
       if (route?.unreachable || route?.legs.some((leg) => leg.mode === 'FERRY')) return [];
+      const parts = transitPaths(from, to);
+      const key = from.id + '-' + to.id;
+      if (parts.length) {
+        return parts.map(({ path, distance, duration }, part) => ({
+          dayNumber: to.dayNumber,
+          key: key + '-' + part,
+          path,
+          label: '시간표 경로',
+          actual: true,
+          detail: transitDetail(distance, duration),
+        }));
+      }
       const shape = roadPath(from, to);
       const path: LatLngTuple[] = shape.length ? shape : [
         [from.place.latitude, from.place.longitude], [to.place.latitude, to.place.longitude],
       ];
-      const detail = [to.transportationDistance == null ? null : to.transportationDistance.toFixed(1) + 'km',
-        to.transportationDuration == null ? null : formatDuration(to.transportationDuration)].filter(Boolean).join(' · ');
-      return [{ dayNumber: to.dayNumber, key: from.id + '-' + to.id, path, actual: shape.length > 0, detail }];
+      const actual = shape.length > 0;
+      return [{
+        dayNumber: to.dayNumber, key, path, actual,
+        label: actual ? '도로 경로' : '예상 이동 · 실제 경로 미확인',
+        detail: transitDetail(to.transportationDistance, to.transportationDuration,
+          !actual || isEstimatedTravel(route, to.travelEstimated)),
+      }];
     });
   }, [steps]);
 
   return (
     <>
-      {paths.map(({ dayNumber, key, path, actual, detail }) => {
+      {paths.map(({ dayNumber, key, path, label, actual, detail }) => {
         const color = getDayColor(dayNumber, isDark);
         const mid = pathMidpoint(path);
         return (
@@ -208,7 +230,7 @@ function DayPolylines({ steps, isDark }: { steps: ItineraryStep[]; isDark: boole
               positions={path}
               pathOptions={{ color: color.line, opacity: actual ? 0.8 : 0.5, weight: 3, dashArray: actual ? undefined : '5 7' }}
             >
-              <Tooltip sticky>{actual ? '도로망 경로' : '방문 순서 · 실제 경로 미확인'}{detail && ' · ' + detail}</Tooltip>
+              <Tooltip sticky>{label}{detail && ' · ' + detail}</Tooltip>
             </Polyline>
             {mid && (
               <Marker
