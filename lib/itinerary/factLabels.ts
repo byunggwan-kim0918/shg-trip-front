@@ -1,5 +1,5 @@
 import type {
-  CostBasis, CostSummary, DayOfWeek, PlaceFacts, RouteFare, RouteLeg,
+  CostBasis, CostSummary, DayOfWeek, PlaceFacts, RouteFare, RouteLeg, TransportRoute,
 } from '@/lib/types/itinerary';
 
 /**
@@ -132,26 +132,27 @@ function transportServiceLabel(leg: RouteLeg): string {
 }
 
 /** 탈 것 한 토막 요약: "09:12 버스 102 · 시청 → 해운대 (25분)" */
-export function legLabel(leg: RouteLeg): string {
+export function legLabel(leg: RouteLeg, showDeparture = true): string {
   const mode = transportServiceLabel(leg);
   const line = leg.line ? ` ${leg.line}` : '';
   const stops = leg.from && leg.to ? ` · ${leg.from} → ${leg.to}` : '';
-  const at = clockOf(leg.departAt);
+  const at = showDeparture ? clockOf(leg.departAt) : null;
   return `${at ? `${at} ` : ''}${mode}${line}${stops} (${leg.minutes}분)`;
 }
 
-/** 경로 근거 문구. 시간표로 확인한 경로만 "시간표 기준"이라고 적는다. */
-export function routeConfidenceLabel(confidence: string | null | undefined, basis?: string | null): FactLabel | null {
-  if (confidence === 'OFFICIAL_SCHEDULE') return { text: '공식 시간표 기준', tone: 'confirmed' };
-  if (confidence === 'GTFS_SCHEDULE') return { text: '시간표 기준', tone: 'confirmed' };
-  if (confidence === 'ESTIMATED') {
-    if (basis === 'ROAD_NETWORK') return { text: '도로·보행망 계산', tone: 'estimated' };
-    if (basis === 'UNVERIFIED_SCHEDULE') {
-      return { text: '여행일 운행 미확인', tone: 'unknown', hint: '시간표를 참고했어요. 여행일 운행 여부를 확인해 주세요.' };
-    }
-    return { text: '추정 경로', tone: 'estimated', hint: '이동시간은 출발 전 확인이 필요해요.' };
-  }
+const SCHEDULE_BASES = new Set(['GTFS_SCHEDULE', 'OFFICIAL_SCHEDULE', 'REALTIME']);
+
+export function confirmedScheduleLabel(route: TransportRoute | null | undefined): FactLabel | null {
+  if (route?.status !== 'FOUND' || route.unreachable || !route.legs.some((leg) => leg.mode !== 'WALK')) return null;
+  if (route.basis != null && !SCHEDULE_BASES.has(route.basis)) return null;
+  if (route.confidence === 'OFFICIAL_SCHEDULE') return { text: '공식 시간표 기준', tone: 'confirmed' };
+  if (route.confidence === 'GTFS_SCHEDULE') return { text: '시간표 기준', tone: 'confirmed' };
   return null;
+}
+
+export function isEstimatedTravel(route: TransportRoute | null | undefined, travelEstimated = false): boolean {
+  return travelEstimated || route?.confidence === 'ESTIMATED' || route?.basis === 'UNVERIFIED_SCHEDULE'
+    || route?.status === 'NOT_COVERED' || route?.status === 'UNAVAILABLE';
 }
 
 /** 비용 합계 머리말. 추정 금액과 미확인 항목이 있는 부분 합계를 구분한다. */

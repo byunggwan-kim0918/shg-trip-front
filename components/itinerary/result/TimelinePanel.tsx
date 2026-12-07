@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { BedDouble, Car, Coffee, ArrowLeftRight, GripVertical, Plane, Train } from 'lucide-react';
+import { Coffee, ArrowLeftRight, GripVertical } from 'lucide-react';
 import {
   DndContext,
   closestCenter,
@@ -29,7 +29,8 @@ import { parseQualityNotices } from '@/lib/utils/qualityNotices';
 import StepCard from './StepCard';
 import SortableStepCard from './SortableStepCard';
 import AddPlacePanel from './AddPlacePanel';
-import TransitInfo, { MODE_LABEL } from './TransitInfo';
+import TransitInfo from './TransitInfo';
+import { accessFareLabel, isEstimatedTravel } from '@/lib/itinerary/factLabels';
 import QualityNotices from './QualityNotices';
 import AlternativePreviewDialog from './AlternativePreviewDialog';
 
@@ -185,6 +186,12 @@ export default function TimelinePanel({
   const dayDate = tripDayDate(itinerary.startDate, currentGroup.dayNumber);
   const dayColor = getDayColor(currentGroup.dayNumber).bg;
   const dayCost = itinerary.costSummary?.days.find((d) => d.dayNumber === currentGroup.dayNumber) ?? null;
+  const accessFares = itinerary.costSummary?.accessFares?.filter((charge) => charge.dayNumber === currentGroup.dayNumber) ?? [];
+  const stepTransportCost = currentGroup.steps.reduce((sum, step) =>
+    sum + (step.transportationMode ? step.transportationCost ?? 0 : 0), 0);
+  const accessTransportCost = accessFares.reduce((sum, charge) => sum + (charge.fare.totalWon ?? 0), 0);
+  const unexplainedTransportCost = dayCost != null
+    && Math.abs(dayCost.transportCost - stepTransportCost - accessTransportCost) >= 1;
   const { items: noticeItems, days: warnDays } = parseQualityNotices(qualityNotices);
   // 일차를 못 읽은 원문은 어느 날에 속하는지 모르므로 모든 Day에 보인다.
   const dayNotices = noticeItems.filter((n) => n.day === currentGroup.dayNumber || n.day == null);
@@ -282,19 +289,19 @@ export default function TimelinePanel({
                   <span>이동 {formatDuration(totalTransitMin)}</span>
                 </>
               )}
-              {dayCost && (dayCost.transportCost > 0 || dayCost.unknownTransportLegs > 0) && (
-                <>
-                  <span className="h-[3px] w-[3px] rounded-full bg-muted-2" />
-                  <span className="tabular-nums">
-                    {dayCost.transportCost > 0 ? `교통비 ${formatBudget(dayCost.transportCost)}원` : '교통비'}
-                    {dayCost.unknownTransportLegs > 0
-                      && `${dayCost.transportCost > 0 ? ' +' : ''} 요금 모르는 ${dayCost.unknownTransportLegs}구간`}
-                  </span>
-                </>
+              {currentGroup.steps.some((step) => isEstimatedTravel(step.transportationRoute, step.travelEstimated)) && (
+                <span className="text-xs font-medium text-muted-2">예상 이동 포함</span>
               )}
-              {/* 백엔드가 직선거리에 도로 계수를 곱해 거리·시간을 계산한다. 실제 경로 엔진이 없다. */}
-              <span className="text-xs font-medium text-muted-2">직선거리 기준 추정</span>
             </>
+          )}
+          {dayCost && (dayCost.transportCost > 0 || dayCost.unknownTransportLegs > 0) && (
+            <span className="tabular-nums">
+              {dayCost.transportCost > 0
+                ? `교통비 ${itinerary.costSummary?.transportConfirmed ? '' : '약 '}${formatBudget(dayCost.transportCost)}원`
+                : '교통비'}
+              {dayCost.unknownTransportLegs > 0
+                && `${dayCost.transportCost > 0 ? ' · ' : ' '}요금 미확인 ${dayCost.unknownTransportLegs}구간`}
+            </span>
           )}
           {!detailView && dayDate && (
             <>
@@ -309,6 +316,17 @@ export default function TimelinePanel({
           )}
         </div>
       </div>
+
+      {dayCost && (accessFares.length > 0 || unexplainedTransportCost) && (
+        <div className={`space-y-1 text-xs text-muted-2 ${detailView ? 'px-3 pt-3 lg:px-4' : 'mb-3'}`}>
+          {accessFares.map(({ placeId, mode, fare }, index) => (
+            <p key={`${placeId}-${mode}-${index}`}>{accessFareLabel(mode, fare)}</p>
+          ))}
+          {unexplainedTransportCost && (
+            <p>표시된 이동 구간 {formatBudget(stepTransportCost)}원 · 저장된 일자 교통비 {formatBudget(dayCost.transportCost)}원</p>
+          )}
+        </div>
+      )}
 
       {dayNotices.length > 0 && (
         <div className={detailView ? `px-3 pt-3 lg:px-4 ${detailView === 'map' ? 'hidden lg:block' : ''}` : undefined}><QualityNotices items={dayNotices} /></div>
@@ -377,25 +395,16 @@ export default function TimelinePanel({
                 </div>
 
                 <div className="min-w-0 flex-1 pb-2">
-                  {/* 도시를 옮기는 날은 그날 첫 구간이 열차·비행기·차 이동이다. */}
-                  {idx === 0 && step.transportationMode && isIntercityMode(step.transportationMode) && (
-                    <div className="mb-2 flex items-center gap-1 text-xs font-semibold text-muted-2 tabular-nums">
-                      {step.transportationMode === 'FLIGHT' && <Plane size={12} aria-hidden="true" />}
-                      {step.transportationMode === 'DRIVE' && <Car size={12} aria-hidden="true" />}
-                      {step.transportationMode === 'TRAIN' && <Train size={12} aria-hidden="true" />}
-                      {MODE_LABEL[step.transportationMode]} 도시 이동
-                      {step.transportationDuration != null && ` · ${formatDuration(step.transportationDuration)}`}
-                      {step.transportationDistance != null && ` (${Math.round(step.transportationDistance)}km)`}
-                    </div>
-                  )}
-                  {idx === 0 && step.transportationMode && !isIntercityMode(step.transportationMode) && (
-                    <div className="mb-2 flex items-center gap-2 text-xs text-muted-2">
-                      <span className="inline-flex items-center gap-1">
-                        <BedDouble size={12} aria-hidden="true" /> 숙소에서 출발
-                      </span>
-                      {step.transportationDuration != null && <span>{formatDuration(step.transportationDuration)}</span>}
-                      {step.transportationDistance != null && <span>({step.transportationDistance.toFixed(1)}km)</span>}
-                    </div>
+                  {idx === 0 && step.transportationMode && (
+                    <TransitInfo
+                      mode={step.transportationMode}
+                      duration={step.transportationDuration}
+                      distance={step.transportationDistance}
+                      cost={step.transportationCost}
+                      estimated={step.travelEstimated}
+                      route={step.transportationRoute}
+                      departure={isIntercityMode(step.transportationMode) ? 'intercity' : 'lodging'}
+                    />
                   )}
 
                   <StepCard
@@ -427,6 +436,7 @@ export default function TimelinePanel({
                           mode={next.transportationMode}
                           duration={next.transportationDuration}
                           distance={next.transportationDistance}
+                          cost={next.transportationCost}
                           estimated={next.travelEstimated}
                           route={next.transportationRoute}
                         />

@@ -4,6 +4,7 @@ import { useEffect, useCallback, useState, useMemo, useRef, Fragment, type RefOb
 import { Star } from 'lucide-react';
 import L from 'leaflet';
 import { MapContainer, TileLayer, Marker, Polyline, Popup, Tooltip, ZoomControl, useMap } from 'react-leaflet';
+import { isEstimatedTravel } from '@/lib/itinerary/factLabels';
 import { roadPath, transitPaths } from '@/lib/itinerary/roadPath';
 import { formatDuration } from '@/lib/utils/format';
 import { placeCategoryLabel } from '@/lib/utils/placeCategory';
@@ -179,9 +180,9 @@ function StepMarker({
   );
 }
 
-function transitDetail(distance: number | null, duration: number | null) {
+function transitDetail(distance: number | null, duration: number | null, approximate = false) {
   return [distance == null ? null : distance.toFixed(1) + 'km',
-    duration == null ? null : formatDuration(duration)].filter(Boolean).join(' · ');
+    duration == null ? null : (approximate ? '약 ' : '') + formatDuration(duration)].filter(Boolean).join(' · ');
 }
 
 function DayPolylines({ steps, isDark }: { steps: ItineraryStep[]; isDark: boolean }) {
@@ -211,8 +212,9 @@ function DayPolylines({ steps, isDark }: { steps: ItineraryStep[]; isDark: boole
       const actual = shape.length > 0;
       return [{
         dayNumber: to.dayNumber, key, path, actual,
-        label: actual ? '도로망 경로' : '방문 순서 · 실제 경로 미확인',
-        detail: transitDetail(to.transportationDistance, to.transportationDuration),
+        label: actual ? '도로 경로' : '예상 이동 · 실제 경로 미확인',
+        detail: transitDetail(to.transportationDistance, to.transportationDuration,
+          !actual || isEstimatedTravel(route, to.travelEstimated)),
       }];
     });
   }, [steps]);
