@@ -11,6 +11,7 @@ import {
   addStep,
   moveStep,
   StepEditError,
+  type PageResponse,
 } from '@/lib/data/itineraryService';
 
 const STALE_EDIT_MESSAGE = '다른 곳에서 일정이 바뀌었어요. 최신 내용으로 다시 불러왔어요.';
@@ -53,11 +54,22 @@ function reorderStepsLocally(
  */
 export type ListStatus = 'idle' | 'loading' | 'success' | 'error';
 
+const ITINERARY_PAGE_SIZE = 20;
+
+interface ItineraryPagination {
+  older: ItinerarySummary[];
+  nextPage: number | null;
+  total: number;
+  status: 'idle' | 'loading' | 'error';
+}
+
 let listRequest: Promise<void> | null = null;
+let olderListRequest: Promise<void> | null = null;
 
 interface ItineraryState {
   currentItinerary: Itinerary | null;
   itineraries: ItinerarySummary[];
+  itineraryPagination: ItineraryPagination;
   listStatus: ListStatus;
   selectedDay: number;
   selectedStepId: number | null;
@@ -107,11 +119,38 @@ interface ItineraryActions {
   setLoading: (loading: boolean) => void;
   setLoadingProgress: (progress: number) => void;
   setStoryPending: (pending: boolean) => void;
-  loadItineraries: (size?: number) => Promise<void>;
+  loadItineraries: () => Promise<void>;
+  loadOlderItineraries: () => Promise<void>;
   /** 중복 클릭은 isDeleting으로 무시한다. */
   removeItinerary: (id: number) => Promise<void>;
   /** 상세에서 바꾼 제목·태그·상태를 사이드바·목록용 요약에도 반영 */
   patchItinerarySummary: (id: number, patch: Partial<ItinerarySummary>) => void;
+}
+
+function patchListSummary(state: ItineraryState, id: number, patch: Partial<ItinerarySummary>) {
+  const update = (item: ItinerarySummary) => item.id === id ? { ...item, ...patch } : item;
+  return {
+    itineraries: state.itineraries.map(update),
+    itineraryPagination: { ...state.itineraryPagination, older: state.itineraryPagination.older.map(update) },
+  };
+}
+
+function applyFirstItineraryPage(state: ItineraryState, page: PageResponse<ItinerarySummary>) {
+  const { itineraries, itineraryPagination } = state;
+  // 목록 앞부분이 바뀌면 서버의 페이지 경계도 바뀐다.
+  const samePage = itineraryPagination.total === page.totalElements &&
+    itineraries.length === page.content.length &&
+    itineraries.every((item, index) => item.id === page.content[index].id);
+  return {
+    itineraries: page.content,
+    listStatus: 'success' as const,
+    itineraryPagination: samePage ? itineraryPagination : {
+      older: [],
+      nextPage: page.totalPages > 1 ? 1 : null,
+      total: page.totalElements,
+      status: 'idle' as const,
+    },
+  };
 }
 
 /**
@@ -135,9 +174,10 @@ function fillPlace(cur: Place, fresh: Place): Place {
   };
 }
 
-export const useItineraryStore = create<ItineraryState & ItineraryActions>((set) => ({
+export const useItineraryStore = create<ItineraryState & ItineraryActions>((set, get) => ({
   currentItinerary: null,
   itineraries: [],
+  itineraryPagination: { older: [], nextPage: null, total: 0, status: 'idle' },
   listStatus: 'idle',
   selectedDay: 1,
   selectedStepId: null,
@@ -201,9 +241,7 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set)
           enrichingPlaceIds: fresh.enrichingPlaceIds ?? [],
           storyStatus: fresh.storyStatus,
         },
-        itineraries: title === cur.title
-          ? state.itineraries
-          : state.itineraries.map((it) => (it.id === cur.id ? { ...it, title } : it)),
+        ...(title !== cur.title && patchListSummary(state, cur.id, { title })),
       };
     }),
 
@@ -314,46 +352,79 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set)
 
   setStoryPending: (pending) => set({ storyPending: pending }),
 
-  loadItineraries: (size?: number) => {
-    // Sidebar·MainPage·HeaderSearch가 거의 동시에 부르면 같은 요청을 같이 기다린다.
-    // 따로 보내면 작은 size 응답이 큰 size 응답을 덮어쓸 수 있다.
+  loadItineraries: (): Promise<void> => {
+    // 사이드바와 대시보드가 동시에 열리면 같은 최신 목록을 공유한다.
     if (listRequest) return listRequest;
-    const hadList = useItineraryStore.getState().listStatus === 'success';
+    if (olderListRequest) return olderListRequest.then(() => get().loadItineraries());
+    const hadList = get().listStatus === 'success';
     set({ isLoading: true, ...(hadList ? {} : { listStatus: 'loading' as const }) });
-    // 실패는 listStatus로 알린다. 거부된 promise를 돌려주면 결과를 안 보는 호출부마다 처리되지 않은 거부가 남는다.
-    listRequest = fetchMyItineraries(0, size ?? 20)
-      .then((page) => set({ itineraries: page.content, listStatus: 'success' }))
+    listRequest = fetchMyItineraries(0, ITINERARY_PAGE_SIZE)
+      .then((page) => set((state) => applyFirstItineraryPage(state, page)))
       .catch(() => {
         if (!hadList) set({ listStatus: 'error' });
       })
       .finally(() => {
-        set({ isLoading: false });
         listRequest = null;
+        set({ isLoading: false });
       });
     return listRequest;
   },
 
+  loadOlderItineraries: async () => {
+    if (olderListRequest) return olderListRequest;
+    const { itineraryPagination, isDeleting } = get();
+    const { nextPage } = itineraryPagination;
+    if (listRequest || isDeleting || nextPage === null) return;
+    set({ itineraryPagination: { ...itineraryPagination, status: 'loading' } });
+    olderListRequest = fetchMyItineraries(nextPage, ITINERARY_PAGE_SIZE)
+      .then(async (page) => {
+        if (page.totalElements !== itineraryPagination.total) {
+          // 새 일정이 들어오거나 삭제되면 이전 페이지 위치로 조회한 응답을 붙이지 않는다.
+          const firstPage = await fetchMyItineraries(0, ITINERARY_PAGE_SIZE);
+          set((state) => applyFirstItineraryPage(state, firstPage));
+          return;
+        }
+        set((state) => {
+          const existing = new Set([...state.itineraries, ...state.itineraryPagination.older].map((item) => item.id));
+          return {
+            itineraryPagination: {
+              older: [...state.itineraryPagination.older, ...page.content.filter((item) => !existing.has(item.id))],
+              nextPage: nextPage + 1 < page.totalPages ? nextPage + 1 : null,
+              total: page.totalElements,
+              status: 'idle',
+            },
+          };
+        });
+      })
+      .catch(() => set((state) => ({ itineraryPagination: { ...state.itineraryPagination, status: 'error' } })))
+      .finally(() => {
+        olderListRequest = null;
+        set((state) => state.itineraryPagination.status === 'loading'
+          ? { itineraryPagination: { ...state.itineraryPagination, status: 'idle' } }
+          : state);
+      });
+    return olderListRequest;
+  },
+
   removeItinerary: async (id) => {
-    if (useItineraryStore.getState().isDeleting) return;
+    if (get().isDeleting) return;
     set({ isDeleting: true });
     try {
       await deleteItinerary(id);
-      // 재조회 실패와 무관하게 로컬 목록에서 바로 뺀다.
-      set((state) => ({ itineraries: state.itineraries.filter((it) => it.id !== id) }));
-      // 재조회가 실패해도 삭제 성공을 되돌리지 않는다.
-      try {
-        const page = await fetchMyItineraries();
-        set({ itineraries: page.content });
-      } catch {
-        /* 목록 정합성은 다음 로드에서 회복 */
-      }
+      // 먼저 시작한 조회가 삭제한 일정을 목록에 다시 넣지 않게 한다.
+      await (listRequest ?? olderListRequest);
+      set((state) => ({
+        itineraries: state.itineraries.filter((item) => item.id !== id),
+        itineraryPagination: {
+          ...state.itineraryPagination,
+          older: state.itineraryPagination.older.filter((item) => item.id !== id),
+        },
+      }));
+      await get().loadItineraries();
     } finally {
       set({ isDeleting: false });
     }
   },
 
-  patchItinerarySummary: (id, patch) =>
-    set((state) => ({
-      itineraries: state.itineraries.map((it) => (it.id === id ? { ...it, ...patch } : it)),
-    })),
+  patchItinerarySummary: (id, patch) => set((state) => patchListSummary(state, id, patch)),
 }));
