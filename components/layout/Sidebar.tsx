@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight, List, MapPin, Plus, Search } from 'lucide-react';
@@ -21,11 +21,13 @@ const STATUS_LABELS: Record<ItineraryStatus, string> = {
   ARCHIVED: '보관됨',
 };
 
-function destinationName(trip: ItinerarySummary) {
+type SidebarTrip = Pick<ItinerarySummary, 'id' | 'title' | 'destination' | 'status' | 'startDate' | 'endDate'>;
+
+function destinationName(trip: SidebarTrip) {
   return normalizeText(trip.destination) || '여행지 미정';
 }
 
-function tripTitle(trip: ItinerarySummary) {
+function tripTitle(trip: SidebarTrip) {
   return normalizeText(trip.title) || destinationName(trip);
 }
 
@@ -38,7 +40,7 @@ function isComposing(event: KeyboardEvent) {
 }
 
 function TripLink({ trip, active, showDestination, onNavigate }: {
-  trip: ItinerarySummary;
+  trip: SidebarTrip;
   active: boolean;
   showDestination?: boolean;
   onNavigate: () => void;
@@ -48,10 +50,13 @@ function TripLink({ trip, active, showDestination, onNavigate }: {
       <Link
         href={ROUTES.trip(trip.id)}
         aria-current={active ? 'page' : undefined}
+        data-sidebar-item=""
         onNavigate={onNavigate}
         className="relative flex min-h-[50px] flex-col justify-center gap-0.5 rounded-lg px-2.5 py-1.5 pl-3.5 text-foreground hover:bg-surface-hover aria-[current=page]:bg-accent-soft aria-[current=page]:before:absolute aria-[current=page]:before:inset-y-2.5 aria-[current=page]:before:left-1 aria-[current=page]:before:w-0.5 aria-[current=page]:before:rounded-full aria-[current=page]:before:bg-accent"
       >
-        <span className="break-words text-sm leading-tight font-semibold">{tripTitle(trip)}</span>
+        <span title={tripTitle(trip)} className="line-clamp-2 break-words text-sm leading-tight font-semibold">
+          {tripTitle(trip)}
+        </span>
         <span className="text-xs leading-snug text-muted tabular-nums">
           {showDestination && <>{destinationName(trip)} · </>}
           {dateRange(trip.startDate, trip.endDate)}{STATUS_LABELS[trip.status] && <> · {STATUS_LABELS[trip.status]}</>}
@@ -65,7 +70,8 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
   const isGuest = useAuthStore((s) => s.user?.guest === true);
   const sidebarOpen = useAppStore((s) => s.sidebarOpen);
   const setSidebarOpen = useAppStore((s) => s.setSidebarOpen);
-  const { itineraries, listStatus, loadItineraries } = useItineraryStore();
+  const { itineraries, currentItinerary, itineraryPagination, listStatus, isLoading, isDeleting,
+    loadItineraries, loadOlderItineraries } = useItineraryStore();
   const router = useRouter();
   const pathname = usePathname();
   const navRef = useRef<HTMLElement>(null);
@@ -80,24 +86,36 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
     if (isMobile()) setSidebarOpen(false);
   }, [setSidebarOpen]);
 
+  const trips = useMemo(() => {
+    const items: SidebarTrip[] = [...itineraries, ...itineraryPagination.older];
+    if (currentItinerary && pathname === ROUTES.trip(currentItinerary.id) &&
+        !items.some((item) => item.id === currentItinerary.id)) {
+      items.push(currentItinerary);
+    }
+    return items;
+  }, [itineraries, itineraryPagination.older, currentItinerary, pathname]);
+
   const groups = useMemo(() => {
-    const grouped = new Map<string, ItinerarySummary[]>();
-    for (const trip of itineraries) {
+    const grouped = new Map<string, SidebarTrip[]>();
+    for (const trip of trips) {
       const name = destinationName(trip);
       const group = grouped.get(name);
       if (group) group.push(trip);
       else grouped.set(name, [trip]);
     }
     return [...grouped.entries()];
-  }, [itineraries]);
-  const activeTrip = itineraries.find((trip) => pathname === ROUTES.trip(trip.id));
+  }, [trips]);
+  const activeTrip = trips.find((trip) => pathname === ROUTES.trip(trip.id));
   const activeDestination = activeTrip ? destinationName(activeTrip) : null;
   const expandedDestination = groupSelection?.pathname === pathname
     ? groupSelection.name
-    : (activeDestination ?? groups[0]?.[0]);
+    : (activeDestination ?? (pathname === ROUTES.trips ? groups[0]?.[0] : null));
   const query = search.pathname === pathname ? search.query : '';
   const searchTerm = normalizeText(query).normalize('NFC').toLowerCase();
-  const results = searchTerm ? itineraries.filter((trip) =>
+  const hasMore = itineraryPagination.nextPage !== null;
+  const loadingMore = itineraryPagination.status === 'loading';
+  const moreError = itineraryPagination.status === 'error';
+  const results = searchTerm ? trips.filter((trip) =>
     [tripTitle(trip), destinationName(trip)].some((value) => value.normalize('NFC').toLowerCase().includes(searchTerm)),
   ) : [];
 
@@ -110,11 +128,29 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
     const list = nav.getBoundingClientRect();
     if (row.top < list.top) nav.scrollTop += row.top - list.top;
     else if (row.bottom > list.bottom) nav.scrollTop += row.bottom - list.bottom;
-  }, [activeDestination, pathname, sidebarOpen]);
+  }, [activeDestination, listStatus, pathname, sidebarOpen]);
 
   function dismissMobileSidebar() {
     setSidebarOpen(false);
     requestAnimationFrame(() => document.getElementById('header-sidebar-open')?.focus());
+  }
+
+  async function handleLoadMore(event: MouseEvent<HTMLButtonElement>) {
+    if (isLoading || isDeleting || loadingMore) return;
+    const button = event.currentTarget;
+    const nav = navRef.current;
+    const listItems = () => Array.from(nav?.querySelectorAll<HTMLElement>('[data-sidebar-item]') ?? [])
+      .filter((item) => item.getClientRects().length > 0);
+    const previous = event.detail === 0 ? new Set(listItems()) : null;
+    await loadOlderItineraries();
+    if (!previous) return;
+    requestAnimationFrame(() => {
+      if (window.location.pathname !== pathname || !nav?.getClientRects().length) return;
+      if (document.activeElement !== button && (button.isConnected || document.activeElement !== document.body)) return;
+      const next = listItems().find((item) => !previous.has(item));
+      if (next) next.focus();
+      else if (!button.isConnected) nav.focus({ preventScroll: true });
+    });
   }
 
   function onSidebarNavigate() {
@@ -228,7 +264,7 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
             </form>
           </div>
 
-          <nav ref={navRef} aria-labelledby="my-trips-heading" className="min-h-0 flex-1 overflow-y-auto px-4 pb-3 [scrollbar-color:var(--sidebar-border)_transparent] [scrollbar-width:thin]">
+          <nav ref={navRef} tabIndex={-1} aria-labelledby="my-trips-heading" className="min-h-0 flex-1 overflow-y-auto px-4 pb-3 [scrollbar-color:var(--sidebar-border)_transparent] [scrollbar-width:thin]">
             {listStatus === 'error' ? (
               <p className="px-1 py-2 text-xs leading-relaxed text-muted">
                 목록을 불러오지 못했어요.{' '}
@@ -249,7 +285,7 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
                   </div>
                 ))}
               </div>
-            ) : itineraries.length === 0 ? (
+            ) : trips.length === 0 ? (
               <div className="flex flex-col items-center gap-2.5 px-4 py-6 text-center">
                 <span className="grid size-10 place-items-center rounded-lg bg-surface-3 text-muted-2">
                   <MapPin size={18} aria-hidden="true" />
@@ -263,7 +299,11 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
                     <TripLink key={trip.id} trip={trip} active={trip.id === activeTrip?.id} showDestination onNavigate={onSidebarNavigate} />
                   ))}
                 </ul>
-              ) : <p role="status" className="px-1 py-3 text-[13px] text-muted">일치하는 여행이 없어요.</p>
+              ) : (
+                <p role="status" className="px-1 py-3 text-[13px] text-muted">
+                  {hasMore ? '불러온 목록에 일치하는 여행이 없어요.' : '일치하는 여행이 없어요.'}
+                </p>
+              )
             ) : (
               <ul className="divide-y divide-sidebar-border">
                 {groups.map(([name, trips]) => {
@@ -274,6 +314,7 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
                       <button
                         type="button"
                         aria-expanded={expanded}
+                        data-sidebar-item=""
                         aria-controls={groupId}
                         onClick={() => setGroupSelection({ pathname, name: expanded ? null : name })}
                         className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-left text-sm font-semibold text-foreground hover:bg-surface-hover pointer-coarse:min-h-11"
@@ -298,6 +339,19 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
                   );
                 })}
               </ul>
+            )}
+            {listStatus === 'success' && hasMore && (
+              <div className="mt-2 border-t border-sidebar-border pt-1">
+                {moreError && <p role="status" className="px-1 pt-2 text-xs text-muted">이전 여행을 불러오지 못했어요.</p>}
+                <button
+                  type="button"
+                  aria-disabled={isLoading || isDeleting || loadingMore}
+                  onClick={(event) => void handleLoadMore(event)}
+                  className="min-h-11 w-full rounded-lg px-2 text-left text-[13px] font-semibold text-muted hover:bg-surface-hover aria-disabled:opacity-60"
+                >
+                  {loadingMore ? '여행을 불러오는 중…' : moreError ? '다시 시도' : '여행 더 보기'}
+                </button>
+              </div>
             )}
           </nav>
 

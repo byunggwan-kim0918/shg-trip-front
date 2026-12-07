@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback, useId } from 'react';
-import { ChevronUp, LogOut, Moon, UserPen, UserX } from 'lucide-react';
+import { ChevronDown, LogOut, Moon, UserPen, UserX } from 'lucide-react';
 import { useAppStore, useAuthStore } from '@/lib/stores';
 import { forceLogout } from '@/lib/api/fetchClient';
 import { type Provider, getOAuthUrl } from '@/lib/auth/oauthConfig';
@@ -73,7 +73,7 @@ export default function AvatarMenu({ sidebar = false, showTheme = false }: { sid
         {sidebar && (
           <>
             <span className="min-w-0 flex-1 truncate">{user?.nickname ?? '사용자'}</span>
-            <ChevronUp size={15} aria-hidden="true" className={open ? 'shrink-0 rotate-180 text-muted' : 'shrink-0 text-muted'} />
+            <ChevronDown size={15} aria-hidden="true" className={open ? 'shrink-0 rotate-180 text-muted' : 'shrink-0 text-muted'} />
           </>
         )}
       </button>
