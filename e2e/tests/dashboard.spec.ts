@@ -58,7 +58,7 @@ test.describe('dashboard & header (authenticated)', () => {
 
     fail = false;
     await page.getByRole('button', { name: '다시 시도' }).last().click();
-    await expect(page.getByRole('heading', { name: '내 여행', exact: true })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('heading', { name: '내 여행', exact: true })).toBeVisible();
   });
 
   test('my-trips list renders trip cards with menus', async ({ page }) => {
