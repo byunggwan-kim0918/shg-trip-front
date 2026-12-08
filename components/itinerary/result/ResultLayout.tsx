@@ -2,39 +2,24 @@
 
 import { useState, useRef, useEffect, useCallback, useId } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, Check, ChevronUp, Ellipsis, Info, List, Map as MapIcon, MessageCircle, Pencil, Share2, Tags, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, Ellipsis, MessageCircle, Pencil, Share2, Tags, Trash2, X } from 'lucide-react';
 import { normalizeText } from '@/lib/utils/text';
 import { useItineraryStore } from '@/lib/stores/useItineraryStore';
 import type { ItineraryStep } from '@/lib/types/itinerary';
 import { formatBudget, isUnrealisticLeg } from '@/lib/utils/format';
 import { displayName } from '@/lib/utils/placeName';
-import { nightsLabel } from '@/lib/utils/tripStatus';
 import { finalizeItinerary, shareItinerary, updateItinerary } from '@/lib/data/itineraryService';
 import Toast from '@/components/common/Toast';
 import ConfirmModal from '@/components/common/ConfirmModal';
 import EditItineraryModal from './EditItineraryModal';
-import TimelinePanel from './TimelinePanel';
+import TripWorkspace, { type WorkspaceView } from './TripWorkspace';
 import CostSummaryLine from './CostSummaryLine';
 import BudgetOptions from './BudgetOptions';
-import MapPanel from './MapPanel';
 import { clearTripChatStart } from '@/lib/hooks/useTripChat';
 import { continueItineraryChat } from '@/lib/data/tripChatService';
 import { ROUTES } from '@/lib/routes';
 
-/** LLM 태그 뒤쪽은 서로 비슷하거나 일정에 없는 장소라 앞쪽만 보이고 나머지는 "+N"으로 접는다. */
-const MAX_VISIBLE_TAGS = 6;
 const ACTION_ITEM = 'flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-semibold hover:bg-surface-hover disabled:opacity-50 pointer-coarse:min-h-11';
-
-function formatTripPeriod(start: string, end: string) {
-  const [year, month, day] = start.split('-').map(Number);
-  const [endYear, endMonth, endDay] = end.split('-').map(Number);
-  const first = `${year}. ${month}. ${day}`;
-  if (start === end) return first;
-  const last = endYear === year
-    ? `${endMonth}. ${endDay}`
-    : `${endYear}. ${endMonth}. ${endDay}`;
-  return `${first} – ${last}`;
-}
 
 function daysUntilExpiry(iso: string): number {
   const diff = new Date(iso).getTime() - Date.now();
@@ -73,10 +58,8 @@ export default function ResultLayout() {
     applyInfoEdit, alternativeError, clearAlternativeError,
     deleteStepAction, isEditingSteps, stepError, clearStepError,
     patchItinerarySummary, removeItinerary, isDeleting } = useItineraryStore();
-  const [mobileView, setMobileView] = useState<'itinerary' | 'map'>('itinerary');
-  const [tripInfoOpen, setTripInfoOpen] = useState(true);
+  const [mobileView, setMobileView] = useState<WorkspaceView>('itinerary');
   const [actionsOpen, setActionsOpen] = useState(false);
-  const tripInfoId = useId();
   const actionsId = useId();
   const actionsRef = useRef<HTMLDivElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
@@ -214,31 +197,6 @@ export default function ResultLayout() {
     if (pageTitle) document.title = pageTitle;
   }, [pageTitle]);
 
-  const timelineRef = useRef<HTMLDivElement>(null);
-  const wideLayout = () => window.matchMedia('(min-width: 64rem)').matches;
-
-  function revealStep(stepId: number) {
-    const timeline = timelineRef.current;
-    const card = timeline?.querySelector<HTMLElement>(`[data-step-id="${stepId}"]`);
-    if (!card) return;
-    const dayHeader = timeline?.querySelector<HTMLElement>('[data-day-navigation]');
-    card.style.scrollMarginTop = `${(dayHeader?.offsetHeight ?? 0) + 8}px`;
-    card.scrollIntoView({ block: 'nearest' });
-  }
-
-  function selectMarker(stepId: number) {
-    setSelectedStep(stepId);
-    if (wideLayout()) revealStep(stepId);
-  }
-
-  function changeMobileView(view: 'itinerary' | 'map') {
-    if (view === mobileView) return;
-    setMobileView(view);
-    if (view === 'itinerary' && selectedStepId != null) {
-      requestAnimationFrame(() => revealStep(selectedStepId));
-    }
-  }
-
   async function openFollowUp() {
     if (!currentItinerary || openingChat) return;
     setOpeningChat(true);
@@ -260,8 +218,7 @@ export default function ResultLayout() {
     );
   }
 
-  const { destination, startDate, endDate, totalBudget, tags } = currentItinerary;
-  const title = normalizeText(currentItinerary.title) || destination;
+  const { totalBudget } = currentItinerary;
   // 서버 합계는 모르는 금액을 0원으로 더하지 않는다. 옛 응답에만 아래 화면 합산을 쓴다.
   const costSummary = currentItinerary.costSummary ?? null;
   const hasSteps = currentItinerary.steps.length > 0;
@@ -340,72 +297,46 @@ export default function ResultLayout() {
         </div>
       )}
 
-      <div data-trip-workspace className="relative flex flex-1 flex-col border-y border-card-border bg-card-bg lg:isolate lg:grid lg:min-h-72 lg:grid-cols-[minmax(20.5rem,43fr)_minmax(0,57fr)] lg:grid-rows-[minmax(0,1fr)] lg:rounded-xl lg:border">
-        <header className="z-20 flex min-w-0 items-start justify-between gap-2 border-b border-card-border px-3 py-2.5 max-[374px]:grid max-[374px]:grid-cols-[minmax(0,1fr)_auto_auto] max-[374px]:items-center max-[374px]:gap-y-1 lg:pointer-events-none lg:col-start-2 lg:row-start-1 lg:self-start lg:gap-3 lg:border-none lg:p-3.5">
-          <div data-trip-info className={`relative min-w-0 max-[374px]:contents lg:pointer-events-auto lg:rounded-xl lg:border lg:border-card-border lg:bg-card-bg lg:shadow-sm ${tripInfoOpen ? 'flex-1 lg:max-w-[15.5rem] lg:p-3.5' : ''}`}>
-            <button
-              type="button"
-              aria-expanded={tripInfoOpen}
-              aria-controls={tripInfoId}
-              aria-label={tripInfoOpen ? '여행 정보 접기' : '여행 정보 펼치기'}
-              className={`flex min-h-9 items-center gap-1.5 rounded-lg text-muted hover:bg-surface-hover hover:text-foreground pointer-coarse:min-h-11 ${tripInfoOpen ? 'absolute -top-1 right-0 size-9 justify-center max-[374px]:static max-[374px]:col-start-2 max-[374px]:row-start-1 lg:top-1.5 lg:right-1.5 pointer-coarse:size-11' : 'px-2.5 text-xs font-semibold max-[374px]:col-span-2 max-[374px]:row-start-1 max-[374px]:justify-self-start'}`}
-              onClick={() => setTripInfoOpen((open) => !open)}
-            >
-              {tripInfoOpen ? <ChevronUp size={15} aria-hidden="true" /> : <><Info size={15} aria-hidden="true" /> 여행 정보</>}
-            </button>
-            <h1 className={tripInfoOpen
-              ? 'pr-9 text-[21px] font-extrabold leading-tight tracking-[-0.035em] break-words text-foreground max-[374px]:col-start-1 max-[374px]:row-start-1 max-[374px]:pr-0 lg:text-[23px]'
-              : 'sr-only'}>
-              {title}
-            </h1>
-            <div
-              id={tripInfoId}
-              hidden={!tripInfoOpen}
-              className="mt-1.5 max-h-[min(13rem,35dvh)] overflow-y-auto overscroll-contain [scrollbar-width:thin] max-[374px]:col-span-full max-[374px]:row-start-2 max-[374px]:mt-0"
-            >
-              <p className="text-xs font-medium tabular-nums text-muted">
-                {formatTripPeriod(startDate, endDate)} · {nightsLabel(startDate, endDate)}
-              </p>
-              <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13px] text-muted empty:hidden">
-                {costSummary && <CostSummaryLine summary={costSummary} budget={totalBudget} compact />}
-                {!costSummary && (totalBudget != null || estimatedTotal > 0) && (
-                  <span className={overBudget ? 'font-semibold text-danger' : undefined}>
-                    약 <b className="tabular-nums text-foreground">{formatBudget(estimatedTotal)}원</b>
-                    {totalBudget != null && (
-                      <> / 예산 <span className="tabular-nums">{formatBudget(totalBudget)}원{budgetPct != null && ` (약 ${budgetPct}%)`}</span></>
-                    )}
-                  </span>
-                )}
-              </div>
-              {currentItinerary.budgetComparison && totalBudget != null && (
-                <BudgetOptions
-                  comparison={currentItinerary.budgetComparison}
-                  budget={totalBudget}
-                  onEdit={(day) => {
-                    setSelectedDay(day);
-                    setMobileView('itinerary');
-                    setEditMode(true);
-                  }}
-                  onBudgetEdit={() => setEditOpen(true)}
-                />
-              )}
-              {tags && tags.length > 0 && (
-                <details className="mt-2 text-xs text-muted-2">
-                  <summary className="w-fit cursor-pointer font-semibold">여행 태그</summary>
-                  <ul className="mt-1.5 flex flex-wrap gap-1">
-                    {tags.slice(0, MAX_VISIBLE_TAGS).map((tag) => (
-                      <li key={tag} className="rounded-md bg-surface-3 px-1.5 py-0.5">{tag}</li>
-                    ))}
-                    {tags.length > MAX_VISIBLE_TAGS && (
-                      <li className="px-1 py-0.5" title={tags.slice(MAX_VISIBLE_TAGS).join(' · ')}>+{tags.length - MAX_VISIBLE_TAGS}</li>
-                    )}
-                  </ul>
-                </details>
+      <TripWorkspace
+        itinerary={currentItinerary}
+        selectedDay={selectedDay}
+        selectedStepId={selectedStepId}
+        onDayChange={setSelectedDay}
+        onSelectStep={setSelectedStep}
+        mobileView={mobileView}
+        onMobileViewChange={setMobileView}
+        editMode={editMode}
+        onRequestDeleteStep={setStepToDelete}
+        qualityNotices={qualityNotices}
+        details={(
+          <>
+            <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13px] text-muted empty:hidden">
+              {costSummary && <CostSummaryLine summary={costSummary} budget={totalBudget} compact />}
+              {!costSummary && (totalBudget != null || estimatedTotal > 0) && (
+                <span className={overBudget ? 'font-semibold text-danger' : undefined}>
+                  약 <b className="tabular-nums text-foreground">{formatBudget(estimatedTotal)}원</b>
+                  {totalBudget != null && (
+                    <> / 예산 <span className="tabular-nums">{formatBudget(totalBudget)}원{budgetPct != null && ` (약 ${budgetPct}%)`}</span></>
+                  )}
+                </span>
               )}
             </div>
-          </div>
-
-          <div data-trip-actions className="relative z-10 flex shrink-0 items-center gap-1 max-[374px]:col-start-3 max-[374px]:row-start-1 lg:pointer-events-auto lg:rounded-[10px] lg:border lg:border-card-border lg:bg-card-bg lg:p-1 lg:shadow-sm">
+            {currentItinerary.budgetComparison && totalBudget != null && (
+              <BudgetOptions
+                comparison={currentItinerary.budgetComparison}
+                budget={totalBudget}
+                onEdit={(day) => {
+                  setSelectedDay(day);
+                  setMobileView('itinerary');
+                  setEditMode(true);
+                }}
+                onBudgetEdit={() => setEditOpen(true)}
+              />
+            )}
+          </>
+        )}
+        actions={(
+          <>
             <div
               ref={actionsRef}
               onBlur={(event) => {
@@ -481,66 +412,9 @@ export default function ResultLayout() {
             ) : currentItinerary.status === 'FINALIZED' && (
               <span className="rounded-lg bg-status-done-bg px-2.5 py-2 text-xs font-semibold text-status-done">확정됨</span>
             )}
-          </div>
-        </header>
-        <div
-          ref={timelineRef}
-          role="region"
-          aria-label="여행 일정"
-          tabIndex={0}
-          className="contents lg:col-start-1 lg:row-start-1 lg:block lg:min-w-0 lg:overflow-y-auto lg:overscroll-y-contain lg:[scrollbar-width:thin] lg:[scrollbar-color:color-mix(in_srgb,var(--muted-2)_45%,transparent)_transparent]"
-        >
-          <TimelinePanel
-            itinerary={currentItinerary}
-            selectedDay={selectedDay}
-            selectedStepId={selectedStepId}
-            onDayChange={(day) => {
-              setSelectedDay(day);
-              if (wideLayout() && timelineRef.current) timelineRef.current.scrollTop = 0;
-            }}
-            onStepClick={setSelectedStep}
-            editMode={editMode}
-            onRequestDeleteStep={setStepToDelete}
-            qualityNotices={qualityNotices}
-            detailView={mobileView}
-            viewControls={(
-              <div role="group" aria-label="일정·지도 보기" className="flex shrink-0 gap-0.5 rounded-lg bg-surface-3 p-0.5 lg:hidden">
-                <button
-                  type="button"
-                  aria-pressed={mobileView === 'itinerary'}
-                  onClick={() => changeMobileView('itinerary')}
-                  className="flex min-h-10 items-center gap-1 rounded-[7px] px-2 text-xs font-bold text-muted aria-pressed:bg-card-bg aria-pressed:text-foreground pointer-coarse:min-h-11"
-                >
-                  <List size={14} aria-hidden="true" /> 일정
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={mobileView === 'map'}
-                  onClick={() => changeMobileView('map')}
-                  className="flex min-h-10 items-center gap-1 rounded-[7px] px-2 text-xs font-bold text-muted aria-pressed:bg-card-bg aria-pressed:text-foreground pointer-coarse:min-h-11"
-                >
-                  <MapIcon size={14} aria-hidden="true" /> 지도
-                </button>
-              </div>
-            )}
-          />
-        </div>
-        {/* WebGL이 0×0으로 초기화되거나 리사이즈되지 않게 접힌 지도도 레이아웃 크기를 유지한다. */}
-        <section
-          aria-label="여행 지도"
-          className={`min-h-72 min-w-0 flex-1 overflow-hidden lg:visible lg:relative lg:col-start-2 lg:row-start-1 lg:h-full lg:min-h-0 lg:rounded-r-xl lg:border-l lg:border-card-border ${mobileView === 'map' ? 'relative' : 'invisible absolute inset-x-0 top-0 h-72'}`}
-        >
-          <div className="absolute inset-0">
-            <MapPanel
-              steps={currentItinerary.steps}
-              itineraryId={currentItinerary.id}
-              selectedDay={selectedDay}
-              selectedStepId={selectedStepId}
-              onMarkerClick={selectMarker}
-            />
-          </div>
-        </section>
-      </div>
+          </>
+        )}
+      />
 
       {alternativeError && (
         <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
@@ -631,8 +505,8 @@ export default function ResultLayout() {
         key={editOpen ? 'edit-open' : 'edit-closed'}
         open={editOpen}
         returnFocusRef={moreButtonRef}
-        initialTitle={normalizeText(currentItinerary.title) || destination}
-        initialTags={tags ?? []}
+        initialTitle={normalizeText(currentItinerary.title) || currentItinerary.destination}
+        initialTags={currentItinerary.tags ?? []}
         initialBudget={totalBudget}
         busy={editBusy}
         error={editError}
