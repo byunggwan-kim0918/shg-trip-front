@@ -30,6 +30,7 @@ npx playwright test --ui   # 인터랙티브 UI 모드
 | `tests/itinerary-detail.spec.ts` | 상세 렌더·Day탭·대안 펼침·카드 메뉴 | 없음(읽기 전용) |
 | `tests/trip-chat.spec.ts` | 대화 입력 화면(대화 API 대역). 데스크톱 + 모바일(Pixel 7) | 없음 |
 | `tests/quality-status.spec.ts` | 저장 관문 판정 안내·추정 이동 표시·미차감 생성 한도(일정·대화·생성 API 대역) | 없음 |
+| `tests/shared-view.spec.ts` | 공유 화면의 작업 영역·모바일 전환(8080에 대역 서버. 백엔드가 떠 있으면 건너뛰므로 백엔드를 끄고 `npx playwright test shared-view`) | 없음 |
 | `tests/intercity-leg.spec.ts` | 도시를 옮기는 날의 첫 구간 표시(차·열차, 일정 API 대역) | 없음 |
 | `tests/trip-chat-haiku.spec.ts` `@haiku` | 대화 입력 실연동(실제 Haiku). `npm run e2e:haiku`, 대화 기록은 `TRIP_CHAT_TRANSCRIPT_DIR` | 대화 세션만, 끝나면 보관 |
 | `tests/full-flow.spec.ts` `@generation` | 대화 입력→생성→대안선택→편집→공유→확정→스톱삭제 | 스로어웨이만, 자동 삭제 |
