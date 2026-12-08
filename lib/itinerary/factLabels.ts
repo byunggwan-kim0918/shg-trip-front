@@ -1,10 +1,10 @@
 import type {
-  CostBasis, CostSummary, DayOfWeek, PlaceFacts, RouteFare, RouteLeg, TransportRoute,
+  CostBasis, CostSummary, DayOfWeek, PlaceFacts, RouteFare, RouteLeg, TransportRoute, TransportType,
 } from '@/lib/types/itinerary';
 
 /**
- * 화면에 쓰는 장소 사실·비용·경로 문구. 확인값·추정값·미확인을 섞지 않는 규칙을 한 곳에 둬서 화면을 다시 그려도 그대로 쓴다.
- * tone: confirmed(확인됨) · estimated(추정) · unknown(미확인, 가기 전에 확인할 것)
+ * 화면에 쓰는 장소 사실·비용·경로 문구. 추정값은 "약"·"(참고)"로 구분하고, 확인하지 못한 값은 문구를 만들지 않는다.
+ * tone: confirmed(확인됨) · estimated(추정) · unknown(가기 전에 챙길 것)
  */
 export type FactTone = 'confirmed' | 'estimated' | 'unknown';
 
@@ -31,9 +31,7 @@ export function placeCostLabel(
   const basis = item.costBasis;
   const cost = item.estimatedCost;
   const admission = item.place?.facts?.admission ?? null;
-  if (basis === 'UNKNOWN') {
-    return { text: '입장료 미확인', tone: 'unknown', hint: '공식 입장료를 찾지 못했어요. 합계에 넣지 않았어요.' };
-  }
+  if (basis === 'UNKNOWN') return null;
   if (basis === 'CONFIRMED') {
     if (cost === 0 || admission?.free) return { text: '무료 입장', tone: 'confirmed', hint: '공식 출처에서 확인한 값이에요.' };
     if (admission) return { text: `1인 ${won(admission.won)}`, tone: 'confirmed', hint: '공식 출처에서 확인한 금액이에요.' };
@@ -83,8 +81,7 @@ const FARE_CONFIRMED = new Set(['CONFIRMED', 'OFFICIAL_TABLE', 'PUBLIC_DATA']);
 
 /** 구간 요금. 일행 전체 원화 금액을 보이고, 근거가 추정이거나 빠진 항목이 있으면 "약"을 붙인다. */
 export function fareLabel(fare: RouteFare | null | undefined): FactLabel | null {
-  if (!fare || fare.basis === 'FREE') return null;
-  if (fare.totalWon == null) return { text: '요금 미확인', tone: 'unknown' };
+  if (!fare || fare.basis === 'FREE' || fare.totalWon == null) return null;
   const partial = fare.excludes.length > 0;
   const confirmed = FARE_CONFIRMED.has(fare.basis) && !partial;
   return {
@@ -114,12 +111,12 @@ export function clockOf(iso: string | null | undefined): string | null {
   return m ? `${m[1]}:${m[2]}` : null;
 }
 
-export function accessFareLabel(mode: string, fare: RouteFare): string {
+export function accessFareLabel(mode: string, fare: RouteFare): string | null {
+  if (fare.totalWon == null) return null;
   const ticket = (LEG_MODE[mode] ?? '시설 교통') + ' 왕복';
-  if (fare.totalWon == null) return ticket + ' 추가 요금 미확인 · 합계에서 제외';
   const local = fare.total != null && fare.currency && fare.currency !== 'KRW'
     ? ` (${fare.total.toLocaleString('ko-KR')} ${fare.currency})` : '';
-  return `${ticket} 성인 ${fare.units}명 기준 약 ${won(fare.totalWon)}${local} 포함 · 이용 여부와 운행 확인 필요`;
+  return `${ticket} 성인 ${fare.units}명 기준 약 ${won(fare.totalWon)}${local} 포함`;
 }
 
 function transportServiceLabel(leg: RouteLeg): string {
@@ -142,17 +139,27 @@ export function legLabel(leg: RouteLeg, showDeparture = true): string {
 
 const SCHEDULE_BASES = new Set(['GTFS_SCHEDULE', 'OFFICIAL_SCHEDULE', 'REALTIME']);
 
-export function confirmedScheduleLabel(route: TransportRoute | null | undefined): FactLabel | null {
-  if (route?.status !== 'FOUND' || route.unreachable || !route.legs.some((leg) => leg.mode !== 'WALK')) return null;
-  if (route.basis != null && !SCHEDULE_BASES.has(route.basis)) return null;
-  if (route.confidence === 'OFFICIAL_SCHEDULE') return { text: '공식 시간표 기준', tone: 'confirmed' };
-  if (route.confidence === 'GTFS_SCHEDULE') return { text: '시간표 기준', tone: 'confirmed' };
-  return null;
+export function hasConfirmedSchedule(route: TransportRoute | null | undefined): boolean {
+  if (route?.status !== 'FOUND' || route.unreachable || !route.legs.some((leg) => leg.mode !== 'WALK')) return false;
+  if (route.basis != null && !SCHEDULE_BASES.has(route.basis)) return false;
+  return route.confidence === 'OFFICIAL_SCHEDULE' || route.confidence === 'GTFS_SCHEDULE';
 }
 
-export function isEstimatedTravel(route: TransportRoute | null | undefined, travelEstimated = false): boolean {
+function isEstimatedTravel(route: TransportRoute | null | undefined, travelEstimated = false): boolean {
   return travelEstimated || route?.confidence === 'ESTIMATED' || route?.basis === 'UNVERIFIED_SCHEDULE'
     || route?.status === 'NOT_COVERED' || route?.status === 'UNAVAILABLE';
+}
+
+const TIMETABLE_MODES = new Set<TransportType>(['BUS', 'TRAIN', 'SUBWAY', 'FERRY', 'FLIGHT']);
+
+export function needsScheduleCheck(mode: TransportType | null, route: TransportRoute | null | undefined): boolean {
+  return !route?.unreachable && !hasConfirmedSchedule(route)
+    && ((mode != null && TIMETABLE_MODES.has(mode)) || route?.basis === 'UNVERIFIED_SCHEDULE');
+}
+
+/** 구간 시간에 "약"을 붙일지. 구간 표시와 하루 합계가 같은 판정을 쓴다. */
+export function isApproximateLeg(mode: TransportType | null, route: TransportRoute | null | undefined, travelEstimated = false): boolean {
+  return isEstimatedTravel(route, travelEstimated) || needsScheduleCheck(mode, route);
 }
 
 /** 비용 합계 머리말. 추정 금액과 미확인 항목이 있는 부분 합계를 구분한다. */
@@ -171,7 +178,7 @@ export function costSummaryLabels(summary: CostSummary) {
   ].filter(Boolean).join(', ');
   return {
     total: `${incomplete ? '부분 합계 ' : confirmed ? '' : '약 '}${won(summary.total)}`,
-    perPerson: summary.perPerson != null ? `1인 ${incomplete ? '부분 합계 ' : confirmed ? '' : '약 '}${won(summary.perPerson)}` : null,
+    perPerson: summary.perPerson != null && summary.travellers !== 1 ? `1인 ${incomplete ? '부분 합계 ' : confirmed ? '' : '약 '}${won(summary.perPerson)}` : null,
     note: unknownCount > 0
       ? `금액을 모르는 ${missing}은 합계에 넣지 않았어요`
       : summary.excludes.length > 0

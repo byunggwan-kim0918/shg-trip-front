@@ -33,7 +33,7 @@ type LegChange = NonNullable<AlternativePreview['incoming']>;
 function legText(leg: PreviewLeg): string | null {
   if (leg.durationMin == null && leg.distanceKm == null) return null;
   const label = (leg.mode && MODE_LABEL[leg.mode]) ?? '이동';
-  const parts = [leg.durationMin != null ? `${label} ${formatDuration(leg.durationMin)}` : label];
+  const parts = [leg.durationMin != null ? `${label} 약 ${formatDuration(leg.durationMin)}` : label];
   if (leg.distanceKm != null) parts.push(`${leg.distanceKm.toFixed(1)}km`);
   return parts.join(' · ');
 }
@@ -61,7 +61,7 @@ function travelDelta(changes: LegChange[]): { minutes: number; km: number | null
 // 가까운 대안은 걷기로 바뀌어 거리는 줄고 시간은 늘 수 있어 둘의 방향을 따로 말한다.
 function deltaText({ minutes, km }: { minutes: number; km: number | null }): string {
   const time = minutes === 0 ? '이동 시간은 그대로예요'
-    : `이동 시간이 ${formatDuration(Math.abs(minutes))} ${minutes > 0 ? '늘어요' : '줄어요'}`;
+    : `이동 시간이 약 ${formatDuration(Math.abs(minutes))} ${minutes > 0 ? '늘어요' : '줄어요'}`;
   if (km == null || Math.abs(km) < 0.1) return time;
   return `${time} · 거리는 ${Math.abs(km).toFixed(1)}km ${km > 0 ? '늘어요' : '줄어요'}`;
 }
@@ -226,11 +226,7 @@ export default function AlternativePreviewDialog({
               <div className="mt-4 space-y-4">
                 {legs.length > 0 && (
                   <section>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <h3 className="text-xs font-bold tracking-[0.03em] text-muted-2">이동</h3>
-                      {/* 백엔드가 직선거리에 도로 계수를 곱해 다시 잰다. 실제 경로 엔진이 없다. */}
-                      {delta && <span className="text-[11px] text-muted-2">직선거리 기준 추정</span>}
-                    </div>
+                    <h3 className="text-xs font-bold tracking-[0.03em] text-muted-2">이동</h3>
                     <ul className="mt-1.5 space-y-2">
                       {legs.map((l) => <LegRow key={l.label} label={l.label} change={l.change} />)}
                     </ul>

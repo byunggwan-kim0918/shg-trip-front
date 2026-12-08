@@ -1,12 +1,5 @@
-const EVIDENCE = {
-  TIMETABLE_UNVERIFIED: '참고 시간표가 있으나 여행일 운행은 미확인',
-  LOOKUP_INCOMPLETE: '교통 조회 미완료',
-  NOT_COVERED: '이 구간을 확인할 교통 데이터 없음',
-  NO_EVIDENCE: '이동시간 추정만 있음',
-} as const;
-
 export interface ConditionalConnection {
-  evidence: keyof typeof EVIDENCE;
+  evidence: 'TIMETABLE_UNVERIFIED' | 'LOOKUP_INCOMPLETE' | 'NOT_COVERED' | 'NO_EVIDENCE';
   date: string;
   from: string | null;
   to: string;
@@ -23,7 +16,6 @@ export default function ConditionalConnections({ connections }: { connections: C
           <div className="font-semibold text-foreground">
             {connection.date} {connection.from ? `${connection.from} → ` : ''}{connection.to}
           </div>
-          <div>{EVIDENCE[connection.evidence]}</div>
           <div>계획상 도착 {connection.proposedArrival} · {connection.departure ? '출발편 수속' : '예약'} 마감 {connection.latestArrival}</div>
         </li>
       ))}

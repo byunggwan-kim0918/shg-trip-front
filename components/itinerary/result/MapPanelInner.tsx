@@ -4,7 +4,7 @@ import { useEffect, useCallback, useState, useMemo, useRef, Fragment, type RefOb
 import { Star } from 'lucide-react';
 import L from 'leaflet';
 import { MapContainer, TileLayer, Marker, Polyline, Popup, Tooltip, ZoomControl, useMap } from 'react-leaflet';
-import { isEstimatedTravel } from '@/lib/itinerary/factLabels';
+import { isApproximateLeg } from '@/lib/itinerary/factLabels';
 import { roadPath, transitPaths } from '@/lib/itinerary/roadPath';
 import { formatDuration } from '@/lib/utils/format';
 import { placeCategoryLabel } from '@/lib/utils/placeCategory';
@@ -200,7 +200,6 @@ function DayPolylines({ steps, isDark }: { steps: ItineraryStep[]; isDark: boole
           dayNumber: to.dayNumber,
           key: key + '-' + part,
           path,
-          label: '시간표 경로',
           actual: true,
           detail: transitDetail(distance, duration),
         }));
@@ -212,16 +211,15 @@ function DayPolylines({ steps, isDark }: { steps: ItineraryStep[]; isDark: boole
       const actual = shape.length > 0;
       return [{
         dayNumber: to.dayNumber, key, path, actual,
-        label: actual ? '도로 경로' : '예상 이동 · 실제 경로 미확인',
         detail: transitDetail(to.transportationDistance, to.transportationDuration,
-          !actual || isEstimatedTravel(route, to.travelEstimated)),
+          !actual || isApproximateLeg(to.transportationMode, route, to.travelEstimated)),
       }];
     });
   }, [steps]);
 
   return (
     <>
-      {paths.map(({ dayNumber, key, path, label, actual, detail }) => {
+      {paths.map(({ dayNumber, key, path, actual, detail }) => {
         const color = getDayColor(dayNumber, isDark);
         const mid = pathMidpoint(path);
         return (
@@ -230,7 +228,7 @@ function DayPolylines({ steps, isDark }: { steps: ItineraryStep[]; isDark: boole
               positions={path}
               pathOptions={{ color: color.line, opacity: actual ? 0.8 : 0.5, weight: 3, dashArray: actual ? undefined : '5 7' }}
             >
-              <Tooltip sticky>{label}{detail && ' · ' + detail}</Tooltip>
+              {detail && <Tooltip sticky>{detail}</Tooltip>}
             </Polyline>
             {mid && (
               <Marker

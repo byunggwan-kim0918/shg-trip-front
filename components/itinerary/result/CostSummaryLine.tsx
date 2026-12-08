@@ -24,11 +24,10 @@ export default function CostSummaryLine({ summary, budget, compact = false }: { 
         )}
       </span>
       <span className={noteClass}>{labels.note}</span>
-      {summary.accessFares?.map(({ dayNumber, placeId, mode, fare }, index) => (
-        <span key={`${dayNumber}-${placeId}-${index}`} className={noteClass}>
-          {dayNumber}일차 {accessFareLabel(mode, fare)}
-        </span>
-      ))}
+      {summary.accessFares?.map(({ dayNumber, placeId, mode, fare }, index) => {
+        const text = accessFareLabel(mode, fare);
+        return text && <span key={`${dayNumber}-${placeId}-${index}`} className={noteClass}>{dayNumber}일차 {text}</span>;
+      })}
     </>
   );
 }

@@ -54,11 +54,11 @@ test.describe('intercity leg', () => {
     await page.goto(`/app/trips/${ID}`);
 
     await page.getByRole('tab', { name: /Day 2/ }).click();
-    await expect(page.getByText('차로 도시 이동 · 3시간 26분 (281km)')).toBeVisible();
+    await expect(page.getByText('도시 이동 · 차 3시간 26분 (281km)')).toBeVisible();
     await expect(page.getByText('숙소에서 출발')).toHaveCount(0);
 
     await page.getByRole('tab', { name: /Day 3/ }).click();
-    await expect(page.getByText('열차로 도시 이동 · 약 3시간 30분 (356km)')).toBeVisible();
+    await expect(page.getByText('도시 이동 · 열차 약 3시간 30분 (356km)')).toBeVisible();
     await expect(page.getByText('위치 확인 필요')).toHaveCount(0);
     await expect(page.getByText(/이동 거리가 비정상적으로 큰 구간이 있어요/)).toHaveCount(0);
   });

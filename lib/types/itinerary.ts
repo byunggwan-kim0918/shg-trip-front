@@ -9,7 +9,7 @@ export type CostBasis = 'CONFIRMED' | 'ESTIMATED' | 'UNKNOWN';
 
 export type DayOfWeek = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
 
-/** 백엔드 PlaceFactsResponse. 값이 없는 필드는 null이고 화면은 "미확인"으로 적는다. */
+/** 백엔드 PlaceFactsResponse. 값이 없는 필드는 null이고 화면은 그 항목을 그리지 않는다. */
 export interface PlaceFacts {
   admission: { won: number; free: boolean; status: FactStatus } | null;
   /** 마지막 입장 "HH:mm" */
@@ -160,7 +160,7 @@ export interface Place {
   imageSourceUrl?: string | null;
   /** 해외 장소의 한국어 이름. 국내 장소와 과거 응답엔 없다. 화면 표시는 lib/utils/placeName을 거친다. */
   nameKo?: string | null;
-  /** 영업시간이 공식 출처에서 왔는지. 아니면 화면에 미확인으로 보인다. */
+  /** 영업시간이 공식 출처에서 왔는지. 아니면 화면에 "(참고)"를 붙인다. */
   hoursConfirmed?: boolean;
   websiteUrl?: string | null;
   phone?: string | null;
