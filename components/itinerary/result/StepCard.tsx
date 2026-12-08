@@ -11,6 +11,7 @@ import PlacePhotoButton from '@/components/common/PlacePhotoButton';
 import { formatOpeningHours } from '@/lib/utils/openingHours';
 import { placeDescription } from '@/lib/utils/placeDescription';
 import { displayName, originalName, originalNameLang } from '@/lib/utils/placeName';
+import { roundClock, stepTimes } from '@/lib/utils/format';
 
 interface StepCardProps {
   step: ItineraryStep;
@@ -56,7 +57,8 @@ export default function StepCard({
   const name = place ? displayName(place) : '장소 정보 없음';
 
   const timeColumn = compact && !editMode;
-  const timeRange = [step.startTime, step.endTime].filter(Boolean).join(' - ');
+  const { start, end } = stepTimes(step);
+  const timeRange = [start, end].filter(Boolean).join(' - ');
   const booking = step.reservation;
   const earliest = booking?.earliestStart.slice(0, 5);
   const latest = booking?.latestStart?.slice(0, 5);
@@ -83,10 +85,10 @@ export default function StepCard({
       {isExpanded && !compact && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-accent" aria-hidden="true" />}
 
       <div className={compact ? 'flex items-start gap-2 sm:gap-2.5' : 'flex gap-3'}>
-        {timeColumn && (step.startTime || step.endTime) && (
+        {timeColumn && (start || end) && (
           <div className="w-9 shrink-0 text-xs leading-5 font-semibold tabular-nums text-muted-2">
-            {step.startTime && <span className="block font-bold text-foreground">{step.startTime}</span>}
-            {step.endTime && <span className="block">{step.endTime}</span>}
+            {start && <span className="block font-bold text-foreground">{start}</span>}
+            {end && <span className="block">{end}</span>}
           </div>
         )}
         <div className="min-w-0 flex-1">
@@ -94,8 +96,8 @@ export default function StepCard({
             <p className="mb-0.5 text-xs font-bold tabular-nums text-accent-weak-fg">{timeRange}</p>
           )}
           <div className="flex min-w-0 items-baseline gap-1.5">
-            {!compact && step.startTime && (
-              <span className="shrink-0 text-[13px] font-extrabold tabular-nums text-accent-weak-fg">{step.startTime}</span>
+            {!compact && start && (
+              <span className="shrink-0 text-[13px] font-extrabold tabular-nums text-accent-weak-fg">{start}</span>
             )}
             {IconComponent && React.createElement(IconComponent, { size: 14, className: 'shrink-0 translate-y-[2px] text-muted', 'aria-hidden': 'true' })}
             <h3 className={`min-w-0 text-[15px] font-bold text-foreground ${compact ? 'leading-snug [overflow-wrap:anywhere]' : 'truncate'}`}>
@@ -166,7 +168,7 @@ export default function StepCard({
           {step.mealBreaks?.map((meal) => (
             <p key={meal.meal} className="mt-1 text-xs leading-relaxed text-text-2">
               <span className="font-semibold tabular-nums">
-                {meal.startTime}–{meal.endTime} {meal.meal === 'LUNCH' ? '점심' : '저녁'}
+                {roundClock(meal.startTime)}–{roundClock(meal.endTime)} {meal.meal === 'LUNCH' ? '점심' : '저녁'}
               </span>
               {' · '}{meal.setting === 'INSIDE_FACILITY' ? '시설 안' : `${meal.location} 환승 대기`}
             </p>

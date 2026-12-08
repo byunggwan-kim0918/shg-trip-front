@@ -1,6 +1,7 @@
 import type {
   CostBasis, CostSummary, DayOfWeek, PlaceFacts, RouteFare, RouteLeg, TransportRoute, TransportType,
 } from '@/lib/types/itinerary';
+import { roundMinutes } from '@/lib/utils/format';
 
 /**
  * 화면에 쓰는 장소 사실·비용·경로 문구. 추정값은 "약"·"(참고)"로 구분하고, 확인하지 못한 값은 문구를 만들지 않는다.
@@ -134,7 +135,8 @@ export function legLabel(leg: RouteLeg, showDeparture = true): string {
   const line = leg.line ? ` ${leg.line}` : '';
   const stops = leg.from && leg.to ? ` · ${leg.from} → ${leg.to}` : '';
   const at = showDeparture ? clockOf(leg.departAt) : null;
-  return `${at ? `${at} ` : ''}${mode}${line}${stops} (${leg.minutes}분)`;
+  const minutes = showDeparture ? leg.minutes : roundMinutes(leg.minutes);
+  return `${at ? `${at} ` : ''}${mode}${line}${stops} (${minutes}분)`;
 }
 
 const SCHEDULE_BASES = new Set(['GTFS_SCHEDULE', 'OFFICIAL_SCHEDULE', 'REALTIME']);
@@ -162,30 +164,22 @@ export function isApproximateLeg(mode: TransportType | null, route: TransportRou
   return isEstimatedTravel(route, travelEstimated) || needsScheduleCheck(mode, route);
 }
 
-/** 비용 합계 머리말. 추정 금액과 미확인 항목이 있는 부분 합계를 구분한다. */
+/** 비용 합계 머리말. 금액을 모르는 항목이 있으면 합계는 하한이라 "이상"을 붙인다. */
 export function costSummaryLabels(summary: CostSummary) {
-  const unknownCount = summary.unknownTransportLegs + (summary.unknownPlaceCosts ?? 0);
-  const incomplete = !summary.complete;
   const confirmed = summary.transportConfirmed && summary.placeConfirmed;
+  const amount = (value: number) => (summary.complete ? `${confirmed ? '' : '약 '}${won(value)}` : `${won(value)} 이상`);
+  // 요금을 모르는 구간은 "이상"이 말한다.
+  const excluded = summary.excludes.filter((code) => code !== 'UNPRICED_RIDE');
   const budget: FactLabel | null = summary.overBudget === true
-    ? { text: confirmed ? '예산 초과' : '집계액 기준 예산 초과', tone: 'unknown' }
+    ? { text: '예산 초과', tone: 'unknown' }
     : summary.overBudget === false
-      ? { text: confirmed ? '예산 안' : '추정액 기준 예산 안', tone: confirmed ? 'confirmed' : 'estimated' }
+      ? { text: '예산 안', tone: confirmed ? 'confirmed' : 'estimated' }
       : null;
-  const missing = [
-    summary.unknownPlaceCosts ? `장소 ${summary.unknownPlaceCosts}곳` : null,
-    summary.unknownTransportLegs ? `이동 ${summary.unknownTransportLegs}구간` : null,
-  ].filter(Boolean).join(', ');
   return {
-    total: `${incomplete ? '부분 합계 ' : confirmed ? '' : '약 '}${won(summary.total)}`,
-    perPerson: summary.perPerson != null && summary.travellers !== 1 ? `1인 ${incomplete ? '부분 합계 ' : confirmed ? '' : '약 '}${won(summary.perPerson)}` : null,
-    note: unknownCount > 0
-      ? `금액을 모르는 ${missing}은 합계에 넣지 않았어요`
-      : summary.excludes.length > 0
-        ? `${summary.excludes.map(excludeLabel).join('·')}는 합계에 없어요`
-        : summary.transportConfirmed && summary.placeConfirmed
-          ? '모든 금액을 공식 출처로 확인했어요'
-          : '일부 금액은 추정이에요',
+    amount,
+    total: amount(summary.total),
+    perPerson: summary.perPerson != null && summary.travellers !== 1 ? `1인 ${amount(summary.perPerson)}` : null,
+    note: excluded.length > 0 ? `${excluded.map(excludeLabel).join('·')}는 합계에 없어요` : null,
     budget,
   };
 }

@@ -43,4 +43,15 @@ test.describe('public surface (anonymous)', () => {
       expect(res.headers().location, from).toBe(to);
     }
   });
+
+  test('공개 코스의 시각은 10분 단위이고 공항 시각은 그대로다', async ({ page }) => {
+    await page.goto('/trips/jeju/3nights-4days-family');
+    await expect(page.getByText(/16:46/).first()).toBeVisible();
+    await expect(page.getByText(/16:50 - /)).toHaveCount(0);
+  });
+
+  test('검토 중인 코스는 안내를 위에 한 번만 보인다', async ({ page }) => {
+    await page.goto('/trips/busan');
+    await expect(page.locator('body')).not.toContainText('이동 정보 확인 필요');
+  });
 });

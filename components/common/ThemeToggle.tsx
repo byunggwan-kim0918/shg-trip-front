@@ -4,7 +4,7 @@ import { Sun, Moon } from 'lucide-react';
 import { useAppStore } from '@/lib/stores';
 import { toggleThemeWithTransition } from '@/lib/theme';
 
-/** 진입 화면들과 Header가 같은 컴포넌트를 써야 화면마다 아이콘·크기·전환이 달라지지 않는다. */
+/** 진입 화면들과 사이드바가 같은 컴포넌트를 써야 화면마다 아이콘·크기·전환이 달라지지 않는다. */
 export default function ThemeToggle({ className = '' }: { className?: string }) {
   const theme = useAppStore((s) => s.theme);
   return (

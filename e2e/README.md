@@ -26,7 +26,7 @@ npx playwright test --ui   # 인터랙티브 UI 모드
 | 파일 | 내용 | 변형 |
 |---|---|---|
 | `tests/public.spec.ts` | 랜딩·로그인·보호라우팅 가드 | 없음 |
-| `tests/dashboard.spec.ts` | 대시보드·테마·검색·아바타·목록 | 없음 |
+| `tests/dashboard.spec.ts` | 대시보드·테마·목록 검색·아바타 | 없음 |
 | `tests/itinerary-detail.spec.ts` | 상세 렌더·Day탭·대안 펼침·카드 메뉴 | 없음(읽기 전용) |
 | `tests/trip-chat.spec.ts` | 대화 입력 화면(대화 API 대역). 데스크톱 + 모바일(Pixel 7) | 없음 |
 | `tests/quality-status.spec.ts` | 저장 관문 판정 안내·추정 이동 표시·미차감 생성 한도(일정·대화·생성 API 대역) | 없음 |

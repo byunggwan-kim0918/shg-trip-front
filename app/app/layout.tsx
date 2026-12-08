@@ -6,7 +6,7 @@ import Sidebar from '@/components/layout/Sidebar';
 import Header from '@/components/layout/Header';
 
 /** 세션 확인 동안의 골격. 실제 Sidebar·Header는 목록·프로필을 불러오므로 인증 뒤에 마운트한다. */
-function MainShellSkeleton({ itineraryDetail }: { itineraryDetail: boolean }) {
+function MainShellSkeleton({ itineraryDetail, tripList }: { itineraryDetail: boolean; tripList: boolean }) {
   return (
     <div className="flex h-[100dvh] overflow-hidden bg-background" aria-busy="true" aria-label="불러오는 중">
       <aside className={`hidden shrink-0 flex-col gap-5 border-r border-sidebar-border bg-sidebar-bg px-3.5 md:flex ${itineraryDetail ? 'w-52' : 'w-[264px]'}`}>
@@ -16,7 +16,7 @@ function MainShellSkeleton({ itineraryDetail }: { itineraryDetail: boolean }) {
         </div>
         <div className="space-y-2">
           <div className="h-5 w-16 rounded shg-shimmer" />
-          <div className="h-10 rounded-[10px] shg-shimmer" />
+          {!tripList && <div className="h-10 rounded-[10px] shg-shimmer" />}
         </div>
         <div className="flex flex-col gap-3 px-1">
           <div className="h-3 w-3/4 rounded shg-shimmer" />
@@ -25,9 +25,7 @@ function MainShellSkeleton({ itineraryDetail }: { itineraryDetail: boolean }) {
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className={`flex h-[60px] shrink-0 items-center border-b border-header-border bg-header-bg px-5 ${itineraryDetail ? 'lg:hidden' : ''}`}>
-          <div className="ml-auto h-8 w-8 rounded-full shg-shimmer" />
-        </div>
+        <div className="h-14 shrink-0 border-b border-header-border bg-header-bg md:hidden" />
         <div className="flex flex-col gap-4 px-4 py-5 md:px-7 md:py-6">
           <div className="h-6 w-48 rounded shg-shimmer" />
           <div className="h-40 rounded-xl shg-shimmer" />
@@ -48,7 +46,7 @@ export default function MainLayout({
   const isItineraryDetail = section === 'trips' && !nested && tripId != null && /^\d+$/.test(tripId);
 
   return (
-    <AuthGuard fallback={<MainShellSkeleton itineraryDetail={isItineraryDetail} />}>
+    <AuthGuard fallback={<MainShellSkeleton itineraryDetail={isItineraryDetail} tripList={section === 'trips' && tripId == null} />}>
       <div className="flex h-[100dvh] overflow-hidden bg-background">
         <Sidebar compact={isItineraryDetail} />
         <div
@@ -57,7 +55,7 @@ export default function MainLayout({
             transition-[width] duration-200 ease-in-out
           `}
         >
-          <Header itineraryDetail={isItineraryDetail} />
+          <Header />
           <main
             className={isItineraryDetail
               ? 'min-h-0 flex-1 overflow-y-auto lg:px-4 lg:py-3'

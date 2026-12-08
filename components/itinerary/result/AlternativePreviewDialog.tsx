@@ -6,11 +6,12 @@ import Portal from '@/components/common/Portal';
 import { useModalA11y } from '@/lib/hooks/useModalA11y';
 import { previewAlternative, StepEditError } from '@/lib/data/itineraryService';
 import type { AlternativeOption, AlternativePreview, ItineraryStep, PreviewLeg } from '@/lib/types/itinerary';
-import { formatDuration } from '@/lib/utils/format';
+import { formatDuration, roundMinutes } from '@/lib/utils/format';
 import { formatOpeningHours } from '@/lib/utils/openingHours';
 import { placeDescription } from '@/lib/utils/placeDescription';
 import { displayName } from '@/lib/utils/placeName';
 import { MODE_LABEL } from './TransitInfo';
+import { isApproximateLeg } from '@/lib/itinerary/factLabels';
 
 interface Props {
   itineraryId: number;
@@ -30,10 +31,20 @@ interface Props {
 
 type LegChange = NonNullable<AlternativePreview['incoming']>;
 
-function legText(leg: PreviewLeg): string | null {
+interface LegPreview {
+  label: string;
+  change: LegChange;
+  /** 지금 일정의 이 구간이 추정인지. 시간표로 확인한 구간은 타임라인과 같은 값으로 보인다. */
+  beforeApproximate: boolean;
+}
+
+const shownMinutes = (minutes: number, approximate: boolean) => (approximate ? roundMinutes(minutes) : minutes);
+
+function legText(leg: PreviewLeg, approximate: boolean): string | null {
   if (leg.durationMin == null && leg.distanceKm == null) return null;
   const label = (leg.mode && MODE_LABEL[leg.mode]) ?? '이동';
-  const parts = [leg.durationMin != null ? `${label} 약 ${formatDuration(leg.durationMin)}` : label];
+  const parts = [leg.durationMin != null
+    ? `${label} ${approximate ? '약 ' : ''}${formatDuration(shownMinutes(leg.durationMin, approximate))}` : label];
   if (leg.distanceKm != null) parts.push(`${leg.distanceKm.toFixed(1)}km`);
   return parts.join(' · ');
 }
@@ -46,13 +57,16 @@ function sameLeg(a: PreviewLeg, b: PreviewLeg): boolean {
  * 앞뒤 구간의 이동 시간·거리 변화 합. 바꾸기 전이나 뒤를 모르는 구간은 뺀다.
  * 서버는 다시 재지 못한 구간을 바꾸기 전 값으로 주므로 모든 구간이 그대로면 변화를 말하지 않는다.
  */
-function travelDelta(changes: LegChange[]): { minutes: number; km: number | null } | null {
+function travelDelta(legs: LegPreview[]): { minutes: number; km: number | null } | null {
+  const changes = legs.map((l) => l.change);
   if (changes.every((c) => sameLeg(c.before, c.after))) return null;
-  const timed = changes.filter((c) => c.before.durationMin != null && c.after.durationMin != null);
+  const timed = legs.filter((l) => l.change.before.durationMin != null && l.change.after.durationMin != null
+    && !sameLeg(l.change.before, l.change.after));
   if (timed.length === 0) return null;
   const measured = changes.filter((c) => c.before.distanceKm != null && c.after.distanceKm != null);
   return {
-    minutes: timed.reduce((sum, c) => sum + c.after.durationMin! - c.before.durationMin!, 0),
+    minutes: timed.reduce((sum, { change, beforeApproximate }) =>
+      sum + roundMinutes(change.after.durationMin!) - shownMinutes(change.before.durationMin!, beforeApproximate), 0),
     km: measured.length === 0 ? null
       : measured.reduce((sum, c) => sum + c.after.distanceKm! - c.before.distanceKm!, 0),
   };
@@ -61,19 +75,21 @@ function travelDelta(changes: LegChange[]): { minutes: number; km: number | null
 // 가까운 대안은 걷기로 바뀌어 거리는 줄고 시간은 늘 수 있어 둘의 방향을 따로 말한다.
 function deltaText({ minutes, km }: { minutes: number; km: number | null }): string {
   const time = minutes === 0 ? '이동 시간은 그대로예요'
-    : `이동 시간이 약 ${formatDuration(Math.abs(minutes))} ${minutes > 0 ? '늘어요' : '줄어요'}`;
+    : `이동 시간이 약 ${formatDuration(roundMinutes(Math.abs(minutes)))} ${minutes > 0 ? '늘어요' : '줄어요'}`;
   if (km == null || Math.abs(km) < 0.1) return time;
   return `${time} · 거리는 ${Math.abs(km).toFixed(1)}km ${km > 0 ? '늘어요' : '줄어요'}`;
 }
 
-function LegRow({ label, change }: { label: string; change: LegChange }) {
-  const before = legText(change.before);
-  const after = legText(change.after);
+function LegRow({ label, change, beforeApproximate }: LegPreview) {
+  const unchanged = sameLeg(change.before, change.after);
+  const before = legText(change.before, beforeApproximate);
+  // 서버가 다시 잰 구간은 직선거리 추정이다.
+  const after = legText(change.after, unchanged ? beforeApproximate : true);
   return (
     <li className="text-xs">
       <p className="text-muted-2">{label}</p>
       <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 font-semibold tabular-nums text-text-2">
-        {sameLeg(change.before, change.after) ? (
+        {unchanged ? (
           <span>{after ?? '이동 정보 없음'}</span>
         ) : (
           <>
@@ -146,15 +162,20 @@ export default function AlternativePreviewDialog({
 
   const from = step.place ? displayName(step.place) : '지금 장소';
   const to = displayName(alternative.place);
+  // 영업시간 판정은 원래 시각으로 하므로 경고에도 원래 시각을 쓴다.
   const timeRange = [step.startTime, step.endTime].filter(Boolean).join(' - ');
-  const legs: Array<{ label: string; change: LegChange }> = [];
+  const approximate = (to: ItineraryStep) =>
+    isApproximateLeg(to.transportationMode, to.transportationRoute, to.travelEstimated);
+  const legs: LegPreview[] = [];
   if (preview?.incoming) {
-    legs.push({ label: `${prevStep?.place ? displayName(prevStep.place) : '앞 장소'}에서 오는 길`, change: preview.incoming });
+    legs.push({ label: `${prevStep?.place ? displayName(prevStep.place) : '앞 장소'}에서 오는 길`, change: preview.incoming,
+      beforeApproximate: approximate(step) });
   }
   if (preview?.outgoing) {
-    legs.push({ label: `${nextStep?.place ? displayName(nextStep.place) : '다음 장소'}까지 가는 길`, change: preview.outgoing });
+    legs.push({ label: `${nextStep?.place ? displayName(nextStep.place) : '다음 장소'}까지 가는 길`, change: preview.outgoing,
+      beforeApproximate: nextStep ? approximate(nextStep) : true });
   }
-  const delta = travelDelta(legs.map((l) => l.change));
+  const delta = travelDelta(legs);
   // 0원은 비용 정보가 없다는 뜻이라 StepCard처럼 금액으로 보이지 않는다.
   const costBefore = (preview?.costBefore ?? 0) > 0 ? preview!.costBefore! : null;
   const costAfter = (preview?.costAfter ?? 0) > 0 ? preview!.costAfter! : null;
@@ -228,7 +249,7 @@ export default function AlternativePreviewDialog({
                   <section>
                     <h3 className="text-xs font-bold tracking-[0.03em] text-muted-2">이동</h3>
                     <ul className="mt-1.5 space-y-2">
-                      {legs.map((l) => <LegRow key={l.label} label={l.label} change={l.change} />)}
+                      {legs.map((l) => <LegRow key={l.label} {...l} />)}
                     </ul>
                     {delta && <p className="mt-2 text-xs font-semibold text-text-2">{deltaText(delta)}</p>}
                   </section>

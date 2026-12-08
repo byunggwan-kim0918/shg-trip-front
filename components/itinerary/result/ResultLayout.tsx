@@ -370,14 +370,11 @@ export default function ResultLayout() {
                 {costSummary && <CostSummaryLine summary={costSummary} budget={totalBudget} compact />}
                 {!costSummary && (totalBudget != null || estimatedTotal > 0) && (
                   <span className={overBudget ? 'font-semibold text-danger' : undefined}>
-                    추정 <b className="tabular-nums text-foreground">{formatBudget(estimatedTotal)}원</b>
+                    약 <b className="tabular-nums text-foreground">{formatBudget(estimatedTotal)}원</b>
                     {totalBudget != null && (
                       <> / 예산 <span className="tabular-nums">{formatBudget(totalBudget)}원{budgetPct != null && ` (약 ${budgetPct}%)`}</span></>
                     )}
                   </span>
-                )}
-                {!costSummary && estimatedTotal > 0 && (
-                  <p className="basis-full text-xs text-muted-2">금액은 추정치입니다. 입장료·실제 가격 정보가 없는 항목은 카테고리 평균으로 계산했습니다.</p>
                 )}
               </div>
               {currentItinerary.budgetComparison && totalBudget != null && (

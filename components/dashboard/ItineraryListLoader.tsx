@@ -13,10 +13,13 @@ function DashboardSkeleton() {
         <div className="h-8 w-32 rounded-lg shg-shimmer" />
         <div className="h-10 w-[92px] rounded-[10px] shg-shimmer" />
       </div>
-      <div className="mb-5 flex gap-1.5">
-        {[56, 52, 64, 52].map((w, i) => (
-          <div key={i} className="h-[31px] rounded-full shg-shimmer" style={{ width: w }} />
-        ))}
+      <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2.5">
+        <div className="flex gap-1.5">
+          {[56, 52, 64, 52].map((w, i) => (
+            <div key={i} className="h-[31px] rounded-full shg-shimmer" style={{ width: w }} />
+          ))}
+        </div>
+        <div className="h-10 w-full rounded-[10px] shg-shimmer sm:ml-auto sm:w-64" />
       </div>
       <div className="mb-4 h-[200px] rounded-xl shg-shimmer" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
