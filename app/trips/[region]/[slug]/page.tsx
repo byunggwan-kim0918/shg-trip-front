@@ -234,7 +234,7 @@ export default async function TripPage({ params }: { params: Params }) {
                   return (
                     <li key={`${d.day}-${i}`}>
                       {s.move && (
-                        <TransitInfo mode={legMode(s, trip.transport)} duration={s.move.minutes} distance={s.move.km} />
+                        <TransitInfo mode={legMode(s, trip.transport)} duration={s.move.minutes} distance={s.move.km} estimated />
                       )}
                       {i > 0 && (!s.move || (needsReview && !VERIFIED_LEGS.has(`${d.stops[i - 1]?.name}|${s.name}`))) && <p className="text-xs text-muted">이전 장소에서의 이동 시간과 거리를 지도에서 확인해 주세요.</p>}
                       <article className="flex gap-3 rounded-[10px] bg-card-bg px-3.5 py-3">

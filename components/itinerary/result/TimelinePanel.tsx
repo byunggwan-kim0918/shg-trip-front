@@ -30,7 +30,7 @@ import StepCard from './StepCard';
 import SortableStepCard from './SortableStepCard';
 import AddPlacePanel from './AddPlacePanel';
 import TransitInfo from './TransitInfo';
-import { accessFareLabel, isEstimatedTravel } from '@/lib/itinerary/factLabels';
+import { accessFareLabel, isApproximateLeg } from '@/lib/itinerary/factLabels';
 import QualityNotices from './QualityNotices';
 import AlternativePreviewDialog from './AlternativePreviewDialog';
 
@@ -187,11 +187,12 @@ export default function TimelinePanel({
   const dayColor = getDayColor(currentGroup.dayNumber).bg;
   const dayCost = itinerary.costSummary?.days.find((d) => d.dayNumber === currentGroup.dayNumber) ?? null;
   const accessFares = itinerary.costSummary?.accessFares?.filter((charge) => charge.dayNumber === currentGroup.dayNumber) ?? [];
-  const stepTransportCost = currentGroup.steps.reduce((sum, step) =>
-    sum + (step.transportationMode ? step.transportationCost ?? 0 : 0), 0);
-  const accessTransportCost = accessFares.reduce((sum, charge) => sum + (charge.fare.totalWon ?? 0), 0);
-  const unexplainedTransportCost = dayCost != null
-    && Math.abs(dayCost.transportCost - stepTransportCost - accessTransportCost) >= 1;
+  const accessFareLines = accessFares.flatMap(({ placeId, mode, fare }) => {
+    const text = accessFareLabel(mode, fare);
+    return text ? [{ key: `${placeId}-${mode}`, text }] : [];
+  });
+  const transitEstimated = currentGroup.steps.some((step) => step.transportationDuration != null
+    && isApproximateLeg(step.transportationMode, step.transportationRoute, step.travelEstimated));
   const { items: noticeItems, days: warnDays } = parseQualityNotices(qualityNotices);
   // 일차를 못 읽은 원문은 어느 날에 속하는지 모르므로 모든 Day에 보인다.
   const dayNotices = noticeItems.filter((n) => n.day === currentGroup.dayNumber || n.day == null);
@@ -286,21 +287,16 @@ export default function TimelinePanel({
               {totalTransitMin > 0 && (
                 <>
                   <span className="h-[3px] w-[3px] rounded-full bg-muted-2" />
-                  <span>이동 {formatDuration(totalTransitMin)}</span>
+                  <span>이동 {transitEstimated && '약 '}{formatDuration(totalTransitMin)}</span>
                 </>
-              )}
-              {currentGroup.steps.some((step) => isEstimatedTravel(step.transportationRoute, step.travelEstimated)) && (
-                <span className="text-xs font-medium text-muted-2">예상 이동 포함</span>
               )}
             </>
           )}
-          {dayCost && (dayCost.transportCost > 0 || dayCost.unknownTransportLegs > 0) && (
+          {dayCost && dayCost.transportCost > 0 && (
             <span className="tabular-nums">
-              {dayCost.transportCost > 0
-                ? `교통비 ${itinerary.costSummary?.transportConfirmed ? '' : '약 '}${formatBudget(dayCost.transportCost)}원`
-                : '교통비'}
-              {dayCost.unknownTransportLegs > 0
-                && `${dayCost.transportCost > 0 ? ' · ' : ' '}요금 미확인 ${dayCost.unknownTransportLegs}구간`}
+              {/* 요금을 모르는 구간이 있으면 합계는 하한이다. */}
+              교통비 {itinerary.costSummary?.transportConfirmed ? '' : '약 '}{formatBudget(dayCost.transportCost)}원
+              {dayCost.unknownTransportLegs > 0 && ' 이상'}
             </span>
           )}
           {!detailView && dayDate && (
@@ -317,14 +313,9 @@ export default function TimelinePanel({
         </div>
       </div>
 
-      {dayCost && (accessFares.length > 0 || unexplainedTransportCost) && (
+      {accessFareLines.length > 0 && (
         <div className={`space-y-1 text-xs text-muted-2 ${detailView ? 'px-3 pt-3 lg:px-4' : 'mb-3'}`}>
-          {accessFares.map(({ placeId, mode, fare }, index) => (
-            <p key={`${placeId}-${mode}-${index}`}>{accessFareLabel(mode, fare)}</p>
-          ))}
-          {unexplainedTransportCost && (
-            <p>표시된 이동 구간 {formatBudget(stepTransportCost)}원 · 저장된 일자 교통비 {formatBudget(dayCost.transportCost)}원</p>
-          )}
+          {accessFareLines.map(({ key, text }, index) => <p key={`${key}-${index}`}>{text}</p>)}
         </div>
       )}
 

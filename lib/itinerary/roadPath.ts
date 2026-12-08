@@ -1,4 +1,4 @@
-import { confirmedScheduleLabel } from '@/lib/itinerary/factLabels';
+import { hasConfirmedSchedule } from '@/lib/itinerary/factLabels';
 import type { ItineraryStep } from '@/lib/types/itinerary';
 
 type Point = [number, number];
@@ -48,7 +48,7 @@ export function roadPath(from: ItineraryStep, to: ItineraryStep): Point[] {
 // 운행을 확인하고 모든 구간의 지도 경로가 있을 때만 시간표 경로를 그린다.
 export function transitPaths(from: ItineraryStep, to: ItineraryStep) {
   const route = matchingRoute(from, to);
-  if (!route || !confirmedScheduleLabel(route)) return [];
+  if (!route || !hasConfirmedSchedule(route)) return [];
   const allowed = ['WALK', 'BICYCLE', 'BUS', 'RAIL', 'TRAM', 'SUBWAY', 'CABLE'];
   if (!route.legs.every(leg => allowed.includes(leg.mode) && leg.polyline6)) return [];
   const paths = route.legs.map(leg => ({

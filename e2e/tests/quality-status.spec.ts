@@ -262,7 +262,7 @@ test.describe('quality status', () => {
     expect(Math.abs(Number(params.get('lng')))).toBeCloseTo(180);
   });
 
-  test('시설 왕복권은 성인 추정액과 합계에서 빠진 미확인 요금을 구분한다', async ({ page }) => {
+  test('시설 왕복권은 성인 추정액만 보이고 요금을 모르는 왕복권은 적지 않는다', async ({ page }) => {
     const detail = itinerary([], PORK);
     detail.costSummary = {
       total: 70240, transportCost: 30240, placeCost: 40000, complete: false, unknownTransportLegs: 1,
@@ -275,7 +275,7 @@ test.describe('quality status', () => {
     await mockApis(page, { detail });
     await page.goto(`/app/trips/${ID}`);
     await expect(page.getByText(/곤돌라 왕복 성인 2명 기준 약 30,240원.*3,600 JPY/).first()).toBeVisible();
-    await expect(page.getByText(/배 왕복 추가 요금 미확인 · 합계에서 제외/).first()).toBeVisible();
+    await expect(page.getByText(/배 왕복/)).toHaveCount(0);
   });
 
   test('현재 비용과 선택 방문 조정안을 비교한 뒤 편집을 열 수 있다', async ({ page }) => {
@@ -335,7 +335,7 @@ test.describe('quality status', () => {
     await page.goto(`/app/trips/${ID}`);
 
     await expect(page.getByText('고정 예약 10:00')).toBeVisible();
-    await expect(page.getByText(/12:10–12:50 점심.*시설 안.*식당·비용 미확인/)).toBeVisible();
+    await expect(page.getByText(/12:10–12:50 점심.*시설 안/)).toBeVisible();
     await page.getByRole('button', { name: '일정 더보기' }).click();
     await page.getByRole('button', { name: '일정 편집' }).click();
     await expect(page.getByRole('button', { name: '고정 예약은 삭제할 수 없어요' })).toBeDisabled();
@@ -360,36 +360,14 @@ test.describe('quality status', () => {
     await expect(page.getByText(TRIP_NOTICE.replace(/\.$/, ''))).toBeVisible();
   });
 
-  test('거리로 추정한 이동은 약으로, 공식 영업시간이 없는 곳은 미확인으로 보인다', async ({ page }) => {
+  test('추정한 이동은 약으로만 보이고 상태 문구와 미확인 안내는 적지 않는다', async ({ page }) => {
     await mockApis(page);
     await page.goto(`/app/trips/${ID}`);
 
-    await expect(page.getByText(/대중교통으로 약 12분/).first()).toBeVisible();
-    await expect(page.getByText('시간표 확인 필요').first()).toBeVisible();
-    await expect(page.getByText('영업시간 미확인').first()).toBeVisible();
-  });
-
-  test('확인하지 못한 구간을 포함한 일자별 이동을 예상 이동으로 구분한다', async ({ page }) => {
-    await mockApis(page);
-    await page.goto(`/app/trips/${ID}`);
-
-    await expect(page.getByText('예상 이동 포함')).toBeVisible();
-  });
-
-  test('시간표 확인 필요와 예상 이동을 구분해 보인다', async ({ page }) => {
-    const detail = itinerary([], PORK);
-    const steps = detail.steps as Json[];
-    steps[1].transportationRoute = { confidence: 'ESTIMATED', basis: 'UNVERIFIED_SCHEDULE',
-      status: 'FOUND', legs: [], unreachable: false };
-    steps[3].transportationRoute = { confidence: 'ESTIMATED', basis: 'ROAD_NETWORK',
-      status: 'FOUND', legs: [], unreachable: false };
-    await mockApis(page, { detail });
-    await page.goto(`/app/trips/${ID}`);
-
-    await expect(page.getByText('시간표 확인 필요')).toBeVisible();
-    await page.getByRole('tab', { name: 'Day 2' }).click();
-    await expect(page.getByText('예상 이동', { exact: true })).toHaveCount(2);
-    await expect(page.getByText('도로·보행망 계산')).toHaveCount(0);
+    await expect(page.getByText(/대중교통 약 12분 · /).first()).toBeVisible();
+    // 근거 없이 저장된 버스 구간도 하루 합계와 구간이 같이 "약"이다.
+    await expect(page.getByText(/이동 약 /)).toBeVisible();
+    await expect(page.getByRole('tabpanel')).not.toContainText(/예상 이동|시간표 확인 필요|미확인/);
   });
 
   for (const { confidence, complete, solid, title } of [
@@ -421,19 +399,9 @@ test.describe('quality status', () => {
       await page.goto(`/app/trips/${ID}`);
 
       const day = page.getByRole('tabpanel');
-      const schedule = day.getByText('시간표 기준', { exact: true });
-      const warning = day.getByText('예상 이동 · 시간표 확인 필요');
-      if (confidence === 'ESTIMATED') {
-        await expect(day.getByText(/버스로 약 12분/)).toBeVisible();
-        await expect(page.getByText('예상 이동 포함')).toBeVisible();
-        await expect(warning).toBeVisible();
-        await expect(schedule).toHaveCount(0);
-      } else {
-        await expect(day.getByText(/버스로 12분/)).toBeVisible();
-        await expect(warning).toHaveCount(0);
-        await expect(schedule).toBeVisible();
-      }
-      await day.getByRole('button', { name: '버스로 가는 경로 자세히 보기' }).click();
+      await expect(day.getByText(confidence === 'ESTIMATED' ? /버스 약 12분/ : /버스 12분/)).toBeVisible();
+      await expect(day).not.toContainText(/예상 이동|시간표/);
+      await day.getByRole('button', { name: '버스 경로 자세히 보기' }).click();
       await expect(day.getByText(/버스 테스트 노선/)).toBeVisible();
       await expect(day.getByText(/11:48/)).toHaveCount(confidence === 'ESTIMATED' ? 0 : 1);
 
@@ -451,12 +419,12 @@ test.describe('quality status', () => {
       }, solid);
       await page.mouse.move(point.x, point.y);
       const tooltip = map.locator('.leaflet-tooltip');
-      await expect(tooltip).toContainText(solid ? '시간표 경로' : '예상 이동 · 실제 경로 미확인');
-      if (!solid) await expect(tooltip).toContainText('약 12분');
+      await expect(tooltip).not.toContainText(/경로|예상|미확인/);
+      await expect(tooltip).toContainText(solid ? /\d분/ : '약 12분');
     });
   }
 
-  test('출발 비용과 시설 왕복 비용의 집계 근거를 표시하고 미확인 출발 시각은 숨긴다', async ({ page }) => {
+  test('출발 비용과 시설 왕복 비용을 표시하고 확인하지 못한 출발 시각은 숨긴다', async ({ page }) => {
     const detail = itinerary([], PORK);
     const steps = detail.steps as Json[];
     steps[0] = { ...steps[0], transportationMode: 'BUS', transportationDuration: 9,
@@ -483,16 +451,15 @@ test.describe('quality status', () => {
     await expect(day.getByText('숙소에서 출발')).toBeVisible();
     await expect(day.getByText('요금 약 4,500원')).toBeVisible();
     await expect(day.getByText('요금 약 3,500원')).toBeVisible();
-    await expect(day.getByText('시간표 확인 필요')).toHaveCount(2);
-    await expect(page.getByText('경로 데이터 미지원')).toHaveCount(0);
+    await expect(day).not.toContainText(/시간표|경로 데이터/);
 
-    await day.getByRole('button', { name: '버스로 가는 경로 자세히 보기' }).click();
+    await day.getByRole('button', { name: '버스 경로 자세히 보기' }).click();
     await expect(day.getByText(/버스 테스트 노선/)).toBeVisible();
     await expect(day.getByText(/08:17/)).toHaveCount(0);
 
     await page.getByRole('tab', { name: /Day 2/ }).click();
-    await expect(day.getByText('공식 시간표 기준')).toBeVisible();
-    await day.getByRole('button', { name: '열차로 가는 경로 자세히 보기' }).click();
+    await expect(day.getByText(/열차 12분/)).toBeVisible();
+    await day.getByRole('button', { name: '열차 경로 자세히 보기' }).click();
     await expect(day.getByText(/15:13.*확인 노선/)).toBeVisible();
   });
 
@@ -537,7 +504,7 @@ test.describe('quality status', () => {
     await openRejectedGeneration(page, true);
 
     await expect(page.getByText('교통 확인이 필요한 검토안')).toBeVisible();
-    await expect(page.getByText('참고 시간표가 있으나 여행일 운행은 미확인')).toBeVisible();
+    await expect(page.getByRole('list', { name: '확인이 필요한 이동' })).toBeVisible();
     await expect(page.getByText('계획상 도착 08:20 · 출발편 수속 마감 09:00')).toBeVisible();
     await expect(page.getByText(/생성 횟수는 차감되지 않았어요/)).toBeVisible();
     await page.getByRole('button', { name: '조건 수정' }).click();
