@@ -10,7 +10,8 @@ import Portal from '@/components/common/Portal';
 import { useModalA11y } from '@/lib/hooks/useModalA11y';
 import { toggleThemeWithTransition } from '@/lib/theme';
 
-export default function AvatarMenu({ sidebar = false, showTheme = false }: { sidebar?: boolean; showTheme?: boolean }) {
+/** 사이드바 아래의 계정 메뉴. rail이면 접힌 사이드바 폭에 맞춰 아바타만 보이고 메뉴를 옆으로 연다. */
+export default function AvatarMenu({ rail = false }: { rail?: boolean }) {
   const menuId = useId();
   const theme = useAppStore((s) => s.theme);
   const user = useAuthStore((s) => s.user);
@@ -47,14 +48,15 @@ export default function AvatarMenu({ sidebar = false, showTheme = false }: { sid
       <button
         ref={triggerRef}
         type="button"
+        data-account-menu=""
         onClick={() => setOpen((v) => !v)}
         aria-label="사용자 메뉴"
         aria-controls={open ? menuId : undefined}
         aria-expanded={open}
         title={user?.nickname ?? undefined}
-        className={sidebar
-          ? 'flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] font-semibold text-foreground hover:bg-surface-hover aria-expanded:bg-surface-hover'
-          : '-m-[7px] flex h-11 w-11 items-center justify-center rounded-full'}
+        className={rail
+          ? 'flex size-11 items-center justify-center rounded-lg hover:bg-surface-hover aria-expanded:bg-surface-hover'
+          : 'flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] font-semibold text-foreground hover:bg-surface-hover aria-expanded:bg-surface-hover'}
       >
         {user?.profileImage && user.profileImage !== failedImage ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -70,7 +72,7 @@ export default function AvatarMenu({ sidebar = false, showTheme = false }: { sid
             {initial}
           </span>
         )}
-        {sidebar && (
+        {!rail && (
           <>
             <span className="min-w-0 flex-1 truncate">{user?.nickname ?? '사용자'}</span>
             <ChevronDown size={15} aria-hidden="true" className={open ? 'shrink-0 rotate-180 text-muted' : 'shrink-0 text-muted'} />
@@ -79,7 +81,7 @@ export default function AvatarMenu({ sidebar = false, showTheme = false }: { sid
       </button>
 
       {open && (
-        <div id={menuId} className={`absolute z-50 overflow-hidden rounded-[10px] border border-card-border bg-card-bg shadow-lg ${sidebar ? 'inset-x-0 bottom-full mb-2' : 'right-0 top-full mt-2 w-56'}`}>
+        <div id={menuId} className={`absolute z-50 overflow-hidden rounded-[10px] border border-card-border bg-card-bg shadow-lg ${rail ? 'bottom-0 left-full ml-3 w-56' : 'inset-x-0 bottom-full mb-2'}`}>
           <div className="border-b border-divider px-4 py-3">
             <p className="truncate text-sm font-bold text-foreground" title={user?.nickname ?? undefined}>{user?.nickname ?? '사용자'}</p>
             <p className="truncate text-xs text-muted-2">{user?.email ?? ''}</p>
@@ -91,18 +93,16 @@ export default function AvatarMenu({ sidebar = false, showTheme = false }: { sid
           >
             <UserPen size={15} aria-hidden="true" /> 닉네임 변경
           </button>
-          {showTheme && (
-            <button
-              type="button"
-              role="switch"
-              aria-checked={theme === 'dark'}
-              onClick={toggleThemeWithTransition}
-              className="flex min-h-11 w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm font-semibold text-text-2 hover:bg-surface-hover"
-            >
-              <Moon size={15} aria-hidden="true" /> 다크 모드
-              <span className="shg-theme-switch ml-auto" aria-hidden="true" />
-            </button>
-          )}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={theme === 'dark'}
+            onClick={toggleThemeWithTransition}
+            className="flex min-h-11 w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm font-semibold text-text-2 hover:bg-surface-hover"
+          >
+            <Moon size={15} aria-hidden="true" /> 다크 모드
+            <span className="shg-theme-switch ml-auto" aria-hidden="true" />
+          </button>
           <button
             type="button"
             onClick={forceLogout}

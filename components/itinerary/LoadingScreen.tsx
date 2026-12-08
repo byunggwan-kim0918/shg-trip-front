@@ -13,6 +13,7 @@ import ConditionalConnections, { type ConditionalConnection } from './Conditiona
 import { ROUTES } from '@/lib/routes';
 import { loginHrefFor } from '@/components/auth/GuestLoginLink';
 import { displayName } from '@/lib/utils/placeName';
+import { stepTimes } from '@/lib/utils/format';
 
 /** step-stream 이벤트의 스텝(확정 뼈대). 백엔드 { name, nameKo, startTime, category }. */
 interface StreamStep {
@@ -489,7 +490,7 @@ export default function LoadingScreen() {
                     >
                       <div className="truncate text-xs font-bold text-foreground">{displayName(step)}</div>
                       <div className="truncate text-xs font-semibold text-muted-2">
-                        {step.startTime ?? ''}
+                        {stepTimes({ startTime: step.startTime, endTime: null, place: { category: step.category } }).start ?? ''}
                         {step.startTime && step.category ? ' · ' : ''}
                         {step.category ?? ''}
                       </div>

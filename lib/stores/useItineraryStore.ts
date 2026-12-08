@@ -197,6 +197,8 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set,
       currentItinerary: itinerary,
       selectedDay: 1,
       titleEdited: state.currentItinerary?.id === itinerary.id && state.titleEdited,
+      // 목록을 읽은 뒤에 이야기가 끝나면 목록에는 임시 제목이 남아 있다.
+      ...patchListSummary(state, itinerary.id, { title: itinerary.title }),
     })),
 
   applyInfoEdit: (itinerary) =>

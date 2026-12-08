@@ -7,11 +7,6 @@
 - `role="complementary"` → `role="navigation"`으로 변경 필요
 - 내 일정함 네비게이션 용도이므로 navigation이 더 적절
 
-### [Minor] Header 유저 아바타 접근성 미완성
-- 파일: `components/layout/Header.tsx`
-- `div`에 `role="button"` 있지만 클릭 핸들러, onKeyDown 없음
-- 드롭다운 메뉴 구현 시 함께 수정
-
 ### [Info] app/layout.tsx가 'use client'
 - 파일: `app/app/layout.tsx`
 - Sidebar/Header가 클라이언트 컴포넌트라 불가피

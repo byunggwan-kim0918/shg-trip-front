@@ -303,5 +303,4 @@ DNA에 `VISUAL_DENSITY 3 → 6`과 "radius 역할 분화"를 써놓고 실행하
 | 지도 타일 | `styles`로 POI를 껐으나 타일 자체는 Google 기본 지오메트리 |
 | 지도 `InfoWindow` | 마커 클릭 팝업. `pixelOffset={[0,-40]}`이 AdvancedMarker 기준으로 잡힌 값인데 legacy Marker(중앙 앵커)로 바뀌었다 — **클릭 상태를 렌더하지 않아 미검증** |
 | 편집 모드(`SortableStepCard` 드래그 재정렬) | **미렌더** |
-| `HeaderSearch` 드롭다운 · `AvatarMenu` 열린 상태 | **미렌더** |
 | ~~마법사 단계 화면~~ | 대화형 입력(`components/trip-chat/`)으로 대체돼 삭제. 대화 화면은 e2e `trip-chat.spec.ts`가 데스크톱·모바일·다크로 렌더 |

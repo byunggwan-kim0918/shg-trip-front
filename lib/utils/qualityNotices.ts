@@ -3,6 +3,8 @@
  * 파싱이 안 되면 화면이 비지 않게 원문을 그대로 통과시킨다.
  */
 
+import { roundClock } from './format';
+
 export interface ParsedNotice {
   /** 몇 일차인지. 문장에서 못 읽으면 null(원문 그대로 표시). */
   day: number | null;
@@ -23,11 +25,16 @@ function trimPeriod(s: string): string {
   return s.replace(/\.\s*$/, '').trim();
 }
 
+/** 타임라인에도 보이는 계획 시각만 같은 단위로 맞춘다. 예약·마감 시각은 바꾸지 않는다. */
+function roundPlannedTimes(notice: string): string {
+  return notice.replace(/(일정이 |점심은 )(\d{1,2}:\d{2})(?=에)/, (_, lead: string, time: string) => lead + roundClock(time));
+}
+
 export function parseQualityNotices(notices: string[]): QualityNoticeSummary {
   const items: ParsedNotice[] = [];
 
   for (const raw of notices) {
-    const source = raw.trim();
+    const source = roundPlannedTimes(raw.trim());
     if (!source) continue;
 
     const m = source.match(/^(\d+)일차(?:에)?\s*(.+)$/);

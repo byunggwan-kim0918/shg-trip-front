@@ -2,8 +2,9 @@
 
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, MoreHorizontal, MapPinned } from 'lucide-react';
+import { Plus, MoreHorizontal, MapPinned, Search } from 'lucide-react';
 import { normalizeText } from '@/lib/utils/text';
+import { matchesTripQuery, toSearchTerm } from '@/lib/utils/tripSearch';
 import type { ItinerarySummary } from '@/lib/types/itinerary';
 import { useItineraryStore } from '@/lib/stores/useItineraryStore';
 import ConfirmModal from '@/components/common/ConfirmModal';
@@ -32,9 +33,12 @@ interface Props {
 
 export default function ItineraryList({ itineraries }: Props) {
   const router = useRouter();
-  const { removeItinerary, isDeleting } = useItineraryStore();
+  const { removeItinerary, isDeleting, isLoading, itineraryPagination, loadOlderItineraries } = useItineraryStore();
 
   const [filter, setFilter] = useState<TripFilter>('all');
+  const [query, setQuery] = useState('');
+  const term = toSearchTerm(query);
+  const hasMore = itineraryPagination.nextPage !== null;
   const [openCardMenuId, setOpenCardMenuId] = useState<number | null>(null);
   const cardMenuRef = useRef<HTMLDivElement>(null);
   const [deleteTarget, setDeleteTarget] = useState<ItinerarySummary | null>(null);
@@ -51,20 +55,22 @@ export default function ItineraryList({ itineraries }: Props) {
     return () => document.removeEventListener('mousedown', handleClick);
   }, [openCardMenuId]);
 
-  const filtered = useMemo(
-    () => itineraries.filter((t) => matchesFilter(t, filter)),
-    [itineraries, filter],
-  );
+  const filtered = useMemo(() => {
+    const pool = term ? [...itineraries, ...itineraryPagination.older] : itineraries;
+    return pool.filter((t) => matchesFilter(t, filter) && (!term || matchesTripQuery(t, term)));
+  }, [itineraries, itineraryPagination.older, filter, term]);
 
   /** 현재 필터 안에서 여행 중인 일정, 없으면 시작일이 가장 가까운 예정 일정. */
   const hero = useMemo(() => {
+    // 검색 결과는 한 가지 크기로 늘어놓아야 비교된다.
+    if (term) return null;
     const ongoing = filtered.find((t) => dateStatus(t) === 'ongoing');
     if (ongoing) return ongoing;
     const upcoming = filtered
       .filter((t) => dateStatus(t) === 'upcoming')
       .sort((a, b) => daysUntil(a.startDate) - daysUntil(b.startDate));
     return upcoming[0] ?? null;
-  }, [filtered]);
+  }, [filtered, term]);
 
   const gridItems = useMemo(
     () => filtered.filter((t) => t.id !== hero?.id),
@@ -138,13 +144,14 @@ export default function ItineraryList({ itineraries }: Props) {
         <button
           type="button"
           onClick={() => router.push(ROUTES.newTrip)}
-          className="flex items-center gap-1.5 rounded-[10px] bg-accent px-4 py-2.5 text-[13px] font-bold text-accent-fg shadow-[0_8px_20px_-8px_rgba(20,22,28,0.45)] transition-[filter] hover:brightness-105"
+          className="flex items-center gap-1.5 rounded-[10px] bg-accent px-4 py-2.5 text-[13px] font-bold text-accent-fg transition-colors hover:bg-accent-hover"
         >
           <Plus size={15} strokeWidth={2.5} /> 새 여행
         </button>
       </div>
 
-      <div className="mb-5 flex gap-1.5">
+      <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2.5">
+        <div className="flex gap-1.5">
         {FILTER_TABS.map((tab) => {
           const active = filter === tab.key;
           return (
@@ -160,6 +167,26 @@ export default function ItineraryList({ itineraries }: Props) {
             </button>
           );
         })}
+        </div>
+        <form
+          role="search"
+          aria-label="내 여행 검색"
+          onSubmit={(e) => e.preventDefault()}
+          className="flex h-10 w-full items-center gap-2 rounded-[10px] border border-card-border bg-card-bg px-3 text-muted focus-within:border-accent sm:ml-auto sm:w-64 pointer-coarse:h-11"
+        >
+          <Search size={15} className="shrink-0" aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="여행지 또는 일정 이름"
+            placeholder="여행지 또는 일정 이름"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && !e.nativeEvent.isComposing) setQuery('');
+            }}
+            className="min-w-0 flex-1 bg-transparent text-base text-foreground placeholder:text-muted-2 sm:text-[13px]"
+          />
+        </form>
       </div>
 
       {/* 메뉴 버튼은 카드 버튼 안에 중첩할 수 없어 형제로 겹친다 */}
@@ -173,13 +200,11 @@ export default function ItineraryList({ itineraries }: Props) {
             {/* 커버 사진이 없으면 색 배너 대신 정보를 주역으로 둔다. */}
             {heroCover ? (
               <div className="relative h-[200px] w-full">
-                {/* 큰 도시 라벨은 왼쪽 아래 제목·날짜와 같은 자리를 써서 글자가 겹친다. */}
                 <DestinationCover
                   destination={hero.destination}
                   imageUrl={heroCover}
                   onImageError={() => markCoverBroken(heroCover)}
                   scrim
-                  showLabel={false}
                   className="absolute inset-0 h-full w-full"
                 />
                 <div
@@ -191,7 +216,7 @@ export default function ItineraryList({ itineraries }: Props) {
                     <span className="rounded-full bg-white/92 px-2.5 py-1 text-xs font-bold text-[#14161c]">
                       <span className="tabular-nums">{ddayLabel(hero.startDate)}</span>
                     </span>
-                    <span className="rounded-full bg-white/20 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-[4px]">
+                    <span className="self-center text-xs font-semibold text-white">
                       가장 가까운 여행
                     </span>
                   </div>
@@ -260,11 +285,12 @@ export default function ItineraryList({ itineraries }: Props) {
       )}
 
       {gridItems.length === 0 && hero ? null : gridItems.length === 0 ? (
-        <div className="py-10">
+        <div className="py-10" role="status">
           <EmptyState
             icon={MapPinned}
-            title="해당하는 여행이 없어요"
-            description={filter === 'all' ? '새 여행을 만들어보세요.' : '다른 필터를 선택해보세요.'}
+            title={!term ? '해당하는 여행이 없어요' : hasMore ? '불러온 여행에는 없어요' : '일치하는 여행이 없어요'}
+            description={filter !== 'all' ? '다른 필터를 선택해보세요.'
+              : !term ? '새 여행을 만들어보세요.' : hasMore ? '이전 여행까지 찾아보세요.' : '여행지나 일정 이름을 확인해 주세요.'}
             className="mx-auto max-w-sm"
           />
         </div>
@@ -280,7 +306,7 @@ export default function ItineraryList({ itineraries }: Props) {
                 tabIndex={0}
                 onClick={() => goToStep(item)}
                 onKeyDown={(e) => e.key === 'Enter' && goToStep(item)}
-                className="group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border border-card-border bg-card-bg transition-[transform,box-shadow] duration-150 hover:-translate-y-[3px] hover:shadow-[0_14px_30px_-18px_rgba(20,22,28,0.4)]"
+                className="relative flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border border-card-border bg-card-bg transition-colors hover:border-muted-2"
               >
                 {/* 사진이 없어도 커버 자리를 두어야 사진 있는 카드와 한 줄에 섰을 때 구성이 같다.
                     한 줄에 카드가 하나인 모바일은 맞출 옆 카드가 없어 빈 자리를 두지 않는다. */}
@@ -290,14 +316,9 @@ export default function ItineraryList({ itineraries }: Props) {
                   imageCredit={item.coverImageCredit}
                   imageLicense={item.coverImageLicense}
                   imageSourceUrl={item.coverImageSourceUrl}
-                  labelSize={30}
                   onImageError={cover ? () => markCoverBroken(cover) : undefined}
                   className={cover ? 'h-[88px] w-full' : 'hidden h-[88px] w-full sm:block'}
-                >
-                  <span className="absolute right-3 top-3 rounded-full bg-white/92 px-2.5 py-1 text-xs font-bold text-[#14161c]">
-                    <span className="tabular-nums">{ddayLabel(item.startDate)}</span>
-                  </span>
-                </DestinationCover>
+                />
 
                 {/* flex-1 + 메타 mt-auto로 제목 줄수·태그 유무와 무관하게 카드 높이를 맞춘다. */}
                 <div className="flex flex-1 flex-col p-5">
@@ -332,6 +353,20 @@ export default function ItineraryList({ itineraries }: Props) {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {term && hasMore && (
+        <div className="mt-4 flex flex-col items-center gap-1.5">
+          {itineraryPagination.status === 'error' && <p role="status" className="text-xs text-muted">이전 여행을 불러오지 못했어요.</p>}
+          <button
+            type="button"
+            disabled={isLoading || isDeleting || itineraryPagination.status === 'loading'}
+            onClick={() => void loadOlderItineraries()}
+            className="min-h-11 rounded-[10px] border border-card-border bg-card-bg px-4 text-[13px] font-semibold text-text-2 hover:bg-surface-hover disabled:opacity-60"
+          >
+            {itineraryPagination.status === 'loading' ? '여행을 불러오는 중…' : '이전 여행에서 더 찾기'}
+          </button>
         </div>
       )}
 

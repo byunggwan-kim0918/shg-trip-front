@@ -13,14 +13,10 @@ interface Props {
   imageCredit?: string | null;
   imageLicense?: string | null;
   imageSourceUrl?: string | null;
-  showLabel?: boolean;
-  /** px. */
-  labelSize?: number;
   scrim?: boolean;
   className?: string;
   /** 사진을 불러오지 못하면 한 번 부른다. */
   onImageError?: () => void;
-  children?: React.ReactNode;
 }
 
 export default function DestinationCover({
@@ -29,16 +25,12 @@ export default function DestinationCover({
   imageCredit,
   imageLicense,
   imageSourceUrl,
-  showLabel = true,
-  labelSize = 40,
   scrim = false,
   className = '',
   onImageError,
-  children,
 }: Props) {
   const img = proxyImageUrl(imageUrl);
   const [imgError, setImgError] = useState(false);
-  // 라벨(흰색 18%)은 실사진 위에서 묻히므로 사진이 보일 때만 하단 스크림을 깔고 알파를 올린다.
   const onPhoto = Boolean(img) && !imgError;
   // imageUrl이 비동기로 채워지면 이전 에러 상태 때문에 새 URL을 건너뛰지 않게 한다.
   useEffect(() => { setImgError(false); }, [img]);
@@ -69,36 +61,9 @@ export default function DestinationCover({
         />
       )}
 
-      {showLabel && onPhoto && (
-        <div
-          className="absolute inset-x-0 bottom-0 h-[45%]"
-          style={{ background: 'linear-gradient(to top, rgba(6,8,12,0.55) 0%, rgba(6,8,12,0) 100%)' }}
-        />
-      )}
-
-      {showLabel && (
-        <span
-          aria-hidden="true"
-          className={`absolute right-3 bottom-1.5 max-w-[calc(100%-1.5rem)] overflow-hidden whitespace-nowrap font-extrabold leading-none ${
-            onPhoto ? '' : 'text-foreground/15'
-          }`}
-          style={{
-            fontSize: labelSize,
-            color: onPhoto ? 'rgba(255,255,255,0.88)' : undefined,
-            // 밝은 사진에서는 하단 스크림만으로 흰 글자가 묻힌다.
-            textShadow: onPhoto ? '0 1px 3px rgba(6,8,12,0.55)' : undefined,
-            letterSpacing: '-0.03em',
-          }}
-        >
-          {destination}
-        </span>
-      )}
-
       {onPhoto && (
         <ImageCredit credit={imageCredit} license={imageLicense} sourceUrl={imageSourceUrl} className="bottom-2 left-2" />
       )}
-
-      {children}
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { useAppStore, useAuthStore } from '@/lib/stores';
 import { useItineraryStore } from '@/lib/stores/useItineraryStore';
 import type { ItineraryStatus, ItinerarySummary } from '@/lib/types/itinerary';
 import { normalizeText } from '@/lib/utils/text';
+import { matchesTripQuery, toSearchTerm } from '@/lib/utils/tripSearch';
 import { dateRange } from '@/lib/utils/tripStatus';
 import AvatarMenu from './AvatarMenu';
 
@@ -111,13 +112,13 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
     ? groupSelection.name
     : (activeDestination ?? (pathname === ROUTES.trips ? groups[0]?.[0] : null));
   const query = search.pathname === pathname ? search.query : '';
-  const searchTerm = normalizeText(query).normalize('NFC').toLowerCase();
+  const searchTerm = toSearchTerm(query);
   const hasMore = itineraryPagination.nextPage !== null;
   const loadingMore = itineraryPagination.status === 'loading';
   const moreError = itineraryPagination.status === 'error';
-  const results = searchTerm ? trips.filter((trip) =>
-    [tripTitle(trip), destinationName(trip)].some((value) => value.normalize('NFC').toLowerCase().includes(searchTerm)),
-  ) : [];
+  const results = searchTerm ? trips.filter((trip) => matchesTripQuery(trip, searchTerm)) : [];
+  // 목록 화면은 본문에 검색칸이 있다.
+  const showSearch = pathname !== ROUTES.trips;
 
   useEffect(() => {
     if (!sidebarOpen || !activeDestination) return;
@@ -173,9 +174,13 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
         id="app-sidebar"
         aria-label="사이드바"
         onKeyDown={(event) => {
-          if (event.key === 'Escape' && !isComposing(event.nativeEvent) && isMobile()) dismissMobileSidebar();
+          if (event.key !== 'Escape' || isComposing(event.nativeEvent) || !isMobile()) return;
+          // 계정 메뉴와 그 창을 닫는 Escape가 서랍까지 닫으면 포커스를 잃는다.
+          if ((event.target as Element).closest('[role="dialog"]')
+            || event.currentTarget.querySelector('[data-account-menu][aria-expanded="true"]')) return;
+          dismissMobileSidebar();
         }}
-        className={`fixed top-0 left-0 z-40 flex h-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar-bg motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-in-out md:relative md:z-auto ${sidebarOpen
+        className={`fixed top-0 left-0 z-40 flex h-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar-bg motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-in-out md:relative md:z-30 ${sidebarOpen
           ? `w-[264px] translate-x-0 ${compact ? 'md:w-52' : ''}`
           : 'invisible w-[264px] -translate-x-full md:visible md:w-14 md:translate-x-0'}`}
       >
@@ -229,7 +234,7 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
               </Link>
             </div>
 
-            <form
+            {showSearch && <form
               role="search"
               aria-label="내 여행 검색"
               onSubmit={(event) => {
@@ -261,7 +266,7 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
                 }}
                 className="min-w-0 flex-1 bg-transparent py-1 text-base text-foreground placeholder:text-muted-2 focus-visible:outline-offset-0 md:text-[13px]"
               />
-            </form>
+            </form>}
           </div>
 
           <nav ref={navRef} tabIndex={-1} aria-labelledby="my-trips-heading" className="min-h-0 flex-1 overflow-y-auto px-4 pb-3 [scrollbar-color:var(--sidebar-border)_transparent] [scrollbar-width:thin]">
@@ -354,17 +359,17 @@ export default function Sidebar({ compact = false }: { compact?: boolean }) {
               </div>
             )}
           </nav>
+        </div>
 
-          {compact && sidebarOpen && (
-            <div className="relative z-20 hidden shrink-0 border-t border-sidebar-border px-3 py-1 lg:block">
-              {isGuest ? (
-                <div className="flex items-center justify-between gap-2">
-                  <GuestLoginLink className="rounded-lg px-2.5 py-2 text-sm font-semibold text-foreground hover:bg-surface-hover" />
-                  <ThemeToggle />
-                </div>
-              ) : <AvatarMenu sidebar showTheme />}
+        <div className={`mt-auto shrink-0 py-1 ${sidebarOpen ? 'border-t border-sidebar-border px-3' : 'flex flex-col items-center'}`}>
+          {isGuest ? (
+            <div className={`flex items-center justify-between gap-2 ${sidebarOpen ? '' : 'flex-col'}`}>
+              <GuestLoginLink className={`rounded-lg font-semibold text-foreground hover:bg-surface-hover ${sidebarOpen
+                ? 'px-2.5 py-2 text-sm'
+                : 'grid min-h-11 place-items-center px-1 text-[11px]'}`} />
+              <ThemeToggle className="grid size-11 place-items-center" />
             </div>
-          )}
+          ) : <AvatarMenu rail={!sidebarOpen} />}
         </div>
       </aside>
     </>

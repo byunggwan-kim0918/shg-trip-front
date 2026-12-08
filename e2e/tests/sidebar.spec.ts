@@ -84,6 +84,17 @@ test('여행지 펼침과 검색으로 일정을 고르고 새 여행과 목록�
   await expect(cityTrips.getByRole('link')).toHaveCount(2);
   await expect(cityTrips.getByRole('link', { name: /겨울 노을/ })).toContainText('확정됨');
 
+  // 목록 화면의 검색은 본문 한 곳이고 카드를 거른다.
+  await expect(sidebar.getByRole('searchbox')).toHaveCount(0);
+  const main = page.getByRole('main');
+  await main.getByRole('searchbox').fill('겨울 노을');
+  await expect(main.getByRole('button', { name: '일정 메뉴', exact: true })).toHaveCount(1);
+  await main.getByRole('searchbox').press('Escape');
+  await expect(main.getByRole('searchbox')).toHaveValue('');
+  await sidebar.getByRole('link', { name: '새 여행', exact: true }).click();
+  await expect(page).toHaveURL(ROUTES.newTrip);
+  await sidebar.getByRole('button', { name: '후쿠오카', exact: true }).click();
+
   const search = sidebar.getByRole('searchbox');
   await search.fill('없는 여행지');
   await expect(sidebar.getByRole('status')).toHaveText('일치하는 여행이 없어요.');
@@ -99,14 +110,6 @@ test('여행지 펼침과 검색으로 일정을 고르고 새 여행과 목록�
   await expect(sidebar.getByRole('heading', { name: '내 여행' })).toBeVisible();
   await sidebar.getByRole('link', { name: 'SHG trip 홈으로 이동' }).click();
   await expect(page).toHaveURL(ROUTES.trips);
-
-  await search.fill('없는 여행지');
-  const headerSearch = page.getByRole('banner').getByRole('searchbox', { name: '여행 검색' });
-  await headerSearch.fill('겨울 노을');
-  await page.getByRole('banner').getByRole('button', { name: /겨울 노을 데이트/ }).click();
-  await expect(page).toHaveURL(ROUTES.trip(9102));
-  await expect(search).toHaveValue('');
-  await expect(sidebar.getByRole('link', { name: /겨울 노을 데이트/ })).toHaveAttribute('aria-current', 'page');
 });
 
 test('같은 일정을 검색에서 고르거나 뒤로 가도 현재 여행지가 열린다', async ({ page }) => {
@@ -133,7 +136,7 @@ test('같은 일정을 검색에서 고르거나 뒤로 가도 현재 여행지�
 
 test('한글 조합을 확정하는 Enter는 검색 결과로 이동하지 않는다', async ({ page, context }) => {
   await mockTrips(page);
-  await page.goto(ROUTES.trips);
+  await page.goto(ROUTES.newTrip);
   const sidebar = page.getByRole('complementary', { name: '사이드바' });
   await sidebar.getByRole('button', { name: '홋카이도', exact: true }).waitFor();
   const search = sidebar.getByRole('searchbox');
@@ -142,7 +145,7 @@ test('한글 조합을 확정하는 Enter는 검색 결과로 이동하지 않�
   await session.send('Input.imeSetComposition', { text: '삿포로', selectionStart: 3, selectionEnd: 3 });
   await search.press('Enter');
   await expect(search).toHaveValue('삿포로');
-  await expect(page).toHaveURL(ROUTES.trips);
+  await expect(page).toHaveURL(ROUTES.newTrip);
 
   await session.send('Input.insertText', { text: '삿포로' });
   await search.press('Enter');
@@ -193,7 +196,10 @@ test('라이트·다크에서 로고와 포커스를 유지하고 지도와 사�
   await page.screenshot({ path: info.outputPath('sidebar-desktop-dark.png') });
   await sidebar.getByRole('button', { name: '사이드바 접기' }).click();
   expect(await mark.boundingBox()).toEqual(before);
+  await profile.click();
+  await expect(sidebar.getByRole('switch', { name: '다크 모드' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('sidebar-desktop-collapsed.png') });
+  await page.keyboard.press('Escape');
 
   await open.click();
   await expect(sidebar.getByRole('link', { name: /삿포로 맛집/ })).toHaveAttribute('aria-current', 'page');
@@ -214,6 +220,15 @@ test('모바일에서 메뉴를 닫고 일정을 선택한 뒤 지도와 일정�
   await expect(close).toBeFocused();
   await close.press('Escape');
   await expect(open).toBeFocused();
+
+  await open.click();
+  const profile = sidebar.getByRole('button', { name: '사용자 메뉴' });
+  await profile.click();
+  await page.keyboard.press('Escape');
+  await expect(sidebar.getByRole('switch', { name: '다크 모드' })).toHaveCount(0);
+  await expect(profile).toBeFocused();
+  await expect(sidebar).toBeVisible();
+  await close.click();
 
   await open.click();
   await page.screenshot({ path: info.outputPath('sidebar-mobile.png') });
@@ -323,6 +338,8 @@ test('긴 제목과 긴 목록을 표시하고 두 번째 페이지 실패 뒤�
   await expect(navigation.getByRole('button', { name: '여행지 21', exact: true })).toHaveCount(0);
   await expect(navigation.getByRole('button', { name: '여행 더 보기' })).toBeVisible();
 
+  await sidebar.getByRole('link', { name: '새 여행', exact: true }).click();
+  await expect(page).toHaveURL(ROUTES.newTrip);
   const search = sidebar.getByRole('searchbox');
   await search.fill('마지막에 저장한 여행');
   await expect(sidebar.getByText('불러온 목록에 일치하는 여행이 없어요.')).toBeVisible();
@@ -338,6 +355,8 @@ test('긴 제목과 긴 목록을 표시하고 두 번째 페이지 실패 뒤�
   await expect(page).toHaveURL(ROUTES.trip(9245));
   await expect(result).toHaveAttribute('aria-current', 'page');
   await page.goBack();
+  await expect(page).toHaveURL(ROUTES.newTrip);
+  await sidebar.getByRole('link', { name: 'SHG trip 홈으로 이동' }).click();
   await expect(page).toHaveURL(ROUTES.trips);
   await expect(navigation.getByRole('button', { name: '여행지 45', exact: true })).toBeVisible();
   await expect(page.getByRole('main').getByText('20개', { exact: true })).toBeVisible();
@@ -393,7 +412,7 @@ test('이전 일정의 이야기 보강과 제목 수정·삭제가 여행함에
       return detail;
     },
   });
-  await page.goto(ROUTES.trips);
+  await page.goto(ROUTES.newTrip);
   const sidebar = page.getByRole('complementary', { name: '사이드바' });
   const search = sidebar.getByRole('searchbox');
   await search.fill('테스트 일정 21');
@@ -419,4 +438,37 @@ test('이전 일정의 이야기 보강과 제목 수정·삭제가 여행함에
   await expect(page).toHaveURL(ROUTES.trips);
   await expect(sidebar.getByRole('button', { name: '여행지 21', exact: true })).toHaveCount(0);
   await expect(sidebar.getByRole('button', { name: '여행 더 보기' })).toHaveCount(0);
+});
+
+test('목록 화면 검색은 첫 페이지에 없는 일정까지 불러와 찾는다', async ({ page }) => {
+  await mockTrips(page, { items: manyTrips });
+  await page.goto(ROUTES.trips);
+  const main = page.getByRole('main');
+  await main.getByRole('searchbox').fill('마지막에 저장한 여행');
+  await expect(main.getByText('불러온 여행에는 없어요', { exact: true })).toBeVisible();
+  const older = main.getByRole('button', { name: '이전 여행에서 더 찾기' });
+  await older.click();
+  await expect(older).toBeEnabled();
+  await older.click();
+  await expect(main.getByRole('button', { name: '일정 메뉴', exact: true })).toHaveCount(1);
+  await expect(older).toHaveCount(0);
+});
+
+test('비회원은 사이드바를 접어도 로그인할 수 있다', async ({ page }) => {
+  await mockTrips(page, { guest: true });
+  await page.goto(ROUTES.trips);
+  const sidebar = page.getByRole('complementary', { name: '사이드바' });
+  await sidebar.getByRole('button', { name: '사이드바 접기' }).click();
+  await expect(sidebar.getByRole('link', { name: '로그인' })).toBeVisible();
+});
+
+test('목록을 읽은 뒤 바뀐 제목은 상세를 열면 여행함에 반영된다', async ({ page }) => {
+  await mockTrips(page, {
+    detailResponse: (detail) => ({ ...detail, title: '보강 완료된 여행', storyStatus: 'DONE' }),
+  });
+  await page.goto(ROUTES.trips);
+  const sidebar = page.getByRole('complementary', { name: '사이드바' });
+  await sidebar.getByRole('link', { name: /삿포로 맛집/ }).click();
+  await expect(page).toHaveURL(ROUTES.trip(9101));
+  await expect(sidebar.locator('[aria-current="page"]')).toContainText('보강 완료된 여행');
 });
