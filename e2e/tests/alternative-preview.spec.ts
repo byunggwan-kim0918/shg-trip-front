@@ -164,9 +164,9 @@ test.describe('alternative preview', () => {
     await expect(dialog.getByRole('button', { name: '소개 더 보기' })).toHaveCount(0);
     await expect(dialog.getByText('해운대해수욕장에서 오는 길')).toBeVisible();
     await expect(dialog.getByText('차 12분 · 4.2km')).toBeVisible();
-    await expect(dialog.getByText('도보 약 20분 · 1.2km')).toBeVisible();
+    await expect(dialog.getByText('도보 약 18분 · 1.2km')).toBeVisible();
     await expect(dialog.getByText('동백섬까지 가는 길')).toBeVisible();
-    await expect(dialog.getByText('이동 시간이 약 10분 늘어요 · 거리는 2.1km 줄어요')).toBeVisible();
+    await expect(dialog.getByText('이동 시간이 약 8분 늘어요 · 거리는 2.1km 줄어요')).toBeVisible();
     await expect(dialog.getByText('장소 예상 비용 10,000원')).toBeVisible();
     await expect(dialog.getByText('머무는 시간(12:00 - 13:00)이 영업시간을 벗어나요.')).toBeVisible();
     await expect(dialog.getByText(NEW_NOTICE)).toBeVisible();
@@ -193,7 +193,7 @@ test.describe('alternative preview', () => {
     await expect(dialog.getByText(/1일차에 들어갈 수 없는 곳이 생겨/)).toBeVisible();
     await expect(dialog.getByRole('button', { name: '바꾸기' })).toBeDisabled();
     await expect(dialog.getByText(/영업시간을 벗어나요/)).toHaveCount(0);
-    await expect(dialog.getByText('이동 시간이 약 10분 늘어요 · 거리는 3.7km 늘어요')).toBeVisible();
+    await expect(dialog.getByText('이동 시간이 약 6분 늘어요 · 거리는 3.7km 늘어요')).toBeVisible();
     await expect(dialog.getByText('장소 예상 비용 30,000원')).toBeVisible();
     await expect(dialog.getByText(/(?<![\d,])0원/)).toHaveCount(0);
 

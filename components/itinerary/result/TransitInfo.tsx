@@ -3,7 +3,7 @@
 import React, { useId, useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
 import { getTransportIcon } from '@/lib/constants/placeIcons';
-import { formatBudget, formatDuration, isUnrealisticLeg, roundMinutes } from '@/lib/utils/format';
+import { formatBudget, formatDuration, isUnrealisticLeg } from '@/lib/utils/format';
 import { fareLabel, hasConfirmedSchedule, isApproximateLeg, legLabel, needsScheduleCheck } from '@/lib/itinerary/factLabels';
 import type { TransportRoute, TransportType } from '@/lib/types/itinerary';
 import FactChip from './FactChip';
@@ -46,7 +46,7 @@ export default function TransitInfo({ mode, duration, distance, cost, departure,
     ? '대중교통' : MODE_LABEL[mode];
   const label = departure === 'intercity' ? `도시 이동 · ${MODE_LABEL[mode]}` : modeLabel;
   const durationLabel = duration == null ? null
-    : isEstimate ? `약 ${formatDuration(roundMinutes(duration))}` : formatDuration(duration);
+    : isEstimate ? `약 ${formatDuration(duration)}` : formatDuration(duration);
   const distanceLabel = distance != null ? distance.toFixed(1) + 'km' : null;
 
   return (
