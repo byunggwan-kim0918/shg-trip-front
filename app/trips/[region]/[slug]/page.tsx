@@ -21,7 +21,6 @@ import type { TransportType } from '@/lib/types/itinerary';
 import TransitInfo from '@/components/itinerary/result/TransitInfo';
 import { getCategoryIcon } from '@/lib/constants/placeIcons';
 import { getDayColor } from '@/lib/constants/dayColors';
-import { stepTimes } from '@/lib/utils/format';
 
 export const dynamicParams = false;
 
@@ -205,7 +204,7 @@ export default async function TripPage({ params }: { params: Params }) {
         {trip.days.map((d) => {
           const dayKm = Math.round(d.stops.reduce((sum, s) => sum + (s.move?.km ?? 0), 0));
           const unknownDayLeg = d.stops.slice(1).some((stop) => !stop.move);
-          const times = d.stops.map((s) => stepTimes({ startTime: s.start, endTime: s.end, place: { category: s.kind } }));
+          const times = d.stops.map((s) => ({ start: s.start, end: s.end }));
           return (
             <section key={d.day} className="mt-10">
               <h2 className="flex items-center gap-2.5 text-[20px] font-extrabold tracking-[-0.02em] text-foreground">

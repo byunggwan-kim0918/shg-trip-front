@@ -6,7 +6,7 @@ import Portal from '@/components/common/Portal';
 import { useModalA11y } from '@/lib/hooks/useModalA11y';
 import { previewAlternative, StepEditError } from '@/lib/data/itineraryService';
 import type { AlternativeOption, AlternativePreview, ItineraryStep, PreviewLeg } from '@/lib/types/itinerary';
-import { formatDuration, roundMinutes } from '@/lib/utils/format';
+import { formatDuration } from '@/lib/utils/format';
 import { formatOpeningHours } from '@/lib/utils/openingHours';
 import { placeDescription } from '@/lib/utils/placeDescription';
 import { displayName } from '@/lib/utils/placeName';
@@ -38,13 +38,11 @@ interface LegPreview {
   beforeApproximate: boolean;
 }
 
-const shownMinutes = (minutes: number, approximate: boolean) => (approximate ? roundMinutes(minutes) : minutes);
-
 function legText(leg: PreviewLeg, approximate: boolean): string | null {
   if (leg.durationMin == null && leg.distanceKm == null) return null;
   const label = (leg.mode && MODE_LABEL[leg.mode]) ?? '이동';
   const parts = [leg.durationMin != null
-    ? `${label} ${approximate ? '약 ' : ''}${formatDuration(shownMinutes(leg.durationMin, approximate))}` : label];
+    ? `${label} ${approximate ? '약 ' : ''}${formatDuration(leg.durationMin)}` : label];
   if (leg.distanceKm != null) parts.push(`${leg.distanceKm.toFixed(1)}km`);
   return parts.join(' · ');
 }
@@ -65,8 +63,8 @@ function travelDelta(legs: LegPreview[]): { minutes: number; km: number | null }
   if (timed.length === 0) return null;
   const measured = changes.filter((c) => c.before.distanceKm != null && c.after.distanceKm != null);
   return {
-    minutes: timed.reduce((sum, { change, beforeApproximate }) =>
-      sum + roundMinutes(change.after.durationMin!) - shownMinutes(change.before.durationMin!, beforeApproximate), 0),
+    minutes: timed.reduce((sum, { change }) =>
+      sum + change.after.durationMin! - change.before.durationMin!, 0),
     km: measured.length === 0 ? null
       : measured.reduce((sum, c) => sum + c.after.distanceKm! - c.before.distanceKm!, 0),
   };
@@ -75,7 +73,7 @@ function travelDelta(legs: LegPreview[]): { minutes: number; km: number | null }
 // 가까운 대안은 걷기로 바뀌어 거리는 줄고 시간은 늘 수 있어 둘의 방향을 따로 말한다.
 function deltaText({ minutes, km }: { minutes: number; km: number | null }): string {
   const time = minutes === 0 ? '이동 시간은 그대로예요'
-    : `이동 시간이 약 ${formatDuration(roundMinutes(Math.abs(minutes)))} ${minutes > 0 ? '늘어요' : '줄어요'}`;
+    : `이동 시간이 약 ${formatDuration(Math.abs(minutes))} ${minutes > 0 ? '늘어요' : '줄어요'}`;
   if (km == null || Math.abs(km) < 0.1) return time;
   return `${time} · 거리는 ${Math.abs(km).toFixed(1)}km ${km > 0 ? '늘어요' : '줄어요'}`;
 }

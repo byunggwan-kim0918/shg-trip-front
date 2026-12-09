@@ -6,7 +6,7 @@ import L from 'leaflet';
 import { MapContainer, TileLayer, Marker, Polyline, Popup, Tooltip, ZoomControl, useMap } from 'react-leaflet';
 import { isApproximateLeg } from '@/lib/itinerary/factLabels';
 import { roadPath, transitPaths } from '@/lib/itinerary/roadPath';
-import { formatDuration, roundMinutes, stepTimes } from '@/lib/utils/format';
+import { formatDuration } from '@/lib/utils/format';
 import { placeCategoryLabel } from '@/lib/utils/placeCategory';
 import 'leaflet/dist/leaflet.css';
 import { setWorkerUrl } from 'maplibre-gl';
@@ -182,7 +182,7 @@ function StepMarker({
 
 function transitDetail(distance: number | null, duration: number | null, approximate = false) {
   return [distance == null ? null : distance.toFixed(1) + 'km',
-    duration == null ? null : approximate ? '약 ' + formatDuration(roundMinutes(duration)) : formatDuration(duration)].filter(Boolean).join(' · ');
+    duration == null ? null : approximate ? '약 ' + formatDuration(duration) : formatDuration(duration)].filter(Boolean).join(' · ');
 }
 
 function DayPolylines({ steps, isDark }: { steps: ItineraryStep[]; isDark: boolean }) {
@@ -635,7 +635,7 @@ export default function MapPanelInner({
                   )}
                   {infoStep.startTime && infoStep.endTime && (
                     <p className="text-muted-2 text-xs mt-0.5 tabular-nums">
-                      {stepTimes(infoStep).start} - {stepTimes(infoStep).end}
+                      {infoStep.startTime} - {infoStep.endTime}
                     </p>
                   )}
                 </div>

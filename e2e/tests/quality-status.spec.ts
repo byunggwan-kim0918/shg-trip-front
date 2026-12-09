@@ -364,7 +364,7 @@ test.describe('quality status', () => {
     await expect(page.getByText(TRIP_NOTICE.replace(/\.$/, ''))).toBeVisible();
   });
 
-  test('시각과 추정 시간은 10분 단위로 보이고 예약 시각은 그대로 둔다', async ({ page }) => {
+  test('시각과 이동 시간은 저장된 그대로 보이고 추정 이동에는 약만 붙인다', async ({ page }) => {
     const visit = { ...step(1, 1, 1, '11:22', '12:32', PORK) };
     const booked = { ...step(2, 1, 2, '12:57', '14:15', place(21, '예약 공연장', 'Arts and Entertainment', 35.16, 129.16)),
       fixed: true, reservation: { date: '2026-12-04', earliestStart: '12:57:00', latestStart: null, durationMinutes: 78 },
@@ -375,19 +375,19 @@ test.describe('quality status', () => {
     await page.goto(`/app/trips/${ID}`);
 
     const day = page.getByRole('tabpanel');
-    for (const time of ['11:20', '12:30', '12:57', '14:15', '14:30', '23:50']) {
+    for (const time of ['11:22', '12:32', '12:57', '14:15', '14:27', '23:59']) {
       await expect(day.getByText(time, { exact: true })).toBeVisible();
     }
-    await expect(day.getByText(/대중교통 약 20분/)).toBeVisible();
-    await expect(day.getByText(/도보 약 5분/)).toBeVisible();
-    await expect(page.getByText('이동 약 30분')).toBeVisible();
+    await expect(day.getByText(/대중교통 약 22분/)).toBeVisible();
+    await expect(day.getByText(/도보 약 3분/)).toBeVisible();
+    await expect(page.getByText('이동 약 25분')).toBeVisible();
   });
 
   test('추정한 이동은 약으로만 보이고 상태 문구와 미확인 안내는 적지 않는다', async ({ page }) => {
     await mockApis(page);
     await page.goto(`/app/trips/${ID}`);
 
-    await expect(page.getByText(/대중교통 약 10분 · /).first()).toBeVisible();
+    await expect(page.getByText(/대중교통 약 12분 · /).first()).toBeVisible();
     // 근거 없이 저장된 버스 구간도 하루 합계와 구간이 같이 "약"이다.
     await expect(page.getByText(/이동 약 /)).toBeVisible();
     await expect(page.getByRole('tabpanel')).not.toContainText(/예상 이동|시간표 확인 필요|미확인/);
@@ -422,7 +422,7 @@ test.describe('quality status', () => {
       await page.goto(`/app/trips/${ID}`);
 
       const day = page.getByRole('tabpanel');
-      await expect(day.getByText(confidence === 'ESTIMATED' ? /버스 약 10분/ : /버스 12분/)).toBeVisible();
+      await expect(day.getByText(confidence === 'ESTIMATED' ? /버스 약 12분/ : /버스 12분/)).toBeVisible();
       await expect(day).not.toContainText(/예상 이동|시간표/);
       await day.getByRole('button', { name: '버스 경로 자세히 보기' }).click();
       await expect(day.getByText(/버스 테스트 노선/)).toBeVisible();
@@ -443,7 +443,7 @@ test.describe('quality status', () => {
       await page.mouse.move(point.x, point.y);
       const tooltip = map.locator('.leaflet-tooltip');
       await expect(tooltip).not.toContainText(/경로|예상|미확인/);
-      await expect(tooltip).toContainText(solid ? /\d분/ : '약 10분');
+      await expect(tooltip).toContainText(solid ? /\d분/ : '약 12분');
     });
   }
 

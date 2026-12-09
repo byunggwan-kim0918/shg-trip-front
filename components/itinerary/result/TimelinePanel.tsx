@@ -22,7 +22,7 @@ import {
 import type { AlternativeOption, DayGroup, Itinerary, ItineraryStep } from '@/lib/types/itinerary';
 import { groupStepsByDay } from '@/lib/types/itinerary';
 import { useItineraryStore } from '@/lib/stores/useItineraryStore';
-import { formatBudget, formatDuration, isIntercityMode, roundMinutes } from '@/lib/utils/format';
+import { formatBudget, formatDuration, isIntercityMode } from '@/lib/utils/format';
 import { displayName } from '@/lib/utils/placeName';
 import { getDayColor } from '@/lib/constants/dayColors';
 import { parseQualityNotices } from '@/lib/utils/qualityNotices';
@@ -190,15 +190,13 @@ export default function TimelinePanel({
     const text = accessFareLabel(mode, fare);
     return text ? [{ key: `${placeId}-${mode}`, text }] : [];
   });
-  // 구간에 보이는 값을 더한 뒤 반올림해야 "약" 합계가 구간과 크게 어긋나지 않는다.
   const transitLegs = currentGroup.steps.flatMap((step) => {
     if (step.transportationDuration == null) return [];
     const approximate = isApproximateLeg(step.transportationMode, step.transportationRoute, step.travelEstimated);
-    return [{ approximate, minutes: approximate ? roundMinutes(step.transportationDuration) : step.transportationDuration }];
+    return [{ approximate, minutes: step.transportationDuration }];
   });
   const transitEstimated = transitLegs.some((leg) => leg.approximate);
-  const shownTransitMin = transitLegs.reduce((sum, leg) => sum + leg.minutes, 0);
-  const totalTransitMin = transitEstimated ? roundMinutes(shownTransitMin) : shownTransitMin;
+  const totalTransitMin = transitLegs.reduce((sum, leg) => sum + leg.minutes, 0);
   const { items: noticeItems, days: warnDays } = parseQualityNotices(qualityNotices);
   // 일차를 못 읽은 원문은 어느 날에 속하는지 모르므로 모든 Day에 보인다.
   const dayNotices = noticeItems.filter((n) => n.day === currentGroup.dayNumber || n.day == null);
@@ -425,7 +423,7 @@ export default function TimelinePanel({
                       {gap >= FREE_TIME_THRESHOLD_MIN && (
                         <div className="my-2 flex items-center gap-2 rounded-[10px] border border-dashed border-card-border px-3 py-2 text-xs text-muted">
                           <Coffee size={13} aria-hidden="true" />
-                          <span>자유시간 약 {formatGap(roundMinutes(gap))}. 주변을 자유롭게 둘러보세요</span>
+                          <span>자유시간 약 {formatGap(gap)}. 주변을 자유롭게 둘러보세요</span>
                         </div>
                       )}
                       {next.transportationMode && (

@@ -11,7 +11,6 @@ import PlacePhotoButton from '@/components/common/PlacePhotoButton';
 import { formatOpeningHours } from '@/lib/utils/openingHours';
 import { placeDescription } from '@/lib/utils/placeDescription';
 import { displayName, originalName, originalNameLang } from '@/lib/utils/placeName';
-import { roundClock, stepTimes } from '@/lib/utils/format';
 
 interface StepCardProps {
   step: ItineraryStep;
@@ -57,7 +56,7 @@ export default function StepCard({
   const name = place ? displayName(place) : '장소 정보 없음';
 
   const timeColumn = compact && !editMode;
-  const { start, end } = stepTimes(step);
+  const { startTime: start, endTime: end } = step;
   const timeRange = [start, end].filter(Boolean).join(' - ');
   const booking = step.reservation;
   const earliest = booking?.earliestStart.slice(0, 5);
@@ -168,7 +167,7 @@ export default function StepCard({
           {step.mealBreaks?.map((meal) => (
             <p key={meal.meal} className="mt-1 text-xs leading-relaxed text-text-2">
               <span className="font-semibold tabular-nums">
-                {roundClock(meal.startTime)}–{roundClock(meal.endTime)} {meal.meal === 'LUNCH' ? '점심' : '저녁'}
+                {meal.startTime}–{meal.endTime} {meal.meal === 'LUNCH' ? '점심' : '저녁'}
               </span>
               {' · '}{meal.setting === 'INSIDE_FACILITY' ? '시설 안' : `${meal.location} 환승 대기`}
             </p>

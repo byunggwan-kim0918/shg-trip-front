@@ -1,7 +1,6 @@
 import type {
   CostBasis, CostSummary, DayOfWeek, PlaceFacts, RouteFare, RouteLeg, TransportRoute, TransportType,
 } from '@/lib/types/itinerary';
-import { roundMinutes } from '@/lib/utils/format';
 
 /**
  * 화면에 쓰는 장소 사실·비용·경로 문구. 추정값은 "약"·"(참고)"로 구분하고, 확인하지 못한 값은 문구를 만들지 않는다.
@@ -135,8 +134,7 @@ export function legLabel(leg: RouteLeg, showDeparture = true): string {
   const line = leg.line ? ` ${leg.line}` : '';
   const stops = leg.from && leg.to ? ` · ${leg.from} → ${leg.to}` : '';
   const at = showDeparture ? clockOf(leg.departAt) : null;
-  const minutes = showDeparture ? leg.minutes : roundMinutes(leg.minutes);
-  return `${at ? `${at} ` : ''}${mode}${line}${stops} (${minutes}분)`;
+  return `${at ? `${at} ` : ''}${mode}${line}${stops} (${leg.minutes}분)`;
 }
 
 const SCHEDULE_BASES = new Set(['GTFS_SCHEDULE', 'OFFICIAL_SCHEDULE', 'REALTIME']);
