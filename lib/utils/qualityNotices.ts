@@ -30,9 +30,11 @@ export function parseQualityNotices(notices: string[]): QualityNoticeSummary {
     const source = raw.trim();
     if (!source) continue;
 
-    const m = source.match(/^(\d+)일차(?:에)?\s*(.+)$/);
+    const m = source.match(/^([1-9]\d*)일차(?:에|는)?\s*(.+)$/);
     if (!m) {
-      items.push({ day: null, text: trimPeriod(source), followUp: null });
+      // 여행 전체는 목록 제목에서 표시하므로 서버가 붙인 범위 표시는 반복하지 않는다.
+      const text = source.replace(/^여행 전체\s*·\s*/, '') || source;
+      items.push({ day: null, text: trimPeriod(text), followUp: null });
       continue;
     }
 

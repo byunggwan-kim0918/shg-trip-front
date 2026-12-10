@@ -4,7 +4,7 @@ import React, { useId, useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
 import { getTransportIcon } from '@/lib/constants/placeIcons';
 import { formatBudget, formatDuration, isUnrealisticLeg } from '@/lib/utils/format';
-import { fareLabel, hasConfirmedSchedule, isApproximateLeg, legLabel, needsScheduleCheck } from '@/lib/itinerary/factLabels';
+import { clockOf, fareLabel, hasConfirmedSchedule, isApproximateLeg, legLabel, needsScheduleCheck } from '@/lib/itinerary/factLabels';
 import type { TransportRoute, TransportType } from '@/lib/types/itinerary';
 import FactChip from './FactChip';
 
@@ -34,15 +34,23 @@ export const MODE_LABEL: Record<TransportType, string> = {
 };
 
 export default function TransitInfo({ mode, duration, distance, cost, departure, estimated = false, route }: TransitInfoProps) {
-  const [open, setOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const legsId = useId();
   const IconComponent = getTransportIcon(mode);
   const isUnrealistic = isUnrealisticLeg(mode, distance);
   const fare = fareLabel(route?.fare);
   const rides = route?.legs.filter((leg) => leg.mode !== 'WALK') ?? [];
   const scheduleConfirmed = hasConfirmedSchedule(route);
+  const legs = route?.legs ?? [];
+  const waitMinutes = scheduleConfirmed ? route?.waitMinutes ?? 0 : 0;
+  const hasDetails = legs.length > 1 || waitMinutes > 0 || legs.some((leg) =>
+    Boolean(leg.line || leg.from || leg.to ||
+      (scheduleConfirmed && (clockOf(leg.departAt) || clockOf(leg.arriveAt)))),
+  );
+  const open = detailsOpen && hasDetails;
   const isEstimate = isApproximateLeg(mode, route, estimated);
-  const modeLabel = needsScheduleCheck(mode, route) && rides.length === 0 && ['BUS', 'SUBWAY'].includes(mode)
+  const scheduleNeedsCheck = needsScheduleCheck(mode, route);
+  const modeLabel = scheduleNeedsCheck && rides.length === 0 && ['BUS', 'SUBWAY'].includes(mode)
     ? '대중교통' : MODE_LABEL[mode];
   const label = departure === 'intercity' ? `도시 이동 · ${MODE_LABEL[mode]}` : modeLabel;
   const durationLabel = duration == null ? null
@@ -68,16 +76,17 @@ export default function TransitInfo({ mode, duration, distance, cost, departure,
           위치 확인 필요
         </span>
       )}
+      {scheduleNeedsCheck && <span>시간표 확인 필요</span>}
       {route?.unreachable && <span className="text-warn-fg">그 시각엔 갈 수 없어요</span>}
       {fare && <FactChip label={fare} />}
       {!route?.fare && cost != null && cost > 0 && <span>요금 약 {formatBudget(cost)}원</span>}
       {scheduleConfirmed && route?.transfers != null && route.transfers > 0 && <span>환승 {route.transfers}회</span>}
-      {rides.length > 0 && (
+      {hasDetails && (
         <button
           type="button"
-          onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
+          onClick={(e) => { e.stopPropagation(); setDetailsOpen((v) => !v); }}
           aria-expanded={open}
-          aria-controls={legsId}
+          aria-controls={open ? legsId : undefined}
           aria-label={`${MODE_LABEL[mode] ?? '이동'} 경로 ${open ? '접기' : '자세히 보기'}`}
           className="inline-flex items-center gap-0.5 text-accent-weak-fg hover:underline"
         >

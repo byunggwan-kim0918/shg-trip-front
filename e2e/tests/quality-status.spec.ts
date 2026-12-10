@@ -10,6 +10,7 @@ type Json = Record<string, unknown>;
 const ID = 9001;
 const DAY2_NOTICE = '2일차 점심과 저녁이 같은 종류예요(할매국밥·돼지국밥 본점). 한 곳을 대안으로 바꿔 보세요.';
 const TRIP_NOTICE = "꼭 가고 싶다고 한 '광안리해수욕장'을(를) 일정에 넣지 못했어요.";
+const NEW_DAY_NOTICE = '1일차는 예정된 출발 시각에 맞추기 어려워요.';
 const KOREAN = 'Dining and Drinking > Restaurant > Korean Restaurant';
 const BEACH = 'Landmarks and Outdoors > Beach';
 
@@ -66,9 +67,9 @@ async function mockApis(page: Page, opts: { detail?: Json; list?: Json[] } = {})
   await page.route((url) => url.pathname === '/api/proxy/itineraries', (route: Route) =>
     route.fulfill(ok({ content: list, totalElements: list.length, totalPages: 1, number: 0, size: 20 })));
   await page.route(`**/api/proxy/itineraries/${ID}`, (route: Route) =>
-    route.fulfill(ok(opts.detail ?? itinerary([DAY2_NOTICE, TRIP_NOTICE], PORK))));
+    route.fulfill(ok(opts.detail ?? itinerary([DAY2_NOTICE, `여행 전체 · ${TRIP_NOTICE}`], PORK))));
   await page.route(`**/api/proxy/itineraries/${ID}/steps/4/select-alternative`, (route: Route) =>
-    route.fulfill(ok(itinerary([TRIP_NOTICE], GALBI))));
+    route.fulfill(ok(itinerary([`여행 전체 · ${TRIP_NOTICE}`, NEW_DAY_NOTICE], GALBI))));
   await page.route(`**/api/proxy/itineraries/${ID}/steps/4/alternatives/41/preview`, (route: Route) => route.fulfill(ok({
     incoming: null, outgoing: null, costBefore: 10000, costAfter: 30000, openAtTime: null, closedThatDay: false,
     alreadyOnDay: null, resolvedNotices: [DAY2_NOTICE], newNotices: [], blockedReason: null, nights: 1,
@@ -275,7 +276,10 @@ test.describe('quality status', () => {
     };
     await mockApis(page, { detail });
     await page.goto(`/app/trips/${ID}`);
-    await expect(page.getByText(/곤돌라 왕복 성인 2명 기준 약 30,240원.*3,600 JPY/).first()).toBeVisible();
+    await page.getByRole('button', { name: '여행 상세 정보' }).click();
+    const details = page.getByRole('dialog', { name: '여행 상세 정보' });
+    await expect(details.getByText(/곤돌라 왕복 성인 2명 기준 약 30,240원.*3,600 JPY/)).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(page.getByText(/배 왕복/)).toHaveCount(0);
     // 금액을 모르는 항목이 있는 합계는 "이상"이고 상태 설명을 붙이지 않는다.
     await expect(page.getByText('70,240원 이상')).toBeVisible();
@@ -301,13 +305,14 @@ test.describe('quality status', () => {
     } });
     await page.goto(`/app/trips/${ID}`);
 
-    await page.getByText('비용 내역과 예산 조정', { exact: true }).click();
+    await page.getByRole('button', { name: '여행 상세 정보' }).click();
     await expect(page.getByText('현재 방문 유지 · 353,800원 이상')).toBeVisible();
     await expect(page.getByText('선택 방문을 줄인 안 · 299,800원 이상 예상')).toBeVisible();
     await expect(page.getByText('53,800원 이상 초과')).toBeVisible();
     await expect(page.getByText('금액을 모르는 항목이 있어 예산 안에 드는지는 알 수 없어요.')).toBeVisible();
     await expect(page.getByText(/미확인/)).toHaveCount(0);
     await page.getByRole('button', { name: '선택 방문 편집' }).click();
+    await expect(page.getByRole('dialog', { name: '여행 상세 정보' })).toBeHidden();
     await expect(page.getByRole('button', { name: '편집 완료' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Day 2' })).toHaveAttribute('aria-selected', 'true');
   });
@@ -349,7 +354,12 @@ test.describe('quality status', () => {
     await mockApis(page);
     await page.goto(`/app/trips/${ID}`);
 
+    const tripNotice = page.getByRole('region', { name: '여행 전체 확인 사항' });
+    const timeline = page.getByRole('region', { name: '여행 일정' });
+    await expect(tripNotice.getByText(TRIP_NOTICE.replace(/\.$/, ''))).toBeVisible();
+    await expect(timeline).not.toContainText('점심과 저녁이 같은 종류예요');
     await page.getByRole('tab', { name: /Day 2/ }).click();
+    await expect(timeline).not.toContainText(TRIP_NOTICE.replace(/\.$/, ''));
     // 할 일 문장은 그 항목 바로 뒤에 붙는다.
     await expect(page.getByText('점심과 저녁이 같은 종류예요(할매국밥·돼지국밥 본점) · 한 곳을 대안으로 바꿔 보세요')).toBeVisible();
     await expect(page.getByText(TRIP_NOTICE.replace(/\.$/, ''))).toBeVisible();
@@ -360,8 +370,11 @@ test.describe('quality status', () => {
     await expect(dialog.getByText('바꾸면 해결돼요')).toBeVisible();
     await dialog.getByRole('button', { name: '바꾸기' }).click();
 
-    await expect(page.getByText('점심과 저녁이 같은 종류예요')).toHaveCount(0);
-    await expect(page.getByText(TRIP_NOTICE.replace(/\.$/, ''))).toBeVisible();
+    await expect(timeline).not.toContainText('점심과 저녁이 같은 종류예요');
+    await expect(tripNotice.getByText(TRIP_NOTICE.replace(/\.$/, ''))).toHaveCount(1);
+    await expect(timeline).not.toContainText('예정된 출발 시각');
+    await page.getByRole('tab', { name: /Day 1/ }).click();
+    await expect(timeline.getByText(/예정된 출발 시각에 맞추기 어려워요/)).toBeVisible();
   });
 
   test('시각과 이동 시간은 저장된 그대로 보이고 추정 이동에는 약만 붙인다', async ({ page }) => {
@@ -383,14 +396,15 @@ test.describe('quality status', () => {
     await expect(page.getByText('이동 약 25분')).toBeVisible();
   });
 
-  test('추정한 이동은 약으로만 보이고 상태 문구와 미확인 안내는 적지 않는다', async ({ page }) => {
+  test('추정 이동에 약을 붙이고 확인이 필요한 시간표를 안내한다', async ({ page }) => {
     await mockApis(page);
     await page.goto(`/app/trips/${ID}`);
 
     await expect(page.getByText(/대중교통 약 12분 · /).first()).toBeVisible();
     // 근거 없이 저장된 버스 구간도 하루 합계와 구간이 같이 "약"이다.
     await expect(page.getByText(/이동 약 /)).toBeVisible();
-    await expect(page.getByRole('tabpanel')).not.toContainText(/예상 이동|시간표 확인 필요|미확인/);
+    await expect(page.getByRole('tabpanel').getByText('시간표 확인 필요')).toBeVisible();
+    await expect(page.getByRole('tabpanel')).not.toContainText(/경로 데이터 미지원|도로·보행망 계산/);
   });
 
   for (const { confidence, complete, solid, title } of [
@@ -423,7 +437,8 @@ test.describe('quality status', () => {
 
       const day = page.getByRole('tabpanel');
       await expect(day.getByText(confidence === 'ESTIMATED' ? /버스 약 12분/ : /버스 12분/)).toBeVisible();
-      await expect(day).not.toContainText(/예상 이동|시간표/);
+      await expect(day.getByText('시간표 확인 필요')).toHaveCount(confidence === 'ESTIMATED' ? 1 : 0);
+      await expect(day).not.toContainText(/경로 데이터 미지원|도로·보행망 계산/);
       await day.getByRole('button', { name: '버스 경로 자세히 보기' }).click();
       await expect(day.getByText(/버스 테스트 노선/)).toBeVisible();
       await expect(day.getByText(/11:48/)).toHaveCount(confidence === 'ESTIMATED' ? 0 : 1);
@@ -474,7 +489,8 @@ test.describe('quality status', () => {
     await expect(day.getByText('숙소에서 출발')).toBeVisible();
     await expect(day.getByText('요금 약 4,500원')).toBeVisible();
     await expect(day.getByText('요금 약 3,500원')).toBeVisible();
-    await expect(day).not.toContainText(/시간표|경로 데이터/);
+    await expect(day.getByText('시간표 확인 필요').first()).toBeVisible();
+    await expect(day).not.toContainText(/경로 데이터 미지원|도로·보행망 계산/);
 
     await day.getByRole('button', { name: '버스 경로 자세히 보기' }).click();
     await expect(day.getByText(/버스 테스트 노선/)).toBeVisible();

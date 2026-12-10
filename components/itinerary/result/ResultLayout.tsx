@@ -13,7 +13,9 @@ import Toast from '@/components/common/Toast';
 import ConfirmModal from '@/components/common/ConfirmModal';
 import EditItineraryModal from './EditItineraryModal';
 import TripWorkspace, { type WorkspaceView } from './TripWorkspace';
-import CostSummaryLine from './CostSummaryLine';
+import { parseQualityNotices } from '@/lib/utils/qualityNotices';
+import QualityNotices from './QualityNotices';
+import CostSummaryLine, { costSummaryDetails } from './CostSummaryLine';
 import BudgetOptions from './BudgetOptions';
 import { clearTripChatStart } from '@/lib/hooks/useTripChat';
 import { continueItineraryChat } from '@/lib/data/tripChatService';
@@ -223,12 +225,15 @@ export default function ResultLayout() {
   const costSummary = currentItinerary.costSummary ?? null;
   const hasSteps = currentItinerary.steps.length > 0;
   // 과거 데이터에는 없는 필드다.
-  const qualityNotices = currentItinerary.qualityNotices ?? [];
+  const qualityNotices = parseQualityNotices(currentItinerary.qualityNotices ?? []);
+  const tripNotices = qualityNotices.items.filter(({ day }) => day === null);
 
   // 이동비를 빼면 렌터카/택시 여행 지출이 과소 표시된다.
   // 대안 선택이 바로 반영되게 steps에서 합산한다.
   const estimatedTotal = currentItinerary.steps.reduce(
     (sum, s) => sum + (s.estimatedCost ?? 0) + (s.transportationCost ?? 0), 0);
+  const costDetails = costSummary ? costSummaryDetails(costSummary) : [];
+  const budgetComparison = totalBudget == null ? null : currentItinerary.budgetComparison;
   const budgetPct = totalBudget && totalBudget > 0
     ? Math.round((estimatedTotal / totalBudget) * 100)
     : null;
@@ -297,6 +302,12 @@ export default function ResultLayout() {
         </div>
       )}
 
+      {tripNotices.length > 0 && (
+        <section aria-label="여행 전체 확인 사항" className="px-3 pt-2 lg:px-0">
+          <QualityNotices items={tripNotices} title="여행 전체 확인 사항" />
+        </section>
+      )}
+
       <TripWorkspace
         itinerary={currentItinerary}
         selectedDay={selectedDay}
@@ -308,22 +319,27 @@ export default function ResultLayout() {
         editMode={editMode}
         onRequestDeleteStep={setStepToDelete}
         qualityNotices={qualityNotices}
-        details={(
-          <>
-            <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13px] text-muted empty:hidden">
-              {costSummary && <CostSummaryLine summary={costSummary} budget={totalBudget} compact />}
-              {!costSummary && (totalBudget != null || estimatedTotal > 0) && (
-                <span className={overBudget ? 'font-semibold text-danger' : undefined}>
-                  약 <b className="tabular-nums text-foreground">{formatBudget(estimatedTotal)}원</b>
-                  {totalBudget != null && (
-                    <> / 예산 <span className="tabular-nums">{formatBudget(totalBudget)}원{budgetPct != null && ` (약 ${budgetPct}%)`}</span></>
-                  )}
-                </span>
-              )}
-            </div>
-            {currentItinerary.budgetComparison && totalBudget != null && (
+        summary={(
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13px] text-muted empty:hidden">
+            {costSummary && <CostSummaryLine summary={costSummary} budget={totalBudget} />}
+            {!costSummary && (totalBudget != null || estimatedTotal > 0) && (
+              <span className={overBudget ? 'font-semibold text-danger' : undefined}>
+                약 <b className="tabular-nums text-foreground">{formatBudget(estimatedTotal)}원</b>
+                {totalBudget != null && (
+                  <> / 예산 <span className="tabular-nums">{formatBudget(totalBudget)}원{budgetPct != null && ` (약 ${budgetPct}%)`}</span></>
+                )}
+              </span>
+            )}
+          </div>
+        )}
+        details={costDetails.length > 0 || budgetComparison ? (
+          <div className="space-y-2 text-xs leading-relaxed text-muted">
+            {costDetails.length > 0 && (
+              <ul className="space-y-1">{costDetails.map((text, index) => <li key={index}>{text}</li>)}</ul>
+            )}
+            {budgetComparison && totalBudget != null && (
               <BudgetOptions
-                comparison={currentItinerary.budgetComparison}
+                comparison={budgetComparison}
                 budget={totalBudget}
                 onEdit={(day) => {
                   setSelectedDay(day);
@@ -333,8 +349,8 @@ export default function ResultLayout() {
                 onBudgetEdit={() => setEditOpen(true)}
               />
             )}
-          </>
-        )}
+          </div>
+        ) : undefined}
         actions={(
           <>
             <div

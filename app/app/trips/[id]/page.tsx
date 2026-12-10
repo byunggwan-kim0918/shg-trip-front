@@ -51,31 +51,32 @@ function ItineraryDetail({ id }: { id: number }) {
     if (!waiting) return;
 
     let attempts = 0;
+    let revision = -1;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
 
-    // 폴링을 끝내야 하면 true.
     const poll = async (): Promise<boolean> => {
-      attempts += 1;
-      try {
-        const fresh = await fetchItinerary(id);
-        if (cancelled) return true;
-        // 편집(재정렬/삭제) 결과를 되돌리지 않게 순서·집합은 두고 채움 필드만 머지한다.
-        applyAsyncFill(fresh);
-        const stillPending = hasPendingStory(fresh) || hasEnrichingPlaces(fresh);
-        if (!stillPending || attempts >= STORY_POLL_MAX_ATTEMPTS) {
-          setStoryPending(false);
-          settleEnriching();
-          return true;
-        }
-      } catch {
-        if (attempts >= STORY_POLL_MAX_ATTEMPTS) {
-          setStoryPending(false);
-          settleEnriching();
-          return true;
-        }
+      const before = useItineraryStore.getState();
+      if (before.currentItinerary?.id !== id) return true;
+      if (before.isEditingSteps || before.isSelectingAlternative) return false;
+      if (revision !== before.fillRevision) {
+        revision = before.fillRevision;
+        attempts = 0;
       }
-      return false;
+
+      const fresh = await fetchItinerary(id).catch(() => null);
+      const current = useItineraryStore.getState();
+      if (cancelled || current.currentItinerary?.id !== id) return true;
+      if (current.fillRevision !== revision || current.isEditingSteps || current.isSelectingAlternative) return false;
+      if (fresh && applyAsyncFill(fresh, revision)) {
+        const merged = useItineraryStore.getState().currentItinerary;
+        if (merged && !hasPendingStory(merged) && !hasEnrichingPlaces(merged)) return true;
+      }
+      attempts += 1;
+      if (attempts < STORY_POLL_MAX_ATTEMPTS) return false;
+      setStoryPending(false);
+      settleEnriching();
+      return true;
     };
 
     // 응답이 늦으면 앞선 조회가 나중에 도착해 끝난 이야기를 되돌리므로 한 번에 하나만 조회한다.

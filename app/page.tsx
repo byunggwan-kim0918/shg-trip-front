@@ -14,6 +14,7 @@ import {
   SENTENCE_PLACEHOLDER,
   EXAMPLE_CHIPS,
 } from '@/lib/constants/newTrip';
+import { TRIP_PREVIEW } from '@/lib/constants/tripPreview';
 import { ROUTES } from '@/lib/routes';
 
 /** 유채색 예산(3개)을 넘기지 않게 같은 올리브 계열을 명도로만 나눈다. */
@@ -21,20 +22,6 @@ const BUDGET_SPLIT = [
   { label: '숙소', amount: '140,000원', pct: '52.6%', tone: 'var(--accent)' },
   { label: '식비', amount: '92,000원', pct: '34.6%', tone: 'color-mix(in oklab, var(--accent) 55%, transparent)' },
   { label: '교통', amount: '34,000원', pct: '12.8%', tone: 'color-mix(in oklab, var(--accent) 28%, transparent)' },
-] as const;
-
-const ROUTE_STRIP = [
-  { name: '공항', km: '' },
-  { name: '동문시장', km: '7.4km' },
-  { name: '성산일출봉', km: '11.2km' },
-  { name: '서연의집', km: '4.1km' },
-] as const;
-
-const HERO_PREVIEW_STEPS = [
-  { time: '10:30', name: '제주국제공항', transit: '차로 18분 · 7.4km' },
-  { time: '12:10', name: '동문재래시장', transit: '차로 24분 · 11.2km' },
-  { time: '14:00', name: '성산일출봉', transit: '차로 12분 · 4.1km' },
-  { time: '16:40', name: '카페 서연의집', transit: null },
 ] as const;
 
 /** Google은 홈페이지 WebSite 구조화 데이터의 name을 검색 결과 사이트 이름으로 우선 쓴다. 없으면 도메인이 뜬다. */
@@ -51,7 +38,7 @@ export default function Home() {
   const router = useRouter();
   const [sentence, setSentence] = useState('');
 
-  /** 비로그인이면 middleware가 /login으로 보내므로 문장은 sessionStorage에 먼저 남긴다. */
+  /** 새 여행으로 이동한 뒤에도 입력 문장을 이어서 쓴다. */
   const startTrip = () => {
     if (sentence.trim()) {
       sessionStorage.setItem(NEW_TRIP_SENTENCE_KEY, sentence.trim());
@@ -62,8 +49,8 @@ export default function Home() {
   return (
     <div className="min-h-[100dvh] bg-surface">
       <JsonLd data={WEBSITE_JSON_LD} />
-      <header className="sticky top-0 z-50 border-b border-divider bg-header-bg backdrop-blur-xl">
-        <div className="mx-auto flex h-[66px] max-w-6xl items-center justify-between px-5 sm:px-10">
+      <header className="sticky top-0 z-50 border-b border-divider bg-header-bg backdrop-blur-xl px-5 sm:px-10">
+        <div className="mx-auto flex h-[66px] max-w-6xl items-center justify-between">
           <div className="flex items-center gap-2.5">
             <Logo size={28} />
             <span className="text-[15px] font-extrabold tracking-[-0.02em] text-foreground">SHG trip</span>
@@ -156,28 +143,28 @@ export default function Home() {
 
               <div className="flex items-baseline gap-2.5 px-5 pb-1 pt-4">
                 <span className="text-[15px] font-extrabold tracking-[-0.02em] text-foreground">Day 1</span>
-                <span className="text-xs font-medium text-muted tabular-nums">10.17 (토)</span>
-                <span className="ml-auto text-xs font-medium text-muted tabular-nums">총 이동 44.4km</span>
+                <span className="text-xs font-medium text-muted tabular-nums">{TRIP_PREVIEW.date}</span>
+                <span className="ml-auto text-xs font-medium text-muted tabular-nums">표시 구간 {TRIP_PREVIEW.distance}km</span>
               </div>
 
               <ol className="px-5 pb-5 pt-2">
-                {HERO_PREVIEW_STEPS.map((step, i) => (
+                {TRIP_PREVIEW.steps.map((step, i) => (
                   <li key={step.name} className="relative flex gap-3.5">
                     <div className="flex flex-col items-center">
                       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-fg tabular-nums">
                         {i + 1}
                       </span>
-                      {i < HERO_PREVIEW_STEPS.length - 1 && (
+                      {i < TRIP_PREVIEW.steps.length - 1 && (
                         <span className="w-px flex-1 bg-divider" aria-hidden="true" />
                       )}
                     </div>
-                    <div className={i < HERO_PREVIEW_STEPS.length - 1 ? 'min-w-0 flex-1 pb-4' : 'min-w-0 flex-1'}>
+                    <div className={i < TRIP_PREVIEW.steps.length - 1 ? 'min-w-0 flex-1 pb-4' : 'min-w-0 flex-1'}>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-[13px] font-bold text-accent-weak-fg tabular-nums">{step.time}</span>
+                        <span className="text-[13px] font-bold text-accent-weak-fg tabular-nums">{step.start}</span>
                         <span className="truncate text-sm font-bold text-foreground">{step.name}</span>
                       </div>
-                      {step.transit && (
-                        <span className="mt-1 block text-xs font-medium text-muted tabular-nums">{step.transit}</span>
+                      {step.nextMove && (
+                        <span className="mt-1 block text-xs font-medium text-muted tabular-nums">차로 {step.nextMove.minutes}분 · {step.nextMove.km.toFixed(1)}km</span>
                       )}
                     </div>
                   </li>
@@ -210,23 +197,23 @@ export default function Home() {
                 </p>
               </div>
               <ol className="flex items-start" aria-label="동선 예시">
-                {ROUTE_STRIP.map((stop, i) => (
+                {TRIP_PREVIEW.steps.map((stop, i) => (
                   <li
-                    key={stop.name}
+                    key={stop.shortName}
                     className={i === 0 ? 'flex min-w-0 shrink-0 flex-col gap-2' : 'flex min-w-0 flex-1 flex-col gap-2'}
                   >
                     <div className="flex items-center gap-1.5">
                       {i > 0 && (
                         <>
                           <span className="h-px flex-1 bg-card-border" aria-hidden="true" />
-                          <span className="shrink-0 text-xs font-semibold text-muted-2 tabular-nums">{stop.km}</span>
+                          <span className="shrink-0 text-xs font-semibold text-muted-2 tabular-nums">{stop.move?.km.toFixed(1)}km</span>
                           <span className="h-px flex-1 bg-card-border" aria-hidden="true" />
                         </>
                       )}
                       <span className="h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden="true" />
                     </div>
                     <span className="truncate text-xs font-semibold text-text-2" style={{ marginLeft: i === 0 ? 0 : 'auto', marginRight: i === 0 ? 'auto' : 0 }}>
-                      {stop.name}
+                      {stop.shortName}
                     </span>
                   </li>
                 ))}
@@ -273,7 +260,7 @@ export default function Home() {
               <div>
                 <h3 className="mb-1.5 text-[17px] font-bold text-foreground">링크 공유</h3>
                 <p className="max-w-[62ch] text-[13px] leading-[1.6] text-muted">
-                  링크 하나로 일행을 초대해 같은 일정을 함께 보고 편집합니다.
+                  링크를 받은 일행은 로그인 없이 일정과 지도를 볼 수 있어요.
                 </p>
               </div>
               </article>

@@ -22,7 +22,7 @@ async function refreshIfStale(e: unknown, itineraryId: number, fallback: string)
   try {
     const fresh = await fetchItinerary(itineraryId);
     if (useItineraryStore.getState().currentItinerary?.id === itineraryId) {
-      useItineraryStore.setState({ currentItinerary: fresh, expandedStepId: null });
+      useItineraryStore.setState((state) => ({ ...replaceSnapshot(state, fresh), expandedStepId: null }));
     }
     return STALE_EDIT_MESSAGE;
   } catch {
@@ -87,6 +87,7 @@ interface ItineraryState {
   storyPending: boolean;
   /** 지금 보는 일정의 제목을 이 화면에서 고쳤는지. 고친 뒤에는 재조회 응답이 제목을 바꾸지 않는다. */
   titleEdited: boolean;
+  fillRevision: number;
 }
 
 interface ItineraryActions {
@@ -95,11 +96,8 @@ interface ItineraryActions {
   applyInfoEdit: (itinerary: Itinerary) => void;
   /** 보고 있는 day/확장 상태를 유지한 채 일정 데이터만 교체한다. */
   refreshCurrentItinerary: (itinerary: Itinerary) => void;
-  /**
-   * 폴링 전용 머지. 편집으로 바뀐 steps 순서·집합은 두고 id가 같은 스텝의 채움 필드만 덮어써
-   * stale 폴링 응답이 편집 결과를 되돌리지 못하게 한다.
-   */
-  applyAsyncFill: (fresh: Itinerary) => void;
+  /** 같은 편집 시점에서 읽은 보강 응답을 받아들였는지 반환한다. */
+  applyAsyncFill: (fresh: Itinerary, revision: number) => boolean;
   /** 재조회를 끝낸 뒤 남은 보강 대기 표시를 거둔다. 보강이 늦어지면 소개 자리는 원래 설명으로 돌아간다. */
   settleEnriching: () => void;
   setSelectedDay: (day: number) => void;
@@ -125,6 +123,11 @@ interface ItineraryActions {
   removeItinerary: (id: number) => Promise<void>;
   /** 상세에서 바꾼 제목·태그·상태를 사이드바·목록용 요약에도 반영 */
   patchItinerarySummary: (id: number, patch: Partial<ItinerarySummary>) => void;
+}
+
+// story 저장은 일정 버전을 올리지 않으므로 조회 시작 시점과 로컬 편집 완료를 직접 대조한다.
+function replaceSnapshot(state: ItineraryState, currentItinerary: Itinerary) {
+  return { currentItinerary, fillRevision: state.fillRevision + 1 };
 }
 
 function patchListSummary(state: ItineraryState, id: number, patch: Partial<ItinerarySummary>) {
@@ -191,10 +194,11 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set,
   loadingProgress: 0,
   storyPending: false,
   titleEdited: false,
+  fillRevision: 0,
 
   setCurrentItinerary: (itinerary) =>
     set((state) => ({
-      currentItinerary: itinerary,
+      ...replaceSnapshot(state, itinerary),
       selectedDay: 1,
       titleEdited: state.currentItinerary?.id === itinerary.id && state.titleEdited,
       // 목록을 읽은 뒤에 이야기가 끝나면 목록에는 임시 제목이 남아 있다.
@@ -203,49 +207,67 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set,
 
   applyInfoEdit: (itinerary) =>
     set((state) => ({
-      currentItinerary: itinerary,
+      ...replaceSnapshot(state, itinerary),
       selectedDay: 1,
       titleEdited: state.titleEdited || itinerary.title !== state.currentItinerary?.title,
     })),
 
   refreshCurrentItinerary: (itinerary) =>
-    set(() => ({ currentItinerary: itinerary })),
+    set((state) => replaceSnapshot(state, itinerary)),
 
-  applyAsyncFill: (fresh) =>
-    set((state) => {
-      const cur = state.currentItinerary;
-      if (!cur || cur.id !== fresh.id) return { currentItinerary: fresh };
-      const freshById = new Map(fresh.steps.map((s) => [s.id, s]));
-      const steps = cur.steps.map((s) => {
-        const f = freshById.get(s.id);
-        if (!f) return s; // 편집으로 삭제된/추가된 스텝은 현재 상태 유지
-        // 순서(stepOrder)·시간·교통은 편집 반영 값을 보존하고 비동기 채움 필드만 덮어쓴다.
-        const place = s.place && f.place && f.place.id === s.place.id ? fillPlace(s.place, f.place) : s.place;
-        return { ...s, notes: f.notes ?? s.notes, place };
-      });
-      // 서버는 이야기를 끝낼 때 임시 제목을 바꾸므로 화면이 끝남을 처음 볼 때만 제목을 따른다.
-      const storyFinished = cur.storyStatus === 'PENDING' && fresh.storyStatus !== 'PENDING';
-      const title = storyFinished && fresh.title && !state.titleEdited ? fresh.title : cur.title;
-      const cover = fresh.coverImage
-        ? {
-            coverImage: fresh.coverImage,
-            coverImageCredit: fresh.coverImageCredit,
-            coverImageLicense: fresh.coverImageLicense,
-            coverImageSourceUrl: fresh.coverImageSourceUrl,
-          }
-        : {};
+  applyAsyncFill: (fresh, revision) => {
+    const state = get();
+    const cur = state.currentItinerary;
+    if (!cur || cur.id !== fresh.id || revision !== state.fillRevision ||
+        state.isEditingSteps || state.isSelectingAlternative ||
+        cur.startDate !== fresh.startDate || cur.endDate !== fresh.endDate) return false;
+
+    const freshById = new Map(fresh.steps.map((step) => [step.id, step]));
+    // 서버 이야기는 날짜와 장소에 붙는다. 이전 구성의 완료 상태와 제목도 함께 건너뛴다.
+    if (cur.steps.length !== fresh.steps.length || cur.steps.some((step) => {
+      const incoming = freshById.get(step.id);
+      return !incoming || incoming.dayNumber !== step.dayNumber ||
+        incoming.stepOrder !== step.stepOrder || incoming.place?.id !== step.place?.id ||
+        incoming.startTime !== step.startTime || incoming.endTime !== step.endTime;
+    })) return false;
+
+    if ((cur.storyStatus === 'DONE' || cur.storyStatus === 'FAILED') &&
+        fresh.storyStatus === 'PENDING') return false;
+
+    const steps = cur.steps.map((step) => {
+      const incoming = freshById.get(step.id)!;
+      if (!step.place || !incoming.place) return step;
       return {
-        currentItinerary: {
-          ...cur,
-          title,
-          ...cover,
-          steps,
-          enrichingPlaceIds: fresh.enrichingPlaceIds ?? [],
-          storyStatus: fresh.storyStatus,
-        },
-        ...(title !== cur.title && patchListSummary(state, cur.id, { title })),
+        ...step,
+        // 비동기 저장은 새 문장만 쓴다. 편집 응답의 null은 스냅샷 교체에서 그대로 반영한다.
+        notes: incoming.notes ?? step.notes,
+        place: fillPlace(step.place, incoming.place),
       };
-    }),
+    });
+    const storyStatus = fresh.storyStatus ?? cur.storyStatus;
+    const title = cur.storyStatus === 'PENDING' && storyStatus === 'DONE' && fresh.title && !state.titleEdited
+      ? fresh.title : cur.title;
+    const cover = fresh.coverImage
+      ? {
+          coverImage: fresh.coverImage,
+          coverImageCredit: fresh.coverImageCredit,
+          coverImageLicense: fresh.coverImageLicense,
+          coverImageSourceUrl: fresh.coverImageSourceUrl,
+        }
+      : {};
+    set({
+      currentItinerary: {
+        ...cur,
+        title,
+        ...cover,
+        steps,
+        enrichingPlaceIds: fresh.enrichingPlaceIds ?? cur.enrichingPlaceIds,
+        storyStatus,
+      },
+      ...(title !== cur.title && patchListSummary(state, cur.id, { title })),
+    });
+    return true;
+  },
 
   settleEnriching: () =>
     set((state) => (state.currentItinerary
@@ -263,11 +285,12 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set,
 
   selectAlternativeStep: async (itineraryId, stepId, alternativeId) => {
     const state = useItineraryStore.getState();
-    if (state.isSelectingAlternative) return;
+    if (state.isSelectingAlternative || state.isEditingSteps || state.currentItinerary?.id !== itineraryId) return;
     set({ isSelectingAlternative: true, alternativeError: null });
     try {
       const updated = await selectAlternative(itineraryId, stepId, alternativeId);
-      set(() => ({ currentItinerary: updated, expandedStepId: null }));
+      set((current) => current.currentItinerary?.id === itineraryId
+        ? { ...replaceSnapshot(current, updated), expandedStepId: null } : current);
     } catch (e) {
       set({ alternativeError: await refreshIfStale(e, itineraryId, '대안 선택에 실패했습니다.') });
     } finally {
@@ -277,7 +300,7 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set,
 
   reorderStepsAction: async (itineraryId, dayNumber, orderedStepIds) => {
     const state = useItineraryStore.getState();
-    if (state.isEditingSteps || !state.currentItinerary) return;
+    if (state.isEditingSteps || state.isSelectingAlternative || state.currentItinerary?.id !== itineraryId) return;
     const snapshot = state.currentItinerary;
     // 교통정보는 서버 응답이 채운다.
     set({
@@ -287,9 +310,9 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set,
     });
     try {
       const updated = await reorderSteps(itineraryId, dayNumber, orderedStepIds);
-      set(() => ({ currentItinerary: updated }));
+      set((current) => current.currentItinerary?.id === itineraryId ? replaceSnapshot(current, updated) : current);
     } catch (e) {
-      set({ currentItinerary: snapshot });
+      set((current) => current.currentItinerary?.id === itineraryId ? replaceSnapshot(current, snapshot) : current);
       set({ stepError: await refreshIfStale(e, itineraryId, '순서 변경에 실패했습니다.') });
     } finally {
       set({ isEditingSteps: false });
@@ -298,11 +321,12 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set,
 
   deleteStepAction: async (itineraryId, stepId) => {
     const state = useItineraryStore.getState();
-    if (state.isEditingSteps || !state.currentItinerary) return;
+    if (state.isEditingSteps || state.isSelectingAlternative || state.currentItinerary?.id !== itineraryId) return;
     set({ isEditingSteps: true, stepError: null });
     try {
       const updated = await deleteStep(itineraryId, stepId);
-      set(() => ({ currentItinerary: updated, expandedStepId: null }));
+      set((current) => current.currentItinerary?.id === itineraryId
+        ? { ...replaceSnapshot(current, updated), expandedStepId: null } : current);
     } catch (e) {
       set({ stepError: await refreshIfStale(e, itineraryId, '일정 삭제에 실패했습니다.') });
     } finally {
@@ -312,11 +336,11 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set,
 
   addStepAction: async (itineraryId, dayNumber, placeId) => {
     const state = useItineraryStore.getState();
-    if (state.isEditingSteps || !state.currentItinerary) return false;
+    if (state.isEditingSteps || state.isSelectingAlternative || state.currentItinerary?.id !== itineraryId) return false;
     set({ isEditingSteps: true, stepError: null });
     try {
       const updated = await addStep(itineraryId, dayNumber, placeId);
-      set(() => ({ currentItinerary: updated }));
+      set((current) => current.currentItinerary?.id === itineraryId ? replaceSnapshot(current, updated) : current);
       return true;
     } catch (e) {
       set({ stepError: await refreshIfStale(e, itineraryId, '장소를 넣지 못했습니다.') });
@@ -328,11 +352,12 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set,
 
   moveStepAction: async (itineraryId, stepId, toDay) => {
     const state = useItineraryStore.getState();
-    if (state.isEditingSteps || !state.currentItinerary) return;
+    if (state.isEditingSteps || state.isSelectingAlternative || state.currentItinerary?.id !== itineraryId) return;
     set({ isEditingSteps: true, stepError: null });
     try {
       const updated = await moveStep(itineraryId, stepId, toDay);
-      set(() => ({ currentItinerary: updated, expandedStepId: null }));
+      set((current) => current.currentItinerary?.id === itineraryId
+        ? { ...replaceSnapshot(current, updated), expandedStepId: null } : current);
     } catch (e) {
       set({ stepError: await refreshIfStale(e, itineraryId, '다른 날로 옮기지 못했습니다.') });
     } finally {

@@ -129,12 +129,13 @@ function transportServiceLabel(leg: RouteLeg): string {
 }
 
 /** 탈 것 한 토막 요약: "09:12 버스 102 · 시청 → 해운대 (25분)" */
-export function legLabel(leg: RouteLeg, showDeparture = true): string {
+export function legLabel(leg: RouteLeg, showTimes = true): string {
   const mode = transportServiceLabel(leg);
   const line = leg.line ? ` ${leg.line}` : '';
-  const stops = leg.from && leg.to ? ` · ${leg.from} → ${leg.to}` : '';
-  const at = showDeparture ? clockOf(leg.departAt) : null;
-  return `${at ? `${at} ` : ''}${mode}${line}${stops} (${leg.minutes}분)`;
+  const stops = [leg.from, leg.to].filter(Boolean).join(' → ');
+  const departure = showTimes ? clockOf(leg.departAt) : null;
+  const arrival = showTimes ? clockOf(leg.arriveAt) : null;
+  return `${departure ? `${departure} ` : ''}${mode}${line}${stops ? ` · ${stops}` : ''}${arrival ? ` · ${arrival} 도착` : ''} (${leg.minutes}분)`;
 }
 
 const SCHEDULE_BASES = new Set(['GTFS_SCHEDULE', 'OFFICIAL_SCHEDULE', 'REALTIME']);
