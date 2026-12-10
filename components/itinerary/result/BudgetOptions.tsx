@@ -43,8 +43,8 @@ export default function BudgetOptions({ comparison, budget, onEdit, onBudgetEdit
   const excess = currentTotal - budget;
   const budgetLabel = policy === 'CAP' ? '예산 상한' : policy === 'TARGET' ? '목표 예산' : '예산';
   return (
-    <details className="mt-2 text-xs leading-relaxed text-muted-2">
-      <summary className="w-fit cursor-pointer font-semibold">{excess > 0 ? '비용 내역과 예산 조정' : '비용 내역'}</summary>
+    <section className="mt-2 text-xs leading-relaxed text-muted-2">
+      <h3 className="font-semibold text-foreground">{excess > 0 ? '비용 내역과 예산 조정' : '비용 내역'}</h3>
       <div className="mt-1 space-y-1">
         <p className="font-semibold text-foreground">현재 방문 유지 · {atLeast(currentTotal, current)}</p>
         <p>{budgetLabel} {won(budget)}</p>
@@ -61,16 +61,16 @@ export default function BudgetOptions({ comparison, budget, onEdit, onBudgetEdit
           </div>
         )}
         {excess > 0 && (
-          <div className="flex flex-wrap gap-x-3">
+          <form method="dialog" className="flex flex-wrap gap-x-3">
             {firstRemoval && onEdit && (
-              <button type="button" onClick={() => onEdit(firstRemoval.day)} className="font-semibold text-foreground underline">
+              <button type="submit" onClick={() => onEdit(firstRemoval.day)} className="font-semibold text-foreground underline">
                 선택 방문 편집
               </button>
             )}
-            {onBudgetEdit && <button type="button" onClick={onBudgetEdit} className="font-semibold text-foreground underline">예산 변경</button>}
-          </div>
+            {onBudgetEdit && <button type="submit" onClick={onBudgetEdit} className="font-semibold text-foreground underline">예산 변경</button>}
+          </form>
         )}
       </div>
-    </details>
+    </section>
   );
 }

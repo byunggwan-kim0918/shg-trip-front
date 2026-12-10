@@ -49,7 +49,7 @@ test('공유 화면은 상단 막대 없이 일정 상세와 같은 작업 영�
   await expect(page.getByRole('link', { name: 'SHG trip' })).toHaveAttribute('href', '/');
   await expect(page.getByRole('link', { name: '나도 만들기' })).toHaveAttribute('href', '/');
   await expect(page.getByRole('region', { name: '여행 지도' }).getByTitle('1번 인천 차이나타운')).toBeVisible();
-  await expect(page.getByText('11:20', { exact: true })).toBeVisible();
+  await expect(page.getByText('11:22', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '일정 더보기' })).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(/예산|500,000|165,000/);
   // 확대·축소 버튼은 왼쪽 위의 여행 정보 카드에 가리지 않게 오른쪽 아래에 둔다.

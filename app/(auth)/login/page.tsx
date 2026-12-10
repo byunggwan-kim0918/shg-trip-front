@@ -1,16 +1,11 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
 import SocialLoginGroup from '@/components/auth/SocialLoginGroup';
 import LoginErrorToast from '@/components/auth/LoginErrorToast';
 import LoginReturnHint from '@/components/auth/LoginReturnHint';
 import Logo from '@/components/common/Logo';
 
-/** 랜딩 히어로와 어휘는 같되 구성을 달리해 두 화면이 복붙으로 읽히지 않게 한다. */
-const LOGIN_PREVIEW = [
-  { time: '10:30', name: '제주국제공항' },
-  { time: '12:10', name: '동문재래시장' },
-  { time: '14:00', name: '성산일출봉' },
-] as const;
-
+import { TRIP_PREVIEW } from '@/lib/constants/tripPreview';
 
 /** 진입 모션(design-dna.md §7). 텍스트는 아래서 위로 도착하고, 이미지는 4px만 움직여 안착한다. */
 const ENTER_TEXT =
@@ -33,7 +28,7 @@ export default function LoginPage() {
 
           <div className="rounded-xl border border-card-border bg-card-bg p-5">
             <p className="text-[17px] font-semibold leading-[1.55] text-foreground">
-              “7월 말에 제주로 2박 3일,<br />카페랑 오름 위주로 여유롭게”
+              “{TRIP_PREVIEW.sentence}”
             </p>
           </div>
 
@@ -45,17 +40,15 @@ export default function LoginPage() {
           <div className="overflow-hidden rounded-xl border border-card-border bg-card-bg">
             <div className="flex items-baseline gap-2.5 border-b border-divider px-5 py-3">
               <span className="text-sm font-extrabold tracking-[-0.02em] text-foreground">Day 1</span>
-              <span className="text-xs font-medium text-muted tabular-nums">10.17 (토)</span>
-              <span className="ml-auto text-xs font-medium text-muted tabular-nums">44.4km</span>
+              <span className="text-xs font-medium text-muted tabular-nums">{TRIP_PREVIEW.date}</span>
+              <span className="ml-auto text-xs font-medium text-muted tabular-nums">표시 구간 {TRIP_PREVIEW.distance}km</span>
             </div>
             <ol className="flex flex-col gap-3 px-5 py-4">
-              {LOGIN_PREVIEW.map((step, i) => (
+              {TRIP_PREVIEW.steps.map((step) => (
                 <li key={step.name} className="flex items-baseline gap-3">
-                  <span className="w-[42px] shrink-0 text-[13px] font-bold text-accent-weak-fg tabular-nums">{step.time}</span>
+                  <span className="w-[42px] shrink-0 text-[13px] font-bold text-accent-weak-fg tabular-nums">{step.start}</span>
                   <span className="truncate text-sm font-bold text-foreground">{step.name}</span>
-                  {i === LOGIN_PREVIEW.length - 1 && (
-                    <span className="ml-auto shrink-0 text-xs font-medium text-muted">외 2곳</span>
-                  )}
+
                 </li>
               ))}
             </ol>
@@ -63,7 +56,9 @@ export default function LoginPage() {
         </div>
 
         <div className={`${ENTER_TEXT} motion-safe:[animation-delay:80ms] order-first flex w-full max-w-[380px] flex-col items-start text-left md:order-none`}>
-          <Logo size={62} className="mb-5" />
+          <Link href="/" aria-label="SHG trip 홈으로 이동" className="mb-5 inline-flex rounded-xl">
+            <Logo size={62} />
+          </Link>
           <h1 className="text-[23px] font-extrabold tracking-[-0.02em] text-foreground">SHG trip</h1>
           <p className="mt-1.5 text-sm text-text-2">한 문장으로 시작하세요</p>
 

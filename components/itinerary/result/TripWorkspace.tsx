@@ -1,15 +1,13 @@
 'use client';
 
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { ChevronUp, Info, List, Map as MapIcon } from 'lucide-react';
+import { ChevronUp, Info, List, Map as MapIcon, X } from 'lucide-react';
 import type { Itinerary, ItineraryStep } from '@/lib/types/itinerary';
 import { normalizeText } from '@/lib/utils/text';
+import type { QualityNoticeSummary } from '@/lib/utils/qualityNotices';
 import { nightsLabel } from '@/lib/utils/tripStatus';
 import TimelinePanel from './TimelinePanel';
 import MapPanel from './MapPanel';
-
-/** LLM 태그 뒤쪽은 서로 비슷하거나 일정에 없는 장소라 앞쪽만 보이고 나머지는 "+N"으로 접는다. */
-const MAX_VISIBLE_TAGS = 6;
 
 export type WorkspaceView = 'itinerary' | 'map';
 
@@ -36,22 +34,24 @@ interface Props {
   onMobileViewChange: (view: WorkspaceView) => void;
   /** 여행 정보 카드의 제목 위. */
   eyebrow?: ReactNode;
-  /** 여행 정보 카드의 기간과 태그 사이. */
+  summary?: ReactNode;
   details?: ReactNode;
   actions: ReactNode;
   readOnly?: boolean;
   editMode?: boolean;
   onRequestDeleteStep?: (step: ItineraryStep) => void;
-  qualityNotices?: string[];
+  qualityNotices?: QualityNoticeSummary;
 }
 
 /** 일정 상세와 공유 화면이 함께 쓰는 일정·지도 작업 영역. */
 export default function TripWorkspace({
   itinerary, selectedDay, selectedStepId, onDayChange, onSelectStep, mobileView, onMobileViewChange,
-  eyebrow, details, actions, readOnly, editMode, onRequestDeleteStep, qualityNotices,
+  eyebrow, summary, details, actions, readOnly, editMode, onRequestDeleteStep, qualityNotices,
 }: Props) {
   const [tripInfoOpen, setTripInfoOpen] = useState(true);
   const tripInfoId = useId();
+  const detailsTitleId = useId();
+  const detailsRef = useRef<HTMLDialogElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
   const { destination, startDate, endDate, tags } = itinerary;
   const title = normalizeText(itinerary.title) || destination;
@@ -101,24 +101,17 @@ export default function TripWorkspace({
           <div
             id={tripInfoId}
             hidden={!tripInfoOpen}
-            className="mt-1.5 max-h-[min(13rem,35dvh)] overflow-y-auto overscroll-contain [scrollbar-width:thin] max-[374px]:col-span-full max-[374px]:row-start-2 max-[374px]:mt-0"
+            className="mt-1.5 max-[374px]:col-span-full max-[374px]:row-start-2 max-[374px]:mt-0"
           >
             <p className="text-xs font-medium tabular-nums text-muted">
               {formatTripPeriod(startDate, endDate)} · {nightsLabel(startDate, endDate)}
             </p>
-            {details}
-            {tags && tags.length > 0 && (
-              <details className="mt-2 text-xs text-muted-2">
-                <summary className="w-fit cursor-pointer font-semibold">여행 태그</summary>
-                <ul className="mt-1.5 flex flex-wrap gap-1">
-                  {tags.slice(0, MAX_VISIBLE_TAGS).map((tag) => (
-                    <li key={tag} className="rounded-md bg-surface-3 px-1.5 py-0.5">{tag}</li>
-                  ))}
-                  {tags.length > MAX_VISIBLE_TAGS && (
-                    <li className="px-1 py-0.5" title={tags.slice(MAX_VISIBLE_TAGS).join(' · ')}>+{tags.length - MAX_VISIBLE_TAGS}</li>
-                  )}
-                </ul>
-              </details>
+            {summary}
+            {(details || tags?.length > 0) && (
+              <button type="button" onClick={() => detailsRef.current?.showModal()}
+                className="mt-1 inline-flex min-h-8 items-center text-xs font-semibold text-accent-weak-fg hover:underline pointer-coarse:min-h-11">
+                여행 상세 정보
+              </button>
             )}
           </div>
         </div>
@@ -127,6 +120,29 @@ export default function TripWorkspace({
           {actions}
         </div>
       </header>
+      {(details || tags?.length > 0) && (
+        <dialog ref={detailsRef} aria-labelledby={detailsTitleId}
+          className="m-auto max-h-[calc(100dvh-2rem)] w-[min(calc(100%_-_2rem),32rem)] rounded-xl border border-card-border bg-card-bg p-4 text-foreground backdrop:bg-black/50 sm:p-5">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 id={detailsTitleId} className="text-base font-bold">여행 상세 정보</h2>
+            <button type="button" aria-label="여행 상세 정보 닫기" onClick={() => detailsRef.current?.close()}
+              className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-hover pointer-coarse:size-11">
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+          {details}
+          {tags?.length > 0 && (
+            <section aria-label="여행 태그" className="mt-3 space-y-2 text-xs text-muted">
+              <p className="font-semibold">여행 태그</p>
+              <ul className="flex flex-wrap gap-1.5">
+                {tags.map((tag, index) => (
+                  <li key={`${tag}-${index}`} className="max-w-full break-words rounded-md bg-surface-3 px-2 py-1">{tag}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </dialog>
+      )}
       <div
         ref={timelineRef}
         role="region"

@@ -40,6 +40,8 @@ function PhotoViewer({ place, small, readOnly, compact }: { place: Place; small:
   const first = available[0];
   const current = available[index % (available.length || 1)];
   const source = proxyImageUrl(current?.sourceUrl);
+  const credit = [current?.credit, current?.license].filter(Boolean).join(' · ');
+  const showGalleryFooter = status === 'loading' || status === 'error' || !current || available.length > 1;
   const move = (delta: number) => setIndex((n) => (n + delta + available.length) % available.length);
   const reject = (url: string) => setFailed((bad) => [...bad, url]);
 
@@ -96,20 +98,22 @@ function PhotoViewer({ place, small, readOnly, compact }: { place: Place; small:
               <img key={current.url} src={current.url} alt={`${name} 사진 ${index % available.length + 1}`}
                 className="aspect-[3/2] max-h-[56dvh] w-full bg-surface-3 object-contain" decoding="async"
                 referrerPolicy="no-referrer" onError={() => reject(current.url)} />
-              <figcaption className="break-words px-4 pt-3 text-xs text-muted">
-                {[current.credit, current.license].filter(Boolean).join(' · ')}
-                {source && <a className="ml-2 underline" href={source} target="_blank" rel="noopener noreferrer">원본 보기</a>}
-              </figcaption>
+              {(credit || source) && (
+                <figcaption className="flex flex-wrap gap-x-2 gap-y-1 break-words px-4 py-3 text-xs text-muted">
+                  {credit && <span>{credit}</span>}
+                  {source && <a className="underline" href={source} target="_blank" rel="noopener noreferrer">원본 보기</a>}
+                </figcaption>
+              )}
             </figure>
           )}
-          <div className="flex min-h-14 items-center justify-center gap-4 px-3 text-sm" aria-live="polite">
+          {showGalleryFooter && <div className="flex min-h-14 items-center justify-center gap-4 px-3 text-sm" aria-live="polite">
             {status === 'loading' ? '사진 확인 중…' : status === 'error' ? '추가 사진을 불러오지 못했어요.' :
               !current ? '지금 표시할 수 있는 사진이 없어요.' : available.length > 1 && <>
                 <button type="button" className="p-3" aria-label="이전 사진" onClick={() => move(-1)}><ChevronLeft size={18} /></button>
                 {index % available.length + 1} / {available.length}
                 <button type="button" className="p-3" aria-label="다음 사진" onClick={() => move(1)}><ChevronRight size={18} /></button>
               </>}
-          </div>
+          </div>}
         </dialog>
       )}
     </div>

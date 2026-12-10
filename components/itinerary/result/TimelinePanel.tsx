@@ -25,7 +25,7 @@ import { useItineraryStore } from '@/lib/stores/useItineraryStore';
 import { formatBudget, formatDuration, isIntercityMode } from '@/lib/utils/format';
 import { displayName } from '@/lib/utils/placeName';
 import { getDayColor } from '@/lib/constants/dayColors';
-import { parseQualityNotices } from '@/lib/utils/qualityNotices';
+import type { QualityNoticeSummary } from '@/lib/utils/qualityNotices';
 import StepCard from './StepCard';
 import SortableStepCard from './SortableStepCard';
 import AddPlacePanel from './AddPlacePanel';
@@ -57,7 +57,7 @@ interface TimelinePanelProps {
   readOnly?: boolean;
   /** 걸린 Day 탭에는 점을, 선택된 Day에는 그날 항목을 보인다.
    *  공유 공개 뷰는 보는 사람이 고칠 수 없는 정보라 넘기지 않는다. */
-  qualityNotices?: string[];
+  qualityNotices?: QualityNoticeSummary;
 }
 
 function toMinutes(hhmm: string | null): number | null {
@@ -102,7 +102,7 @@ export default function TimelinePanel({
   editMode = false,
   onRequestDeleteStep,
   readOnly = false,
-  qualityNotices = [],
+  qualityNotices,
 }: TimelinePanelProps) {
   // alternativeError는 ResultLayout의 Toast에서 표시하므로 여기선 구독하지 않는다.
   const { expandedStepId, toggleExpandStep, selectAlternativeStep, isSelectingAlternative,
@@ -197,9 +197,8 @@ export default function TimelinePanel({
   });
   const transitEstimated = transitLegs.some((leg) => leg.approximate);
   const totalTransitMin = transitLegs.reduce((sum, leg) => sum + leg.minutes, 0);
-  const { items: noticeItems, days: warnDays } = parseQualityNotices(qualityNotices);
-  // 일차를 못 읽은 원문은 어느 날에 속하는지 모르므로 모든 Day에 보인다.
-  const dayNotices = noticeItems.filter((n) => n.day === currentGroup.dayNumber || n.day == null);
+  const warnDays = qualityNotices?.days ?? [];
+  const dayNotices = qualityNotices?.items.filter(({ day }) => day === currentGroup.dayNumber) ?? [];
 
   return (
     <div className={detailView ? 'contents lg:block' : 'p-4 sm:p-5'}>

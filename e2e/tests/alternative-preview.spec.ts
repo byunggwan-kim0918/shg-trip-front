@@ -207,6 +207,58 @@ test.describe('alternative preview', () => {
     await expect(page.locator('[data-step-id="2"]')).toBeFocused();
   });
 
+  test('늦게 도착한 기존 장소의 완료 응답을 건너뛰고 새 장소의 이야기를 채운다', async ({ page }) => {
+    await mockApis(page);
+    const writing = '가이드 스토리를 작성하고 있어요…';
+    const oldTitle = '밀면 이야기로 완성한 부산 여행';
+    const oldStory = '밀면을 먹으며 오후를 시작해요.';
+    const newStory = '칼국수를 먹으며 오후를 시작해요.';
+    const initial = { ...itinerary(MILMYEON), storyStatus: 'PENDING' };
+    const updated = { ...itinerary(KALGUKSU), storyStatus: 'PENDING' };
+    let holdPolls = false;
+    let heldReads = 0;
+    let releaseLate!: () => void;
+    let releaseNext!: () => void;
+    const late = new Promise<void>((resolve) => { releaseLate = resolve; });
+    const next = new Promise<void>((resolve) => { releaseNext = resolve; });
+    const complete = (snapshot: Json, notes: string) => ({
+      ...snapshot,
+      storyStatus: 'DONE',
+      steps: (snapshot.steps as Json[]).map((step) => step.id === 2 ? { ...step, notes } : step),
+    });
+
+    await page.route(`**/api/proxy/itineraries/${ID}`, async (route) => {
+      if (!holdPolls) return route.fulfill(ok(initial));
+      heldReads += 1;
+      if (heldReads === 1) {
+        await late;
+        return route.fulfill(ok(complete({ ...initial, title: oldTitle }, oldStory)));
+      }
+      await next;
+      return route.fulfill(ok(complete(updated, newStory)));
+    });
+    await page.route(`**/api/proxy/itineraries/${ID}/steps/2/select-alternative`, (route) =>
+      route.fulfill(ok(updated)));
+
+    await openAlternatives(page);
+    holdPolls = true;
+    await expect.poll(() => heldReads).toBe(1);
+    const current = page.locator('[data-step-id="2"]');
+    await altCard(page, '해운대 칼국수').click();
+    await page.getByRole('dialog').getByRole('button', { name: '바꾸기' }).click();
+    await expect(current.getByRole('heading', { name: '해운대 칼국수' })).toBeVisible();
+    await expect(current).toContainText(writing);
+
+    releaseLate();
+    await expect.poll(() => heldReads).toBe(2);
+    await expect(current).toContainText(writing);
+    await expect(current).not.toContainText(oldStory);
+    await expect(page.getByRole('heading', { name: oldTitle })).toHaveCount(0);
+
+    releaseNext();
+    await expect(current).toContainText(newStory);
+  });
+
   test('바꾸는 동안에는 버튼을 막고 Esc로 닫히지 않으며, 실패하면 창을 닫고 알린다', async ({ page }) => {
     let release = () => {};
     const gate = new Promise<void>((resolve) => { release = resolve; });
