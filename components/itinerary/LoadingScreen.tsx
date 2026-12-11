@@ -150,7 +150,6 @@ export default function LoadingScreen() {
   const [conditionalConnections, setConditionalConnections] = useState<ConditionalConnection[]>([]);
   const [streamedDays, setStreamedDays] = useState<Record<number, StreamStep[]>>({});
   const [visible, setVisible] = useState(false);
-  const [fadeOut, setFadeOut] = useState(false);
   const startedRef = useRef(false);
   // 화면을 떠난 뒤 늦게 온 완료 이벤트가 사용자를 상세 화면으로 끌고 가지 않게 한다.
   const aliveRef = useRef(true);
@@ -216,7 +215,7 @@ export default function LoadingScreen() {
         if (res.ok) {
           const body = await res.json() as { success: boolean; data: number };
           if (body.success) {
-            await handleComplete(jobId, body.data);
+            await handleComplete(body.data);
             return;
           }
         }
@@ -244,7 +243,7 @@ export default function LoadingScreen() {
         if (res.ok) {
           const body = await res.json() as { success: boolean; data: number };
           if (body.success) {
-            await handleComplete(jobId, body.data);
+            await handleComplete(body.data);
             return;
           }
         }
@@ -301,7 +300,7 @@ export default function LoadingScreen() {
           setError('일정을 불러오는데 실패했습니다.');
           return;
         }
-        await handleComplete(jobId, body.data);
+        await handleComplete(body.data);
       } catch {
         setError('일정을 불러오는데 실패했습니다. 네트워크를 확인해주세요.');
       }
@@ -359,18 +358,17 @@ export default function LoadingScreen() {
     };
   }
 
-  async function handleComplete(jobId: string, itineraryId: number) {
+  async function handleComplete(itineraryId: number) {
     try {
       const itinerary = await fetchItinerary(itineraryId);
+      if (!aliveRef.current) return;
       setCurrentItinerary(itinerary);
       // 일정을 만든 대화만 보관한다. 그 사이 다른 탭에서 시작한 새 대화는 건드리지 않는다.
       const chatId = sessionStorage.getItem(ACTIVE_CHAT_KEY);
       if (chatId) void archiveTripChat(chatId).catch(() => {});
       sessionStorage.removeItem(SESSION_KEY);
       sessionStorage.removeItem(ACTIVE_CHAT_KEY);
-      if (!aliveRef.current) return;
-      setFadeOut(true);
-      setTimeout(() => router.push(ROUTES.trip(itineraryId)), 600);
+      router.push(ROUTES.trip(itineraryId));
     } catch {
       setError('일정을 불러오는데 실패했습니다.');
     }
@@ -410,7 +408,7 @@ export default function LoadingScreen() {
   return (
     <div
       className={`mx-auto flex min-h-[65vh] w-full max-w-[632px] flex-col justify-center px-4 py-8 transition-[opacity,transform] duration-700 ease-out ${
-        fadeOut ? 'opacity-0 scale-95' : visible ? 'opacity-100 scale-100' : 'opacity-0 scale-95 translate-y-4'
+        visible ? 'opacity-100 scale-100' : 'opacity-0 scale-95 translate-y-4'
       }`}
     >
       {/* 로딩 장식을 늘리지 않고 실제 진행률 바 하나로 진행을 보여준다. */}
