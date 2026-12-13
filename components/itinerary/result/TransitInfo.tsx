@@ -7,13 +7,16 @@ import { formatBudget, formatDuration, isUnrealisticLeg } from '@/lib/utils/form
 import { clockOf, fareLabel, hasConfirmedSchedule, isApproximateLeg, legLabel, needsScheduleCheck } from '@/lib/itinerary/factLabels';
 import type { TransportRoute, TransportType } from '@/lib/types/itinerary';
 import FactChip from './FactChip';
+import styles from './timeline.module.css';
 
 interface TransitInfoProps {
+  onRail?: boolean;
   mode: TransportType;
   duration: number | null;  // 분
   distance?: number | null; // km
   cost?: number | null; // 원
-  departure?: 'lodging' | 'intercity';
+  origin?: string;
+  intercity?: boolean;
   /** 노선·시간표가 아니라 거리로 추정한 시간인지 */
   estimated?: boolean;
   /** 경로 엔진이 확인한 탈 것·정류장·시각·요금. 없으면 시간·거리만 보인다. */
@@ -33,7 +36,7 @@ export const MODE_LABEL: Record<TransportType, string> = {
   FERRY: '배',
 };
 
-export default function TransitInfo({ mode, duration, distance, cost, departure, estimated = false, route }: TransitInfoProps) {
+export default function TransitInfo({ onRail, mode, duration, distance, cost, origin, intercity, estimated = false, route }: TransitInfoProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const legsId = useId();
   const IconComponent = getTransportIcon(mode);
@@ -52,19 +55,19 @@ export default function TransitInfo({ mode, duration, distance, cost, departure,
   const scheduleNeedsCheck = needsScheduleCheck(mode, route);
   const modeLabel = scheduleNeedsCheck && rides.length === 0 && ['BUS', 'SUBWAY'].includes(mode)
     ? '대중교통' : MODE_LABEL[mode];
-  const label = departure === 'intercity' ? `도시 이동 · ${MODE_LABEL[mode]}` : modeLabel;
+  const label = intercity ? `도시 이동 · ${MODE_LABEL[mode]}` : modeLabel;
   const durationLabel = duration == null ? null
     : isEstimate ? `약 ${formatDuration(duration)}` : formatDuration(duration);
   const distanceLabel = distance != null ? distance.toFixed(1) + 'km' : null;
 
   return (
-    <div className="py-2 pl-1 text-xs font-semibold text-muted-2">
+    <div className={onRail ? styles.transit : "py-2 pl-2.5 text-[13px] font-medium text-muted"}>
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      {React.createElement(IconComponent, { size: 15, 'aria-hidden': 'true' })}
-      {departure === 'lodging' && <span>숙소에서 출발</span>}
+      {React.createElement(IconComponent, { size: 16, className: onRail ? styles.transportIcon : 'text-accent', 'aria-hidden': 'true' })}
+      {origin && <span className="[overflow-wrap:anywhere]">{origin}에서 출발</span>}
       <span className="tabular-nums">
         {label}{durationLabel && ` ${durationLabel}`}
-        {distance != null && (departure === 'intercity'
+        {distance != null && (intercity
           ? ` (${Math.round(distance)}km)` : ` · ${distanceLabel}`)}
       </span>
       {isUnrealistic && (

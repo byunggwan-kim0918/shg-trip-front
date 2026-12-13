@@ -1,0 +1,37 @@
+.head, .cap { transform-box: fill-box; transform-origin: center bottom; }
+.head { animation: look 4.8s ease-in-out infinite; }
+.head[data-face="smile"] ellipse[ry="5"] { transform-box: fill-box; transform-origin: center; animation: blink 3.1s infinite; }
+.head[data-face="happy"] { animation: laugh .88s ease-in-out infinite; }
+.head[data-face="sleep"] { animation: nod 2.35s ease-in-out both; }
+.head[data-face="surprised"] { animation: startle .34s ease-out both; }
+.cap { animation: gust 1.7s ease-in-out; }
+.wave { transform-origin: 57px 96px; animation: wave .73s ease-in-out infinite alternate; }
+.hold { transform-origin: 57px 96px; animation: grab 1.7s ease-in-out; }
+.camera { animation: raise 2.15s ease both; }
+.flash { animation: flash 2.15s ease both; }
+.read { animation: raise 2.9s ease both; }
+.map { transform-origin: 74px 82px; animation: scanMap 2.9s ease-in-out both; }
+
+@keyframes look {
+  20% { transform: rotate(4deg); }
+  50%, 76% { transform: translate(-5px, -4px) rotate(-6deg); }
+}
+@keyframes blink { 0%, 40%, 46%, 100% { transform: scaleY(1); } 43% { transform: scaleY(.08); } }
+@keyframes laugh { 50% { transform: translateY(-4px) rotate(3deg); } }
+@keyframes nod { 32%, 75% { transform: translateY(8px) rotate(-15deg); } 90% { transform: translateY(13px) rotate(-21deg); } }
+@keyframes startle { 48% { transform: translateY(-7px); } }
+@keyframes gust {
+  24%, 65% { transform: translate(9px, -11px) rotate(14deg); }
+  40% { transform: translate(5px, -6px) rotate(9deg); }
+}
+@keyframes grab { 23%, 78% { transform: translate(6px, -7px) rotate(17deg); } }
+@keyframes wave { from { transform: rotate(-13deg); } to { transform: rotate(6deg); } }
+@keyframes raise {
+  0%, 100% { opacity: 0; transform: translateY(10px); }
+  18%, 82% { opacity: 1; transform: none; }
+}
+@keyframes flash { 0%, 43%, 62%, 100% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes scanMap {
+  18%, 38% { transform: rotate(6deg); }
+  61%, 83% { transform: rotate(-9deg); }
+}

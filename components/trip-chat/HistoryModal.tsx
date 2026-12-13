@@ -5,6 +5,7 @@ import { X } from 'lucide-react';
 import Portal from '@/components/common/Portal';
 import { useModalA11y } from '@/lib/hooks/useModalA11y';
 import type { TripChat } from '@/lib/types/tripChat';
+import { conversationTitle } from './questionCopy';
 
 interface Props {
   open: boolean;
@@ -62,13 +63,13 @@ export default function HistoryModal({ open, chat, busy, onClose, onRestart }: P
             </button>
           </div>
 
-          {rows.length === 0 ? (
-            <p className="pb-[18px] pt-[22px] text-sm text-muted">나눈 이야기를 여기에 모아둘게요.</p>
+          {rows.length === 0 && chat.history.length === 0 ? (
+            <p className="pb-[18px] pt-[22px] text-sm text-muted">아직 답변이 없어요.</p>
           ) : (
             <>
               <dl>
                 {rows.map((row) => (
-                  <div key={row.slot} className="grid grid-cols-[63px_minmax(0,1fr)] gap-3 border-b border-card-border py-3.5 text-[13px]">
+                  <div key={row.slot} className="grid grid-cols-[63px_minmax(0,1fr)] gap-3 border-b border-card-border py-3.5 text-sm">
                     <dt className="text-muted">{row.label}</dt>
                     <dd className="text-foreground [overflow-wrap:anywhere]">{row.value}</dd>
                   </div>
@@ -76,11 +77,11 @@ export default function HistoryModal({ open, chat, busy, onClose, onRestart }: P
               </dl>
               {chat.history.length > 0 && (
                 <details className="mt-4">
-                  <summary className="cursor-pointer py-2 text-[13px] text-muted pointer-coarse:min-h-11">나눈 대화 보기</summary>
+                  <summary className="cursor-pointer py-2 text-sm text-muted pointer-coarse:min-h-11">나눈 대화 보기</summary>
                   {chat.history.map((h, i) => (
                     <div key={i} className="mt-[15px] border-b border-card-border pb-3">
-                      <p className="text-xs text-muted">{h.question}</p>
-                      <p className="mt-[5px] whitespace-pre-wrap text-xs text-foreground [overflow-wrap:anywhere]">{h.answer}</p>
+                      <p className="text-sm text-muted">{conversationTitle(h.question)}</p>
+                      <p className="mt-[5px] whitespace-pre-wrap text-[15px] text-foreground [overflow-wrap:anywhere] [overflow-wrap:anywhere]">{h.answer}</p>
                     </div>
                   ))}
                 </details>

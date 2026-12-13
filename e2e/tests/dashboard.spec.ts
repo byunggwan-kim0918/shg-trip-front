@@ -66,3 +66,33 @@ test.describe('dashboard (authenticated)', () => {
     await expect(page.locator('button[aria-label="일정 메뉴"]').first()).toBeVisible({ timeout: 6000 });
   });
 });
+
+test('닉네임 저장 실패 후 다시 저장하면 로그인 전 여행으로 돌아간다', async ({ page }) => {
+  let attempts = 0;
+  await page.addInitScript(() => {
+    if (location.pathname === '/onboarding') sessionStorage.setItem('shg_login_return_to', '/app/trips/9101');
+  });
+  await page.route('**/api/auth/session', route => route.fulfill({
+    json: { data: { isAuthenticated: true, user: { id: 1, guest: false, nickname: null } } },
+  }));
+  await page.route('**/api/proxy/**', route => {
+    if (new URL(route.request().url()).pathname !== '/api/proxy/users/profile') return route.fulfill({ json: { data: null } });
+    expect(route.request().method()).toBe('PATCH');
+    expect(route.request().postDataJSON()).toEqual({ nickname: '여행자' });
+    return ++attempts === 1
+      ? route.fulfill({ status: 400, json: { error: { message: '저장 실패' } } })
+      : route.fulfill({ json: { data: {} } });
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/onboarding');
+  const name = page.getByRole('textbox', { name: /닉네임/ });
+  const submit = page.getByRole('button', { name: '시작하기' });
+  await name.fill('김');
+  await expect(submit).toBeDisabled();
+  await name.fill(' 여행자 ');
+  await submit.click();
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText('저장 실패');
+  await submit.click();
+  await expect(page).toHaveURL(/\/app\/trips\/9101$/);
+  expect(attempts).toBe(2);
+});

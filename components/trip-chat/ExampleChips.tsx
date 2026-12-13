@@ -9,14 +9,14 @@ interface Props {
 export default function ExampleChips({ examples, onPick }: Props) {
   if (examples.length === 0) return null;
   return (
-    <div className="mb-3.5 flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:gap-2">
+    <div className="mt-2 mb-3.5 flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:gap-2">
       {examples.map((example, i) => (
         <button
           key={example}
           type="button"
           onClick={() => onPick(example)}
           style={{ animationDelay: `${i * 40}ms` }}
-          className="shg-rise-in min-h-8 rounded-[7px] bg-field px-2.5 py-[7px] text-left text-xs text-foreground transition-colors hover:bg-accent-soft hover:text-accent-weak-fg pointer-coarse:min-h-11"
+          className="shg-rise-in min-h-10 rounded-xl bg-accent-soft px-3.5 py-2.5 text-left text-sm text-foreground transition-colors hover:text-accent-weak-fg hover:underline hover:underline-offset-4 pointer-coarse:min-h-11"
         >
           {example}
         </button>

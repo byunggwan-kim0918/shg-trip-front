@@ -32,13 +32,12 @@ const ERROR_MESSAGES: Record<string, { title: string; description: string }> = {
 export default function LoginErrorToast() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(() => searchParams.get('error'));
 
   useEffect(() => {
     const code = searchParams.get('error');
     if (!code) return;
 
-    setError(code);
     // error만 지운다. returnTo는 재시도 때 필요하다
     const returnTo = sanitizeReturnTo(searchParams.get(RETURN_TO_PARAM));
     router.replace(
@@ -52,16 +51,9 @@ export default function LoginErrorToast() {
   const message = ERROR_MESSAGES[error] ?? ERROR_MESSAGES.server_error;
 
   return (
-    // 분할 레이아웃에서 중앙 정렬하면 토스트가 좌측 콜라주 위에 겹친다.
     <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 px-4">
-      <div className="mx-auto flex w-full max-w-5xl justify-center md:justify-end">
-        <div className="w-full max-w-[340px]">
-          <Toast
-            title={message.title}
-            description={message.description}
-            onClose={() => setError(null)}
-          />
-        </div>
+      <div className="mx-auto w-full max-w-[356px]">
+        <Toast title={message.title} description={message.description} onClose={() => setError(null)} />
       </div>
     </div>
   );

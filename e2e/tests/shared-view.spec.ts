@@ -64,9 +64,11 @@ test('모바일 공유 화면은 일정과 지도를 오간다', async ({ page }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/shared/e2e-token');
 
+  await expect(page.getByRole('link', { name: 'SHG trip' })).toBeInViewport();
   const views = page.getByRole('group', { name: '일정·지도 보기' });
   await views.getByRole('button', { name: '지도', exact: true }).click();
   await expect(page.getByRole('region', { name: '여행 지도' }).getByTitle('1번 인천 차이나타운')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'SHG trip' })).toBeInViewport();
   await views.getByRole('button', { name: '일정', exact: true }).click();
   await expect(page.getByRole('heading', { name: '인천 차이나타운' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

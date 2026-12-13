@@ -108,7 +108,7 @@ export default function OAuthCallbackPage() {
         const code = e instanceof CallbackError ? e.code : 'server_error';
         router.replace(loginErrorUrl(code));
       });
-  }, []);
+  }, [params.provider, router, searchParams]);
 
   const shownError = withdrawing && searchParams.get('error')
     ? '본인 확인을 취소했어요. 탈퇴는 진행되지 않았어요.'

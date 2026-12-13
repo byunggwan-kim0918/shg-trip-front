@@ -16,6 +16,10 @@ for (const width of [390, 1280]) {
         place: p, alternatives: i ? [{ id: 12, optionOrder: 1, place }] : [],
       })) };
     let calls = 0;
+    let recover = false;
+    const broken = { ...blank, id: 3, name: '빵집', category: 'Bakery', imageUrl: url(999) };
+    trip.steps.push({ ...trip.steps[0], id: 3, stepOrder: 3, place: broken });
+
     await page.route('**/*', async (route) => {
       const u = new URL(route.request().url());
       if (u.hostname === 'tong.visitkorea.or.kr') {
@@ -31,6 +35,11 @@ for (const width of [390, 1280]) {
       if (u.pathname.endsWith('/auth/session')) data = { isAuthenticated: true, user: { id: 1, nickname: '사진 검증' } };
       if (u.pathname.endsWith('/itineraries/9020')) data = trip;
       if (u.pathname.endsWith('/places/search')) data = { content: [place] };
+      if (u.pathname.endsWith('/places/2')) data = blank;
+      if (u.pathname.endsWith('/places/3')) {
+        if (!recover) return route.fulfill({ status: 503 });
+        data = { ...broken, images: [{ url: url(ids[1]) }] };
+      }
       if (u.pathname.endsWith('/places/1661739')) {
         calls++;
         data = { ...place, images: [999, ...ids, ids[0]].map((id) => ({ url: url(id), credit: place.imageCredit, license: place.imageLicense })) };
@@ -45,6 +54,27 @@ for (const width of [390, 1280]) {
     };
     await decoded(card.locator('img'));
     expect(calls).toBe(0);
+    const empty = page.getByRole('button', { name: '미확인 장소 사진 확인' });
+    await expect(empty.locator('svg')).toBeVisible();
+    await empty.click();
+    await expect(page.getByRole('dialog')).toContainText('아직 등록된 사진이 없어요.');
+    await page.getByLabel('사진 닫기').click();
+    const failed = page.locator('[data-step-id="3"] button[aria-label*="사진"]');
+    await failed.scrollIntoViewIfNeeded();
+    await expect(failed.locator('svg')).toBeVisible();
+    await expect(empty).toHaveCSS('width', '48px');
+    await expect(failed).toHaveCSS('width', '48px');
+    const featured = card.locator('[data-photo="cover"]');
+    expect(await featured.evaluate(el => el.clientWidth)).toBeGreaterThan(210);
+    await failed.click();
+    await expect(page.getByRole('dialog')).toContainText('사진을 불러오지 못했어요.');
+    recover = true;
+    await page.getByRole('button', { name: '다시 시도', exact: true }).click();
+    await expect(page.getByRole('dialog').locator('img')).toHaveAttribute('src', url(ids[1]));
+    await decoded(page.getByRole('dialog').locator('img'));
+    await page.getByLabel('사진 닫기').click();
+    await decoded(failed.locator('img'));
+    expect(await failed.evaluate(el => el.offsetWidth)).toBeLessThanOrEqual(98);
     await card.getByLabel('경복궁 사진 보기').click();
     const gallery = page.getByRole('dialog', { name: '경복궁 사진' });
     await expect(gallery).toContainText('한국관광공사');
@@ -52,6 +82,10 @@ for (const width of [390, 1280]) {
     await expect(gallery.locator('img')).toHaveAttribute('src', url(ids[1]));
     await decoded(gallery.locator('img'));
     await expect(gallery).toContainText('2 / 6');
+    await gallery.getByLabel('이전 사진').click();
+    await expect(gallery).toContainText('1 / 6');
+    await gallery.getByLabel('다음 사진').click();
+    await decoded(gallery.locator('img'));
     if (process.env.PHOTO_TEST_DIR) await gallery.screenshot({ path: join(process.env.PHOTO_TEST_DIR, 'gallery-' + width + '.png') });
     for (const id of ids.slice(2)) {
       await gallery.getByLabel('다음 사진').click();
@@ -63,11 +97,25 @@ for (const width of [390, 1280]) {
     await gallery.getByLabel('사진 닫기').click();
     expect(calls).toBe(1);
     await page.getByRole('button', { name: '대안 1개', exact: true }).click();
-    await decoded(page.locator('[data-step-id="2"] img').first());
+    const alt = page.locator('[data-step-id="2"]');
+    await decoded(alt.locator('img').first());
+    await alt.getByRole('button', { name: '사진 출처 보기' }).click();
+    const credit = page.getByRole('dialog', { name: '사진 출처' });
+    await expect(credit).toContainText('한국관광공사');
+    await page.keyboard.press('Escape');
+    await expect(credit).toHaveCount(0);
+    await page.getByRole('button', { name: '대안 접기', exact: true }).click();
     await page.getByRole('button', { name: '일정 더보기' }).click();
     await page.getByRole('button', { name: '일정 편집', exact: true }).click();
     await page.getByLabel('넣을 장소 이름').fill('경복궁');
     await page.getByRole('button', { name: '찾기', exact: true }).click();
-    await decoded(page.locator('section[aria-label*="장소 넣기"] img'));
+    const search = page.locator('section[aria-label*="장소 넣기"]');
+    await decoded(search.locator('img'));
+    await search.getByRole('button', { name: '사진 출처 보기' }).click();
+    await expect(credit).toContainText('공공누리 제1유형');
+    await page.keyboard.press('Escape');
+    await search.getByRole('button', { name: '경복궁 사진 보기' }).click();
+    await expect(gallery).toContainText('한국관광공사');
+    await gallery.getByLabel('사진 닫기').click();
   });
 }

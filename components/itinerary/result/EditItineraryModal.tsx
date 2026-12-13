@@ -81,7 +81,7 @@ export default function EditItineraryModal({
           role="dialog"
           aria-modal="true"
           aria-label="일정 편집"
-          className="w-full max-w-md rounded-[10px] border border-card-border bg-card-bg p-5 shadow-xl"
+          className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[10px] border border-card-border bg-card-bg p-5 shadow-xl"
           onClick={(e) => e.stopPropagation()}
         >
           <h2 className="text-[17px] font-bold text-foreground">일정 편집</h2>
@@ -94,7 +94,7 @@ export default function EditItineraryModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               maxLength={100}
-              placeholder="여행 제목"
+              aria-label="여행 제목" placeholder="여행 제목"
               className="w-full rounded-[10px] border border-card-border bg-surface-3 px-3.5 py-2.5 text-base text-foreground outline-none focus:border-accent sm:text-sm"
             />
           </div>
@@ -112,7 +112,7 @@ export default function EditItineraryModal({
                 }}
                 maxLength={MAX_TAG_LEN}
                 placeholder="태그 입력 후 Enter"
-                className="flex-1 rounded-[10px] border border-card-border bg-surface-3 px-3.5 py-2.5 text-base text-foreground outline-none focus:border-accent sm:text-sm"
+                className="min-w-0 flex-1 rounded-[10px] border border-card-border bg-surface-3 px-3.5 py-2.5 text-base text-foreground outline-none focus:border-accent sm:text-sm"
               />
               <button
                 type="button"
@@ -129,7 +129,7 @@ export default function EditItineraryModal({
                 {tags.map((t) => (
                   <span key={t} className="inline-flex items-center gap-1 rounded-full bg-surface-3 px-2.5 py-1 text-xs font-semibold text-muted">
                     {t}
-                    <button type="button" onClick={() => removeTag(t)} aria-label={`${t} 삭제`} className="relative opacity-60 after:absolute after:-inset-3 after:content-[''] hover:opacity-100">
+                    <button type="button" onClick={() => removeTag(t)} aria-label={`${t} 삭제`} className="-my-1 -mr-2 grid size-7 place-items-center opacity-70 hover:opacity-100">
                       <X size={12} aria-hidden="true" />
                     </button>
                   </span>

@@ -26,7 +26,7 @@ export default function LoginReturnHint() {
   return (
     <div className="mt-6 w-full rounded-[10px] border border-card-border bg-surface-2 px-4 py-3">
       <p className="truncate text-[13px] font-semibold text-foreground">“{sentence}”</p>
-      <p className="mt-0.5 text-xs text-muted">로그인하면 이 문장으로 바로 이어서 만들어요.</p>
+      <p className="mt-0.5 text-xs text-muted">로그인 후 입력한 내용으로 이어서 시작합니다.</p>
     </div>
   );
 }

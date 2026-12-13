@@ -1,21 +1,26 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import AnswerComposer from '@/components/trip-chat/AnswerComposer';
+import AnswerComposer, { type AnswerComposerHandle } from '@/components/trip-chat/AnswerComposer';
 import ExampleChips from '@/components/trip-chat/ExampleChips';
-import SpeakerCard from '@/components/trip-chat/SpeakerCard';
+import { TripAvatar } from '@/components/common/TripMascot';
 import GenerationQuotaBadge from '@/components/itinerary/GenerationQuotaBadge';
 import type { GenerationQuota } from '@/lib/data/itineraryService';
 import type { FailedAnswer, OutgoingAnswer } from '@/lib/tripChat/reducer';
 import type { TripChat, TripChatFix, TripChatSlot } from '@/lib/types/tripChat';
 import { ROUTES } from '@/lib/routes';
+import { NOTE_PLACEHOLDER } from './questionCopy';
 
 const EXTRA_QUESTION_ID = 'extra';
 
 interface Props {
   chat: TripChat;
+  title: string;
+  historyButton: ReactNode;
+  note: string;
+  onNoteChange: (text: string) => void;
   focusSlot: TripChatSlot | null;
   sending: OutgoingAnswer | null;
   failed: FailedAnswer | null;
@@ -33,32 +38,43 @@ interface Props {
 }
 
 export default function TripSummary({
-  chat, focusSlot, sending, failed, busy, launching, activeJob, notice, quota, canGenerate, onEdit, onSend, onConfirm,
+  chat, title, historyButton, note, onNoteChange, focusSlot, sending, failed, busy, launching, activeJob,
+  notice, quota, canGenerate, onEdit, onSend, onConfirm,
 }: Props) {
   const fix = chat.summary.fixes[0] ?? null;
   const confirmed = chat.status === 'CONFIRMED' && !launching;
   const working = busy || launching || sending !== null;
   const focusRowRef = useRef<HTMLDivElement>(null);
   const focusEditRef = useRef<HTMLButtonElement>(null);
+  const noteRef = useRef<AnswerComposerHandle>(null);
+  const sendingNote = sending?.questionId === EXTRA_QUESTION_ID;
+  const failedNote = failed?.questionId === EXTRA_QUESTION_ID ? failed : null;
+  const hasDraft = note.trim().length > 0;
   // 추가 조건을 보내 바뀐 행만 잠깐 칠해 어디에 반영됐는지 보이게 한다.
   const [firstValues] = useState(() => new Map(chat.summary.rows.map((r) => [r.slot, r.value])));
 
   // 생성 화면의 "조건 수정"으로 돌아오면 그 항목을 보이고 수정 버튼에 포커스한다.
   useEffect(() => {
+    if (focusSlot === 'EXTRAS' && !focusRowRef.current) {
+      noteRef.current?.focus();
+      return;
+    }
     focusRowRef.current?.scrollIntoView({ block: 'center' });
     focusEditRef.current?.focus({ preventScroll: true });
   }, [focusSlot]);
 
   return (
-    <SpeakerCard labelledBy="question-title">
-      <p className="mb-2 text-[13px] leading-[1.6] text-muted sm:text-sm">우리, 이렇게 이야기했어요</p>
-      <h1 id="question-title" className="text-[21px] font-[650] leading-[1.5] tracking-[-0.7px] text-foreground sm:text-[23px]">
-        생각한 여행이 맞나요?
-      </h1>
-      <p className="mt-[9px] text-[13px] leading-[1.7] text-muted">다르게 이해한 부분이 있다면 편하게 고쳐주세요.</p>
+    <section aria-labelledby="question-title" className="shg-turn-in pb-3">
+      <header className="flex items-center justify-between gap-3">
+        <h1 id="question-title" className="flex items-center gap-2.5 text-[22px] leading-snug font-[670] text-foreground [overflow-wrap:anywhere] [--avatar-size:38px] sm:gap-3 sm:text-[28px] sm:[--avatar-size:46px]">
+          <TripAvatar />
+          {title}
+        </h1>
+        {historyButton}
+      </header>
       {confirmed && (
         <p className="mt-3 rounded-[10px] bg-surface-3 px-3.5 py-2.5 text-xs leading-[1.6] text-muted">
-          이 내용으로 만든 적이 있어요. 생성 횟수는 기준을 채운 일정이 나올 때만 써요.
+          이미 일정 생성을 요청한 조건입니다. 기준을 충족한 일정만 생성 횟수에 포함됩니다.
           {activeJob && (
             <Link href={ROUTES.generating} className="ml-1.5 font-semibold text-accent-weak-fg underline underline-offset-4">
               만들고 있는 일정 보기
@@ -76,11 +92,11 @@ export default function TripSummary({
               key={`${row.slot}|${row.value}`}
               ref={focused ? focusRowRef : undefined}
               style={changed ? undefined : { animationDelay: `${120 + i * 40}ms` }}
-              className={`grid grid-cols-[52px_minmax(0,1fr)_auto] items-start gap-[11px] border-b border-card-border py-4 text-[13px] first:pt-0 sm:grid-cols-[72px_minmax(0,1fr)_auto] sm:gap-[15px] ${
+              className={`grid grid-cols-[4.75rem_minmax(0,1fr)_auto] items-baseline gap-2 border-b border-card-border py-2 text-[15px] leading-relaxed first:pt-0 sm:gap-[15px] ${
                 changed ? 'shg-row-changed rounded-sm' : 'shg-rise-in'
               } ${focused ? 'rounded-lg bg-accent-soft/50 px-2' : ''}`}
             >
-              <dt className="pt-px text-[13px] text-muted">{row.label}</dt>
+              <dt className="text-sm text-muted">{row.label}</dt>
               <dd className="min-w-0 text-foreground [overflow-wrap:anywhere]">
                 {row.value}
                 {row.notes.map((note) => (
@@ -94,7 +110,7 @@ export default function TripSummary({
                   onClick={() => onEdit(row.slot)}
                   disabled={working}
                   aria-label={`${row.label} 수정`}
-                  className="py-0.5 text-xs text-muted transition-colors hover:text-accent-weak-fg disabled:opacity-40 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                  className="min-h-11 min-w-11 text-right text-sm font-medium text-accent transition-colors hover:underline disabled:opacity-40"
                 >
                   수정
                 </button>
@@ -115,38 +131,36 @@ export default function TripSummary({
         />
       )}
 
-      <ExtraConditions
-        key={failed?.questionId === EXTRA_QUESTION_ID ? failed.clientTurnId : 'extra'}
-        initiallyOpen={focusSlot === 'EXTRAS'}
-        sending={sending?.questionId === EXTRA_QUESTION_ID ? sending : null}
-        failed={failed?.questionId === EXTRA_QUESTION_ID ? failed : null}
+      <AnswerComposer
+        ref={noteRef}
+        variant="note"
+        label="그 밖에"
+        placeholder={NOTE_PLACEHOLDER}
+        value={note}
+        onChange={onNoteChange}
+        onSubmit={async () => {
+          if (await onSend(EXTRA_QUESTION_ID, note.trim())) onNoteChange('');
+        }}
         disabled={working}
-        onSend={(text) => onSend(EXTRA_QUESTION_ID, text)}
+        sendLabel={sendingNote ? '추가 중' : '추가'}
       />
-
-      <p className="mt-[23px] border-t border-card-border pt-[15px] text-[11px] leading-[1.7] text-muted">
-        말하지 않은 조건은 미정으로 남겨둬요.<br />추가하고 싶은 내용이 있다면 위에서 편하게 알려주세요.
-      </p>
-
-      {quota && (
-        <div className="mt-4 flex justify-center">
-          <GenerationQuotaBadge quota={quota} />
-        </div>
-      )}
+      {failedNote && note.trim() === failedNote.text && <p role="alert" className="mt-2 text-sm text-danger">{failedNote.message}</p>}
+      {!canGenerate && <GenerationQuotaBadge quota={quota} className="mt-4" />}
       <button
         type="button"
         onClick={onConfirm}
-        disabled={!chat.summary.ready || !canGenerate || working}
+        disabled={!chat.summary.ready || !canGenerate || working || hasDraft}
         aria-busy={launching}
-        className="mt-[19px] flex min-h-12 w-full items-center justify-between gap-3 rounded-[10px] bg-accent px-[17px] text-sm font-[650] text-accent-fg transition-[filter,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:brightness-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100"
+        className="mt-[19px] flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl bg-accent px-5 text-base font-[650] text-accent-fg transition-[filter,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:brightness-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100"
       >
-        {launching ? '일정 만들기를 시작하고 있어요' : confirmed ? '이 내용으로 다시 만들기' : '이 내용으로 일정 만들기'}
+        {launching ? '요청 중…' : confirmed ? '일정 다시 만들기' : '일정 만들기'}
         <ArrowRight size={19} aria-hidden="true" />
       </button>
       {notice && (
         <p role="alert" className="mt-2.5 text-center text-xs leading-[1.6] text-danger">{notice}</p>
       )}
-    </SpeakerCard>
+      {canGenerate && <GenerationQuotaBadge quota={quota} className="mt-3 w-full justify-center" />}
+    </section>
   );
 }
 
@@ -172,7 +186,7 @@ function FixBlock({ fix, sending, failed, disabled, onSend }: {
             setText('');
             void onSend(value);
           }}
-          placeholder={fix.placeholder ?? '편하게 답해주세요'}
+          placeholder={fix.placeholder ?? '답변 입력'}
           label={fix.title}
           disabled={disabled}
           hint={sending ? '답변을 정리하고 있어요' : null}
@@ -181,41 +195,5 @@ function FixBlock({ fix, sending, failed, disabled, onSend }: {
         {failed && <p role="alert" className="mt-2 text-xs text-danger">{failed.message}</p>}
       </div>
     </div>
-  );
-}
-
-function ExtraConditions({ initiallyOpen, sending, failed, disabled, onSend }: {
-  initiallyOpen: boolean;
-  sending: OutgoingAnswer | null;
-  failed: FailedAnswer | null;
-  disabled: boolean;
-  onSend: (text: string) => Promise<boolean>;
-}) {
-  const [open, setOpen] = useState(initiallyOpen || failed !== null);
-  const [text, setText] = useState(failed?.text ?? '');
-  return (
-    <details className="mt-[19px]" open={open || sending !== null} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="cursor-pointer py-2 text-[13px] text-muted marker:text-muted pointer-coarse:min-h-11">
-        더 알려주고 싶은 게 있어요
-      </summary>
-      {(open || sending !== null) && <div className="shg-rise-in pt-2">
-        <p className="mb-2.5 text-xs text-muted">예산, 도착 시간, 피할 음식 등 무엇이든</p>
-        <AnswerComposer
-          value={sending ? sending.display : text}
-          onChange={setText}
-          onSubmit={() => {
-            const value = text.trim();
-            setText('');
-            void onSend(value);
-          }}
-          placeholder="예: 첫날 오후 3시에 도착해. 해산물은 못 먹어."
-          label="더 알려줄 내용"
-          disabled={disabled}
-          hint={sending ? '답변을 정리하고 있어요' : '보내면 위 요약에 정리돼요.'}
-          sendLabel="추가 조건 보내기"
-        />
-        {failed && <p role="alert" className="mt-2 text-xs text-danger">{failed.message}</p>}
-      </div>}
-    </details>
   );
 }

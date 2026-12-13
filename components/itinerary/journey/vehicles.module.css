@@ -1,0 +1,54 @@
+.enter { animation: board var(--boarding-duration) both; }
+[data-vehicle="plane"] .enter { animation-name: taxi; }
+.car, .bus { animation: ride .82s ease-in-out infinite alternate; }
+.train { animation: ride 1.5s ease-in-out infinite alternate; }
+.plane { animation: glide 5s ease-in-out infinite; }
+.ship { animation: rock 3.4s ease-in-out infinite; }
+.wake { animation: foam .85s ease-in-out infinite alternate; }
+.spin { animation: spin .94s linear infinite; }
+[data-parked="true"] :is(.spin, .car, .bus, .train, .ship, .plane, .wake) { animation-play-state: paused; }
+.open { animation: open var(--boarding-duration) ease-in-out both; }
+.wing { transform-origin: 0 7px; animation: wing var(--boarding-duration) ease both; }
+.gear { transform-origin: 0 24px; animation: retract var(--boarding-duration) ease both; }
+.slide { animation: slide 2.15s ease-in-out both; }
+.swing { transform-origin: 75px -46px; animation: swing 2.15s ease-in-out both; }
+.bump { animation: bounce .84s ease-in-out; }
+
+@keyframes board {
+  0%, 44% { opacity: 0; transform: translateX(-650px); animation-timing-function: cubic-bezier(.16,.65,.25,1); }
+  50% { opacity: 1; }
+  70%, 100% { transform: none; }
+}
+@keyframes taxi {
+  0%, 44% { opacity: 0; transform: translate(-650px, 44px); animation-timing-function: cubic-bezier(.16,.65,.25,1); }
+  50% { opacity: 1; }
+  70%, 90% { transform: translateY(44px); }
+  100% { transform: none; }
+}
+@keyframes open {
+  0%, 64%, 99%, 100% { transform: none; }
+  72%, 90% { transform: translateX(-22px); }
+}
+@keyframes wing { 0%, 90% { transform: scaleY(.46); } 100% { transform: none; } }
+@keyframes retract { 0%, 91% { transform: none; } 100% { transform: scaleY(0); } }
+@keyframes ride { to { transform: translateY(-.85px) rotate(-.16deg); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes bounce { 30% { transform: translateY(-5px) rotate(-1deg); } 60% { transform: rotate(1deg); } }
+@keyframes glide {
+  0%, 100% { transform: translate(-4px, 4px) rotate(-2deg); }
+  48% { transform: translate(9px, -7px) rotate(1deg); }
+}
+@keyframes rock { 0%, 100% { transform: rotate(1deg); } 50% { transform: translateY(4px) rotate(-2deg); } }
+@keyframes foam { to { transform: translate(-24px, 4px); } }
+@keyframes slide {
+  0%, 46% { transform: translateX(-32px); }
+  26%, 65% { transform: translateX(-5px); }
+  76% { transform: translateX(-14px); }
+  91% { transform: translateX(0); }
+}
+@keyframes swing {
+  0%, 44% { transform: translate(-13px, 9px) skewX(-9deg) rotate(-5deg); }
+  26%, 65% { transform: translate(-4px, 3px) skewX(-6deg); }
+  74% { transform: translate(-11px, 6px) skewX(-9deg); }
+  89% { transform: translate(1px); }
+}

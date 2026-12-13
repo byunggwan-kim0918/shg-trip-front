@@ -9,7 +9,8 @@ test.describe('guest (no login)', () => {
     await page.goto('/app/trips/new');
 
     await expect(page).toHaveURL(/\/app\/trips\/new/);
-    await expect(page.getByRole('link', { name: '로그인' }).first()).toBeVisible();
+    await page.getByRole('button', { name: '내 여행', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: '내 여행' }).getByRole('link', { name: '로그인' })).toBeVisible();
     await expect(page.getByRole('button', { name: '사용자 메뉴' })).toHaveCount(0);
     const cookies = await context.cookies();
     expect(cookies.map((c) => c.name)).toEqual(expect.arrayContaining(['__session', '__guest', 'refresh_token']));
@@ -19,7 +20,8 @@ test.describe('guest (no login)', () => {
 
   test('비회원 남은 생성 횟수를 서버 값으로 보여 준다', async ({ page }) => {
     await page.goto('/app/trips/new');
-    await expect(page.getByRole('link', { name: '로그인' }).first()).toBeVisible();
+    await page.getByRole('button', { name: '내 여행', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: '내 여행' }).getByRole('link', { name: '로그인' })).toBeVisible();
     const quota = await page.evaluate(async () => {
       const res = await fetch('/api/proxy/itineraries/generation-quota', { credentials: 'include' });
       return (await res.json()).data;

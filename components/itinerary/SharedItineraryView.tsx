@@ -14,7 +14,7 @@ export default function SharedItineraryView({ itinerary }: { itinerary: Itinerar
   const [mobileView, setMobileView] = useState<WorkspaceView>('itinerary');
 
   return (
-    <main className="h-[100dvh] overflow-y-auto bg-background lg:px-4 lg:py-3">
+    <main className="h-[100dvh] overflow-y-auto bg-surface">
       <div className={`flex min-w-0 flex-col lg:h-full ${mobileView === 'map' ? 'min-h-full' : ''}`}>
         <TripWorkspace
           itinerary={itinerary}
@@ -25,19 +25,19 @@ export default function SharedItineraryView({ itinerary }: { itinerary: Itinerar
           mobileView={mobileView}
           onMobileViewChange={setMobileView}
           readOnly
-          // 이 링크가 없으면 공유받은 사람이 서비스로 들어올 길이 없다.
-          eyebrow={(
-            <Link href="/" className="mb-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-muted hover:text-foreground max-[374px]:hidden">
-              <Logo size={18} /> SHG trip
-            </Link>
-          )}
           actions={(
-            <Link
-              href="/"
-              className="inline-flex min-h-9 items-center rounded-lg bg-accent px-3 text-[13px] font-bold whitespace-nowrap text-accent-fg hover:bg-accent-hover pointer-coarse:min-h-11"
-            >
-              나도 만들기
-            </Link>
+            <>
+              <Link href="/" aria-label="SHG trip" className="inline-flex min-h-9 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-text-2 hover:bg-surface-hover pointer-coarse:min-h-11">
+                <Logo size={22} />
+                <span className="hidden sm:inline">SHG trip</span>
+              </Link>
+              <Link
+                href="/"
+                className="inline-flex min-h-9 items-center rounded-lg bg-accent px-3 text-[13px] font-bold whitespace-nowrap text-accent-fg hover:bg-accent-hover pointer-coarse:min-h-11"
+              >
+                나도 만들기
+              </Link>
+            </>
           )}
         />
       </div>

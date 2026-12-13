@@ -11,8 +11,7 @@ import ConfirmModal from '@/components/common/ConfirmModal';
 import Toast from '@/components/common/Toast';
 import StatusDot from '@/components/common/StatusDot';
 import TagChip from '@/components/common/TagChip';
-import DestinationCover from '@/components/common/DestinationCover';
-import ImageCredit from '@/components/common/ImageCredit';
+import DestinationThumbnail from '@/components/common/DestinationThumbnail';
 import EmptyState from '@/components/common/EmptyState';
 import {
   FILTER_TABS,
@@ -91,12 +90,20 @@ export default function ItineraryList({ itineraries }: Props) {
   const renderCardMenu = (item: ItinerarySummary, buttonClassName: string) => (
     <div
       className="relative shrink-0"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && openCardMenuId === item.id) {
+          event.stopPropagation();
+          setOpenCardMenuId(null);
+          menuButtons.current.get(item.id)?.focus();
+        }
+      }}
       ref={openCardMenuId === item.id ? cardMenuRef : undefined}
     >
       <button
         ref={(el) => { if (el) menuButtons.current.set(item.id, el); else menuButtons.current.delete(item.id); }}
         type="button"
         aria-label="일정 메뉴"
+        aria-expanded={openCardMenuId === item.id}
         onClick={(e) => {
           e.stopPropagation();
           setOpenCardMenuId((prev) => (prev === item.id ? null : item.id));
@@ -127,16 +134,56 @@ export default function ItineraryList({ itineraries }: Props) {
     </div>
   );
 
-  const goToStep = (item: ItinerarySummary) => router.push(ROUTES.trip(item.id));
+  // 본문 버튼과 메뉴·사진 출처를 형제로 두어 키보드로 메뉴를 열 때 일정으로 이동하지 않는다.
+  const renderTrip = (item: ItinerarySummary, featured = false) => {
+    const title = normalizeText(item.title) || item.destination;
+    const period = dateRange(item.startDate, item.endDate);
+    const tags = item.tags.slice(0, featured ? 3 : 2);
 
-  // 큰 카드는 사진 위에 흰 글자를 얹으므로, 사진을 못 불러오면 사진 없는 배치로 바꿔야 글자가 읽힌다.
-  const [brokenCovers, setBrokenCovers] = useState<ReadonlySet<string>>(() => new Set());
-  const markCoverBroken = (url: string) => setBrokenCovers((prev) => new Set(prev).add(url));
-  const heroCover = hero?.coverImage && !brokenCovers.has(hero.coverImage) ? hero.coverImage : null;
+    return (
+      <article key={item.id}
+        className={`relative flex min-w-0 overflow-hidden rounded-xl border border-card-border bg-card-bg transition-colors hover:border-muted-2 focus-within:border-accent ${featured ? 'mb-4 flex-col sm:flex-row' : 'flex-col'}`}>
+        <button type="button" onClick={() => router.push(ROUTES.trip(item.id))}
+          aria-label={`${title} · ${period}${featured ? ' · 가장 가까운 여행' : ''}`}
+          className="absolute inset-0 cursor-pointer rounded-xl focus-visible:-outline-offset-2" />
+        <div className={`pointer-events-none relative shrink-0 overflow-hidden bg-accent-soft [&_button]:pointer-events-auto ${featured ? 'h-32 sm:h-auto sm:min-h-48 sm:w-[38%]' : 'h-28'}`}>
+          <div className="absolute inset-0">
+            <DestinationThumbnail city={item.destination} trip={item} fallback={
+              <div className="flex size-full items-center justify-center gap-2 px-4 text-accent">
+                <MapPinned size={21} strokeWidth={1.6} aria-hidden />
+                <span className="truncate text-lg font-semibold">{item.destination}</span>
+              </div>
+            } />
+          </div>
+        </div>
+        <div className="pointer-events-none flex min-w-0 flex-1 flex-col justify-center gap-2.5 p-5 [overflow-wrap:anywhere]">
+          <div className="flex min-h-7 items-center justify-between gap-2">
+            <div className="flex min-w-0 items-baseline gap-2 text-[13px] font-semibold">
+              <span className="truncate text-muted">{featured ? '가장 가까운 여행' : item.destination}</span>
+              <span className="shrink-0 text-accent tabular-nums">{ddayLabel(item.startDate)}</span>
+            </div>
+            <div className="pointer-events-auto -mr-1">
+              {renderCardMenu(item, 'text-muted hover:bg-surface-hover hover:text-foreground')}
+            </div>
+          </div>
+          <h2 className={`line-clamp-2 text-balance font-bold leading-[1.4] tracking-[-0.015em] ${featured ? 'text-xl sm:text-2xl' : 'text-[17px]'}`}>{title}</h2>
+          {tags.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {tags.map((tag, i) => <TagChip key={i} className="max-w-full">{tag}</TagChip>)}
+            </div>
+          )}
+          <div className={`flex flex-wrap items-center justify-between gap-1.5 text-[13px] text-muted ${featured ? '' : 'mt-auto pt-1'}`}>
+            <span className="tabular-nums">{featured && `${item.destination} · `}{period} · {nightsLabel(item.startDate, item.endDate)}</span>
+            <StatusDot status={displayStatus(item)} />
+          </div>
+        </div>
+      </article>
+    );
+  };
 
   return (
     <div className="mx-auto max-w-6xl px-1 py-2">
-      <div className="mb-4 flex items-end justify-between">
+      <div className="mb-4 flex items-center justify-between">
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-[23px] font-extrabold tracking-[-0.02em] text-foreground">내 여행</h1>
           <span className="text-sm font-semibold text-muted">{itineraries.length}개</span>
@@ -144,7 +191,7 @@ export default function ItineraryList({ itineraries }: Props) {
         <button
           type="button"
           onClick={() => router.push(ROUTES.newTrip)}
-          className="flex items-center gap-1.5 rounded-[10px] bg-accent px-4 py-2.5 text-[13px] font-bold text-accent-fg transition-colors hover:bg-accent-hover"
+          className="flex min-h-11 items-center gap-1.5 rounded-[10px] bg-accent px-4 py-2.5 text-[13px] font-bold text-accent-fg transition-colors hover:bg-accent-hover"
         >
           <Plus size={15} strokeWidth={2.5} /> 새 여행
         </button>
@@ -158,8 +205,9 @@ export default function ItineraryList({ itineraries }: Props) {
             <button
               key={tab.key}
               type="button"
+              aria-pressed={active}
               onClick={() => setFilter(tab.key)}
-              className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
+              className={`min-h-10 rounded-full px-3 py-1.5 text-[13px] pointer-coarse:min-h-11 font-semibold transition-colors ${
                 active ? 'bg-accent-soft text-accent-weak-fg ring-1 ring-accent-weak-fg/25' : 'bg-surface-3 text-muted hover:text-foreground'
               }`}
             >
@@ -189,100 +237,7 @@ export default function ItineraryList({ itineraries }: Props) {
         </form>
       </div>
 
-      {/* 메뉴 버튼은 카드 버튼 안에 중첩할 수 없어 형제로 겹친다 */}
-      {hero && (
-        <div className="relative mb-4">
-          <button
-            type="button"
-            onClick={() => goToStep(hero)}
-            className="group relative block w-full overflow-hidden rounded-xl border border-card-border bg-card-bg text-left transition-[box-shadow] duration-150 hover:shadow-[0_14px_30px_-20px_rgba(20,22,28,0.35)]"
-          >
-            {/* 커버 사진이 없으면 색 배너 대신 정보를 주역으로 둔다. */}
-            {heroCover ? (
-              <div className="relative h-[200px] w-full">
-                <DestinationCover
-                  destination={hero.destination}
-                  imageUrl={heroCover}
-                  onImageError={() => markCoverBroken(heroCover)}
-                  scrim
-                  className="absolute inset-0 h-full w-full"
-                />
-                <div
-                  className="absolute inset-x-0 bottom-0 h-[60%]"
-                  style={{ background: 'linear-gradient(to top, rgba(6,8,12,0.7) 0%, rgba(6,8,12,0) 100%)' }}
-                />
-                <div className="absolute inset-0 flex flex-col justify-between p-6">
-                  <div className="flex gap-2">
-                    <span className="rounded-full bg-white/92 px-2.5 py-1 text-xs font-bold text-[#14161c]">
-                      <span className="tabular-nums">{ddayLabel(hero.startDate)}</span>
-                    </span>
-                    <span className="self-center text-xs font-semibold text-white">
-                      가장 가까운 여행
-                    </span>
-                  </div>
-                  <div className="flex flex-col gap-2.5">
-                    <span className="line-clamp-2 text-balance text-[23px] font-extrabold tracking-[-0.02em] text-white">
-                      {normalizeText(hero.title) || hero.destination}
-                    </span>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {hero.tags.slice(0, 3).map((t) => (
-                        <span key={t} className="rounded-full bg-white/18 px-2.5 py-1 text-xs font-semibold text-white">
-                          {t}
-                        </span>
-                      ))}
-                      <span className="ml-1 text-[13px] font-medium text-white/85">
-                        {hero.destination} · <span className="tabular-nums">{dateRange(hero.startDate, hero.endDate)}</span> · <span className="tabular-nums">{nightsLabel(hero.startDate, hero.endDate)}</span>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-col sm:flex-row sm:items-stretch">
-                {/* D-day는 이 제품에만 있는 값이다. 다른 데서도 볼 수 있는 값보다 이게 커야 한다. */}
-                <div className="flex shrink-0 flex-row items-baseline gap-3 border-card-border px-6 pt-5 sm:w-[168px] sm:flex-col sm:items-start sm:justify-center sm:gap-1.5 sm:border-r sm:px-7 sm:py-7 sm:pt-7">
-                  <span className="text-xs font-semibold tracking-[-0.01em] text-muted">가장 가까운 여행</span>
-                  <span className="font-extrabold leading-none tracking-[-0.03em] text-accent tabular-nums text-[34px]">
-                    {ddayLabel(hero.startDate)}
-                  </span>
-                </div>
-                <div className="flex min-w-0 flex-1 flex-col justify-center gap-3 px-6 pb-5 pt-3 sm:px-7 sm:py-7">
-                  <span className="line-clamp-2 text-balance text-[23px] font-extrabold leading-[1.3] tracking-[-0.02em] text-foreground">
-                    {normalizeText(hero.title) || hero.destination}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[13px] font-semibold text-text-2">{hero.destination}</span>
-                    <span className="text-[13px] font-medium text-muted">
-                      <span className="tabular-nums">{dateRange(hero.startDate, hero.endDate)}</span> · <span className="tabular-nums">{nightsLabel(hero.startDate, hero.endDate)}</span>
-                    </span>
-                    {hero.tags.slice(0, 3).map((t) => (
-                      <span key={t} className="rounded-lg bg-surface-3 px-2 py-0.5 text-xs font-semibold text-text-2">
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-          </button>
-          {heroCover && (
-            <ImageCredit
-              credit={hero.coverImageCredit}
-              license={hero.coverImageLicense}
-              sourceUrl={hero.coverImageSourceUrl}
-              className="bottom-2 left-2"
-            />
-          )}
-          <div className="absolute right-3 top-3">
-            {renderCardMenu(
-              hero,
-              heroCover
-                ? 'bg-white/92 text-[#14161c] hover:bg-white'
-                : 'text-muted-2 hover:bg-surface-hover hover:text-foreground',
-            )}
-          </div>
-        </div>
-      )}
+      {hero && renderTrip(hero, true)}
 
       {gridItems.length === 0 && hero ? null : gridItems.length === 0 ? (
         <div className="py-10" role="status">
@@ -295,64 +250,8 @@ export default function ItineraryList({ itineraries }: Props) {
           />
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {gridItems.map((item) => {
-            const st = displayStatus(item);
-            const cover = item.coverImage && !brokenCovers.has(item.coverImage) ? item.coverImage : null;
-            return (
-              <div
-                key={item.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => goToStep(item)}
-                onKeyDown={(e) => e.key === 'Enter' && goToStep(item)}
-                className="relative flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border border-card-border bg-card-bg transition-colors hover:border-muted-2"
-              >
-                {/* 사진이 없어도 커버 자리를 두어야 사진 있는 카드와 한 줄에 섰을 때 구성이 같다.
-                    한 줄에 카드가 하나인 모바일은 맞출 옆 카드가 없어 빈 자리를 두지 않는다. */}
-                <DestinationCover
-                  destination={item.destination}
-                  imageUrl={item.coverImage}
-                  imageCredit={item.coverImageCredit}
-                  imageLicense={item.coverImageLicense}
-                  imageSourceUrl={item.coverImageSourceUrl}
-                  onImageError={cover ? () => markCoverBroken(cover) : undefined}
-                  className={cover ? 'h-[88px] w-full' : 'hidden h-[88px] w-full sm:block'}
-                />
-
-                {/* flex-1 + 메타 mt-auto로 제목 줄수·태그 유무와 무관하게 카드 높이를 맞춘다. */}
-                <div className="flex flex-1 flex-col p-5">
-                  <div className="mb-2.5 flex items-start justify-between gap-2">
-                    <span className="flex min-w-0 items-baseline gap-2">
-                      <span className="truncate text-[13px] font-bold text-text-2">{item.destination}</span>
-                      <span className="shrink-0 text-[13px] font-bold text-accent tabular-nums">{ddayLabel(item.startDate)}</span>
-                    </span>
-                    <div className="-mr-1 -mt-1">
-                      {renderCardMenu(item, 'text-muted-2 hover:bg-surface-hover hover:text-foreground')}
-                    </div>
-                  </div>
-                  <div className="mb-2.5 line-clamp-2 text-balance text-[17px] font-extrabold leading-[1.35] tracking-[-0.02em] text-foreground">
-                    {normalizeText(item.title) || item.destination}
-                  </div>
-                  {item.tags.length > 0 && (
-                    <div className="mb-3.5 flex flex-wrap gap-1.5">
-                      {item.tags.slice(0, 2).map((t) => (
-                        <TagChip key={t}>{t}</TagChip>
-                      ))}
-                    </div>
-                  )}
-                  <div className="mt-auto flex items-center justify-between border-t border-divider pt-3">
-                    <span className="text-xs font-medium text-muted-2">
-                      {dateRange(item.startDate, item.endDate)} · {nightsLabel(item.startDate, item.endDate)}
-                    </span>
-                    <span className="flex items-center gap-2">
-                      <StatusDot status={st} />
-                    </span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4">
+          {gridItems.map(item => renderTrip(item))}
         </div>
       )}
 

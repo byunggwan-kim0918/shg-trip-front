@@ -24,24 +24,20 @@ function ItineraryDetail({ id }: { id: number }) {
   const router = useRouter();
   const { currentItinerary, setCurrentItinerary, applyAsyncFill, setStoryPending, settleEnriching } =
     useItineraryStore();
-  const [notFound, setNotFound] = useState(false);
-  // false로 시작하면 첫 렌더에 currentItinerary=null인 ResultLayout이 노출된다.
-  const [isLoading, setIsLoading] = useState(true);
+  const validId = Number.isSafeInteger(id) && id > 0;
+  const [failed, setFailed] = useState(false);
+  const isTarget = currentItinerary?.id === id;
 
   useEffect(() => {
-    if (!id || isNaN(id)) { setNotFound(true); setIsLoading(false); return; }
-    if (currentItinerary?.id === id) { setIsLoading(false); return; }
-
+    if (!validId || isTarget) return;
     let cancelled = false;
     fetchItinerary(id)
       .then((itin) => { if (!cancelled) setCurrentItinerary(itin); })
-      .catch(() => { if (!cancelled) setNotFound(true); })
-      .finally(() => { if (!cancelled) setIsLoading(false); });
+      .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
-  }, [id, currentItinerary?.id, setCurrentItinerary]);
+  }, [id, validId, isTarget, setCurrentItinerary]);
 
   // 사진은 장소 적재 때 정해져 생성 뒤에 채워지지 않으므로 story와 장소 보강만 기다린다.
-  const isTarget = currentItinerary?.id === id;
   const storyPending = isTarget && hasPendingStory(currentItinerary);
   const waiting = storyPending || (isTarget && hasEnrichingPlaces(currentItinerary));
   useEffect(() => {
@@ -90,22 +86,22 @@ function ItineraryDetail({ id }: { id: number }) {
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
   }, [waiting, id, applyAsyncFill, setStoryPending, settleEnriching]);
 
-  if (isLoading) {
+  if (validId && !isTarget && !failed) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
-        <p className="text-muted text-sm">일정 불러오는 중...</p>
+        <p role="status" className="text-muted text-sm">일정 불러오는 중…</p>
       </div>
     );
   }
 
-  if (notFound) {
+  if (!validId || !isTarget) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
         <EmptyState
           icon={MapPinOff}
           title="일정을 찾을 수 없어요"
           description="삭제됐거나 주소가 잘못됐어요."
-          actionLabel="내 일정함으로 이동"
+          actionLabel="내 여행으로 이동"
           onAction={() => router.push(ROUTES.trips)}
           className="w-full max-w-sm"
         />

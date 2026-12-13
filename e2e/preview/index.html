@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SHG trip · 로컬 화면 보기</title>
+<script>
+  if (location.protocol === 'file:') {
+    const base = document.createElement('base');
+    base.href = 'http://127.0.0.1:4191/';
+    document.head.append(base);
+  }
+</script>
+<style>
+  :root { color-scheme: light dark; font: 16px/1.6 system-ui, sans-serif; letter-spacing: -.025em; }
+  body { margin: 0; background: light-dark(white,#0d0e12); color: light-dark(#14161c,#f5f6f8) }
+  main { width:min(760px, 90vw); margin:7vh auto; }
+  header { display:flex; gap:10px; align-items:center; font-weight:700 }
+  h1 { font-size:clamp(26px,4vw,38px); margin:32px 0 4px; letter-spacing:-.05em }
+  p, small { color: light-dark(#484f5e,#c1c9d6); font-size:14px; word-break: keep-all }
+  p { margin:0 0 22px }
+  section { display:grid; grid-template-columns:1fr auto auto; gap:10px; align-items:center; padding:18px 0; border-top:1px solid light-dark(#dde1e7,#333943) }
+  small { display:block; font-weight:400 }
+  a { text-decoration:none; padding:10px clamp(11px,2vw,20px); color:#254d78; background:white; border:1px solid #cbd3dc; border-radius:10px; font-size:14px; font-weight:600 }
+  a:last-child { background:#18253b; border-color:#354864; color:white }
+  a:hover, a:focus-visible { outline:2px solid #5883b5; outline-offset:2px }
+  select { font: inherit; padding: 5px 15px; margin: 0 0 18px 8px; border-radius: 6px; }
+  footer { margin-top:24px }
+</style>
+<main>
+  <header><img width="30" height="30" src="/icon.svg" alt=""> SHG trip</header>
+  <h1>여행 화면 미리보기</h1>
+  <p>라이트와 다크를 각각 새 탭에서 열어 비교할 수 있습니다.</p>
+  <label>예시 여행지 <select id="city"><optgroup label="국내"><option>부산</option><option>강릉</option><option>경주</option></optgroup><optgroup label="해외"><option>교토</option></optgroup></select></label>
+  <div id="links"></div>
+  <footer><small>로컬 시연용입니다. 강릉·경주·부산·교토 중 한 곳을 입력하면 해당 도시의 1박 2일 예시가 열립니다. 그 밖의 여행지와 직접 입력한 내용은 여행 메모까지만 반영됩니다. 편집과 공유는 이 컴퓨터 안에서만 동작합니다. 예시를 다시 열면 변경 사항이 초기화됩니다.</small></footer>
+</main>
+<script>
+  const views = [
+    ['chat','새 여행','답변마다 약 2~3초씩 기다리는 대화'],
+    ['conversation','대화 중','선택한 도시를 입력한 다음 질문부터'],
+    ['review','여행 메모','일정 만들기 전에 내용을 확인하고 덧붙이기'],
+    ['wait','일정 생성 중','캐릭터가 탈것을 고르고 약 40초 뒤 일정과 지도로 이동'],
+    ['planning','여행 풍경 계속 보기','출발 장면과 60% 지점의 풍경'],
+    ['hold','저장 중인 일정','이틀치 장소를 받은 상태로 유지'],
+    ['created','생성 직후','여행 정보를 펼친 상태로 시작'],
+    ['result','저장된 일정과 지도','도시와 기간만 표시, 날짜 전환, 장소 선택, 지도 확대'],
+    ['home','메인','사진을 넘기고 새 여행 시작'],
+  ];
+  const city = document.getElementById('city');
+  document.getElementById('links').innerHTML = views.map(([scene, label, description]) =>
+    `<section><b>${label}<small>${description}</small></b>
+     <a target="_blank" rel="noopener" href="/preview/${scene}/light" aria-label="${label} 라이트">라이트</a>
+     <a target="_blank" rel="noopener" href="/preview/${scene}/dark" aria-label="${label} 다크">다크</a></section>`).join('');
+  function updateCity() {
+    document.querySelectorAll('#links a').forEach(link => {
+      if (/^\/preview\/(conversation|review|wait|planning|hold|created|result)\//.test(link.pathname)) link.search = new URLSearchParams({city: city.value});
+    });
+  }
+  city.addEventListener('change', updateCity);
+  updateCity();
+</script>
+</html>

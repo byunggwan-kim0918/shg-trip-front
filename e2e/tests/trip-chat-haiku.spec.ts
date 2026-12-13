@@ -234,7 +234,7 @@ test.describe('@haiku trip chat with real Haiku', () => {
     await send('멀면 다른 교통편도 괜찮아');
     await page.getByRole('button', { name: '정해둔 건 없어요' }).click();
 
-    await expect(page.getByRole('heading', { name: '생각한 여행이 맞나요?' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: /여행 메모$/ })).toBeVisible({ timeout: 30_000 });
     await page.screenshot({ path: test.info().outputPath('real-review.png'), fullPage: true });
   });
 });

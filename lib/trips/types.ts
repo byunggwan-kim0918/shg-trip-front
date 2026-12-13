@@ -29,6 +29,8 @@ export interface CuratedStop {
   start: string;
   end: string;
   name: string;
+  /** 한국어 제목이 있으면 name은 현지 검색용 원문으로 보존한다. */
+  nameKo?: string;
   /** 화면용 짧은 분류(식당·카페·해변 등) */
   kind: string;
   address: string | null;

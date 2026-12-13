@@ -1,0 +1,48 @@
+.marker {
+  position: absolute;
+  top: 15%;
+  bottom: 22.3%;
+  width: clamp(88px, min(12vw, 21svh), 186px);
+  left: 83%;
+  transform: translateX(-50%);
+}
+
+.sign { position: absolute; inset: 0; }
+.pole {
+  position: absolute;
+  inset: 24% 46% 0;
+  --post: linear-gradient(90deg, var(--journey-shade), var(--journey-tint) 36%, var(--journey-shade) 70%, var(--journey-glass));
+  background: var(--post);
+}
+.board { position: relative; display: block; width: 100%; }
+.board text { font-weight: 710; font-size: 42px; font-variant-numeric: tabular-nums; }
+.float { position: absolute; width: 76%; bottom: 0; left: 12%; }
+
+[data-vehicle="train"] .pole { inset-inline: 14%; background: none; }
+[data-vehicle="train"] .pole::before, [data-vehicle="train"] .pole::after {
+  content: '';
+  position: absolute;
+  height: 100%;
+  width: 7%;
+  background: var(--post);
+}
+[data-vehicle="train"] .pole::after { right: 0; }
+[data-vehicle="ship"] .marker { bottom: 24%; }
+[data-vehicle="ship"] .pole { inset-inline: 44%; background: var(--journey-tint); }
+[data-vehicle="plane"] .marker { top: 7%; width: clamp(100px, min(16vw, 25svh), 232px); }
+
+@media (max-width: 740px) {
+  .marker { top: 9%; left: 81%; }
+  [data-vehicle="plane"] .marker { top: 1%; }
+}
+
+@media (max-height: 380px) {
+  .marker { width: 76px; top: 5%; }
+  [data-vehicle="plane"] .marker { width: 82px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-vehicle="ship"] .marker { transform-origin: bottom; animation: bob 3s ease-in-out infinite alternate; }
+  [data-vehicle="plane"] .marker { animation: drift 8s ease-in-out infinite alternate; }
+}
+@keyframes bob { to { transform: translate(-50%, 2%) rotate(1.6deg); } }
+@keyframes drift { to { transform: translate(-60%, 2%); } }

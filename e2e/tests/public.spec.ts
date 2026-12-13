@@ -11,11 +11,181 @@ test.describe('public surface (anonymous)', () => {
     expect(errors, `page errors: ${errors.join(' | ')}`).toEqual([]);
   });
 
-  test('login page shows a login control', async ({ page }) => {
-    await page.goto('/login');
-    await expect(page).toHaveURL(/\/login/);
-    await expect(page.getByRole('button').first()).toBeVisible();
+  test('스크롤 대화는 시장 순서만 바꾸고 여행 사례 화살표는 코스를 함께 바꾼다', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    const timeline = page.getByRole('article', { name: '대화에 따라 바뀌는 일정' });
+    const rows = timeline.getByRole('listitem').locator(':scope > [aria-hidden="false"]');
+    const progress = (fraction: number) => page.locator('#chat').evaluate((section, value) => {
+      const distance = section.clientHeight - section.firstElementChild!.clientHeight;
+      window.scrollTo({ top: window.scrollY + section.getBoundingClientRect().top + distance * value, behavior: 'instant' });
+    }, fraction);
+
+    const exampleTitle = page.getByRole('heading', { name: '대화 예시' });
+    await page.evaluate(() => document.fonts.ready);
+    await progress(.03);
+    await expect(exampleTitle).toBeInViewport();
+    const titleY = await exampleTitle.evaluate((element) => element.getBoundingClientRect().top);
+    const guide = page.locator('#chat [data-speaker="guide"]').first();
+    await expect(guide.locator('svg')).toHaveCount(1);
+    const opacity = () => guide.evaluate(el => Number(getComputedStyle(el).opacity));
+    await progress(.08);
+    await expect.poll(opacity).toBeGreaterThan(.2);
+    expect(await opacity()).toBeLessThan(.5);
+    await progress(.145);
+    await expect.poll(opacity).toBeGreaterThan(.68);
+    await progress(.04);
+    await expect.poll(opacity).toBeLessThan(.12);
+    await progress(.65);
+    await expect(rows.first()).toContainText('12:00중앙시장');
+    await progress(.9);
+    await expect(rows.first()).toContainText('12:00안목해변');
+    await expect(rows.last()).toContainText('18:00');
+    expect(await exampleTitle.evaluate((element) => element.getBoundingClientRect().top)).toBeCloseTo(titleY, 0);
+    await page.getByRole('button', { name: '경주 대화' }).click();
+    await expect(timeline.getByRole('heading')).toHaveText('경주');
+    await expect(rows.last()).toContainText('동궁과 월지');
+    await page.getByRole('button', { name: '부산 대화' }).click();
+    await expect(timeline.getByRole('heading')).toHaveText('부산');
+    await expect(rows.nth(2)).toContainText('18:00청사포');
+    await page.getByRole('button', { name: '강릉 대화' }).click();
+    await progress(.65);
+    await expect(rows.first()).toContainText('중앙시장');
+
+    const stories = page.getByRole('region', { name: '다른 여행 사례' });
+    const previous = stories.getByRole('button', { name: '이전 여행 사례' });
+    await previous.focus();
+    await previous.press('Enter');
+    await expect(previous).toBeFocused();
+    await expect(stories.getByRole('link', { name: '하루 일정 보기' })).toHaveAttribute('href', /gangneung/);
+    await stories.getByRole('button', { name: '다음 여행 사례' }).click();
+    await expect(stories.getByRole('link', { name: '하루 일정 보기' })).toHaveAttribute('href', /gyeongju/);
   });
+
+  test('도시를 바꾸면 첫날부터 한글로 읽고 상세에서 현지 이름도 찾을 수 있다', async ({ page }) => {
+    await page.goto('/#courses');
+    const courses = page.getByRole('region', { name: '도시별 여행 코스' });
+    await courses.getByRole('button', { name: '경주', exact: true }).click();
+    await courses.getByRole('button', { name: '3일차' }).click();
+    await courses.getByRole('button', { name: '교토', exact: true }).click();
+    for (const day of [1, 2]) {
+      if (day === 2) await courses.getByRole('button', { name: '2일차' }).click();
+      const itinerary = courses.getByRole('list', { name: `교토 ${day}일차 일정` });
+      await expect(itinerary).toBeVisible();
+      await expect(itinerary).not.toContainText(/[ぁ-んァ-ヶ一-龠a-zA-Z]/u);
+    }
+    await courses.getByRole('link', { name: '교토 전체 일정 보기' }).click();
+    const sushi = page.getByRole('article').filter({ has: page.getByRole('heading', { name: '스시 미키' }) });
+    await expect(sushi).toContainText('鮨 味輝');
+  });
+
+  test('모션 줄이기에서는 첫 화면에서 비회원 여행을 시작할 수 있다', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('/');
+    const start = page.getByRole('main').getByRole('link', { name: /새 여행 시작/ });
+    await expect(start).toBeInViewport();
+    await expect(start).toHaveAttribute('href', '/app/trips/new');
+    await expect(start).toContainText('다음엔 어디로 갈까요?');
+    await expect(start.locator('img')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  });
+
+  test('여행 코스와 자주 묻는 질문 사이에서 새 여행을 시작할 수 있다', async ({ page }) => {
+    await page.goto('/#plan-trip');
+    const invitation = page.getByRole('main').getByRole('link', { name: /우리도 슬슬 떠날까요/ });
+    await expect(invitation.locator(':scope > svg')).toBeVisible();
+    await expect(page.locator('#courses + #plan-trip + #faq')).toHaveCount(1);
+    await expect(invitation).toHaveAttribute('href', '/app/trips/new');
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: /우리도 슬슬 떠날까요/ })).toHaveCount(0);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => document.fonts.ready);
+    expect(await invitation.evaluate(el => el.clientWidth <= el.parentElement!.clientWidth)).toBe(true);
+  });
+
+  test('탈퇴 완료 안내는 헤더 아래에서 닫을 수 있다', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.addInitScript(() => sessionStorage.setItem('shg_withdrawn_notice', '1'));
+    await page.goto('/?withdrawn=1');
+    const notice = page.getByRole('status').filter({ hasText: '회원 탈퇴가 완료됐어요.' });
+    await expect(notice).toBeVisible();
+    const navigation = page.getByRole('navigation', { name: '메인 메뉴' });
+    await expect.poll(async () => {
+      const header = await navigation.boundingBox();
+      const banner = await notice.boundingBox();
+      return !!header && !!banner && header.y + header.height <= banner.y;
+    }).toBe(true);
+    await notice.getByRole('button', { name: '닫기' }).click();
+    await expect(notice).toHaveCount(0);
+    await expect(page).not.toHaveURL(/withdrawn/);
+  });
+
+  test('첫 화면에서 로그인과 내 여행을 구분하고 로그인에서 약관과 홈을 연다', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    let guest = true;
+    await page.route('**/api/auth/session', route => route.fulfill({
+      json: { data: { isAuthenticated: true, user: { guest } } },
+    }));
+    await page.goto('/');
+    const nav = page.getByRole('navigation', { name: '메인 메뉴' });
+    await expect(nav.getByRole('link', { name: '여행 시작' })).toHaveAttribute('href', '/app/trips/new');
+    await nav.getByRole('link', { name: '로그인' }).click();
+    await expect(page.getByRole('heading', { name: 'SHG trip 로그인' })).toBeVisible();
+    for (const name of ['카카오로 계속하기', 'Google로 계속하기', '네이버로 계속하기']) {
+      await expect(page.getByRole('button', { name })).toBeInViewport();
+    }
+    await page.getByRole('button', { name: /모드로 전환/ }).click();
+    await expect(page.getByRole('main').getByRole('link', { name: '이용약관' })).toHaveAttribute('href', '/terms');
+    await page.getByRole('link', { name: '개인정보처리방침' }).click();
+    await expect(page).toHaveURL(/\/privacy$/);
+    await page.getByRole('link', { name: '이용약관' }).click();
+    await expect(page).toHaveURL(/\/terms$/);
+    guest = false;
+    await page.getByRole('link', { name: '홈으로', exact: true }).first().click();
+    await expect(nav.getByRole('link', { name: '내 여행' })).toHaveAttribute('href', '/app/trips');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  });
+
+  test('로그인 취소와 연결 실패 후에도 돌아갈 화면을 유지하고 다시 시도한다', async ({ page }) => {
+    await page.route('**/api/auth/oauth-state', route => route.fulfill({ status: 503, json: {} }));
+    await page.goto('/login?error=denied&returnTo=%2Fapp%2Ftrips%2Fnew');
+    const alert = page.getByRole('main').getByRole('alert');
+    await expect(alert).toContainText('로그인이 취소되었습니다');
+    await expect(page).not.toHaveURL(/error=/);
+    expect(new URL(page.url()).searchParams.get('returnTo')).toBe('/app/trips/new');
+    await alert.getByRole('button', { name: '닫기' }).click();
+    for (const name of ['카카오로 계속하기', 'Google로 계속하기', '네이버로 계속하기']) {
+      const provider = page.getByRole('button', { name });
+      await provider.click();
+      await expect(alert).toContainText('연결하지 못했습니다');
+      await expect(provider).toBeEnabled();
+      await expect(page).toHaveURL(/\/login/);
+    }
+    await page.getByRole('link', { name: 'SHG trip 홈으로 이동' }).click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  for (const [name, host] of [
+    ['카카오', 'kauth.kakao.com'],
+    ['Google', 'accounts.google.com'],
+    ['네이버', 'nid.naver.com'],
+  ]) {
+    test(`${name} 로그인은 인증 요청을 한 번 보내고 제공자 화면으로 이동한다`, async ({ page }) => {
+      let calls = 0;
+      await page.route('**/api/auth/oauth-state', route => {
+        calls++;
+        expect(route.request().postDataJSON()).toEqual({ purpose: 'login' });
+        return route.fulfill({ json: { data: { state: 'fixture-state' } } });
+      });
+      // 실제 제공자와 통신하지 않고 이동 URL과 중복 클릭 방지를 확인한다.
+      await page.route(`https://${host}/**`, route => route.fulfill({ contentType: 'text/html', body: 'OK' }));
+      await page.goto('/login');
+      const button = page.getByRole('button', { name: `${name}로 계속하기` });
+      await button.evaluate(el => { el.click(); el.click(); });
+      await expect(page).toHaveURL(url => url.hostname === host && url.searchParams.get('state') === 'fixture-state');
+      expect(calls).toBe(1);
+    });
+  }
 
   test('회원 전용 화면(온보딩)은 세션 없이 /login으로 보낸다', async ({ page }) => {
     await page.goto('/onboarding');

@@ -1,6 +1,6 @@
 'use client';
 
-import { Info, AlertTriangle } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { isUnbilledBlocked, type GenerationQuota } from '@/lib/data/itineraryService';
 import GuestLoginLink from '@/components/auth/GuestLoginLink';
 
@@ -46,7 +46,7 @@ export default function GenerationQuotaBadge({
     const until = formatDateTime(quota.unbilledResetAt);
     text = `기준에 못 미친 생성이 24시간 안에 ${quota.unbilledLimit}번 나와 잠시 멈췄어요${until ? ` · ${until} 이후 가능` : ''}`;
   } else if (quota.guest) {
-    text = `로그인 없이 ${remaining}/${quota.limit}회 더 만들 수 있어요`;
+    text = `비회원으로 ${remaining}번 더 만들 수 있어요`;
     // 기준에 못 미친 생성은 횟수를 쓰지 않지만 24시간 한도가 있어 하나라도 쌓이면 한도와 함께 알린다.
     if (unbilledUsed > 0 && quota.unbilledLimit) {
       text += ` · 기준 미달 ${unbilledUsed}회(${quota.unbilledLimit}회면 24시간 멈춤)`;
@@ -57,15 +57,11 @@ export default function GenerationQuotaBadge({
 
   return (
     <div
-      className={`inline-flex flex-wrap items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
-        warn ? 'bg-warn-bg text-warn-fg' : 'bg-surface-3 text-muted'
+      className={`inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] leading-relaxed ${
+        warn ? 'rounded-xl bg-warn-bg px-3 py-2 font-semibold text-warn-fg' : 'text-muted'
       } ${className}`}
     >
-      {warn ? (
-        <AlertTriangle size={12} aria-hidden="true" />
-      ) : (
-        <Info size={12} aria-hidden="true" />
-      )}
+      {warn && <AlertTriangle size={14} aria-hidden="true" />}
       {text}
       {quota.guest && (
         <GuestLoginLink className="underline underline-offset-2" label={exhausted ? '로그인하기' : '로그인'} />

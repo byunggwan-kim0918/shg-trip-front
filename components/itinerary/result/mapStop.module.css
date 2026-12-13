@@ -1,0 +1,58 @@
+.sheet {
+  --photo-edge: 74px;
+  position: absolute;
+  inset: auto 76px 30px 126px;
+  z-index: 5;
+  max-width: 440px;
+  margin-inline: auto;
+  max-height: min(45cqh, 268px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 14px 14px 8px;
+  color: var(--foreground);
+  background: var(--card-bg);
+  border-radius: 18px;
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--print-ink) 12%, transparent),
+    0 12px 38px color-mix(in srgb, var(--print-ink) 15%, transparent);
+}
+.body { display: flex; gap: 14px; align-items: flex-start; }
+.content { flex: 1; min-width: 0; overflow-wrap: anywhere; word-break: keep-all; }
+.when { font-size: 13px; line-height: 1.45; color: var(--accent); font-weight: 640; font-variant-numeric: tabular-nums; padding-right: 25px; }
+.content h3 { font-size: 17px; font-weight: 650; line-height: 1.4; margin: 3px 0; padding-right: 14px; }
+.content p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+.close, .pager button {
+  display: grid;
+  place-items: center;
+  height: 36px;
+  width: 36px;
+  color: var(--text-2);
+  border-radius: 50%;
+}
+.close { position: absolute; top: 4px; right: 4px; }
+.pager { display: flex; flex: none; gap: 5px; }
+.pager button { background: var(--surface-3); }
+.pager button:disabled { opacity: .38; cursor: default; }
+.close:hover, .pager button:enabled:hover { background: var(--accent-soft); color: var(--accent); }
+.footer, .facts, .facts > * { display: flex; flex-wrap: wrap; align-items: center; }
+.footer { justify-content: space-between; flex-wrap: nowrap; gap: 6px; margin-top: 6px; }
+.footer:empty, .footer:not(:has(.pager, .facts > *)) { display: none; }
+.facts { gap: 2px 13px; padding-left: 3px; font-size: 13px; color: var(--muted); }
+.facts > * { gap: 4px; }
+.alternatives { color: var(--accent); font-weight: 660; min-height: 34px; }
+.alternatives:hover { text-decoration: underline; }
+@container trip-map (max-width: 560px) {
+  .sheet { inset: auto 10px 22px; padding: 11px 12px 8px; --photo-edge: 62px; }
+  .body { gap: 11px; }
+  .when { font-size: 12px; }
+  .facts { gap: 0 8px; padding: 0; }
+}
+@container trip-map (max-height: 375px) {
+  .sheet { max-height: 47cqh; --photo-edge: 56px; padding: 9px 12px 6px; }
+  .content h3 { margin-block: 0; font-size: 16px; }
+  .footer { margin-top: 2px; }
+}
+@media (pointer: coarse) {
+  .pager button, .close { width: 40px; height: 40px; }
+  .alternatives { min-height: 40px; }
+}

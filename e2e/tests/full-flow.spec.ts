@@ -32,7 +32,7 @@ test.describe('@generation full user flow', () => {
     await page.request.delete('/api/proxy/trip-chats/current');
     await page.goto('/app/trips/new');
     const input = page.getByLabel('답변', { exact: true });
-    const review = page.getByRole('heading', { name: '생각한 여행이 맞나요?' });
+    const review = page.getByRole('heading', { name: /여행 메모$/ });
     const answered = () => page.waitForResponse((r) => r.url().includes('/answers'), { timeout: 30_000 });
     await input.fill(SENTENCE);
     await Promise.all([answered(), input.press('Enter')]);
@@ -53,7 +53,7 @@ test.describe('@generation full user flow', () => {
     await expect(review).toBeVisible();
     await page.screenshot({ path: test.info().outputPath('review-before-generate.png'), fullPage: true });
 
-    const generate = page.getByRole('button', { name: /이 내용으로 (일정|다시) 만들기/ });
+    const generate = page.getByRole('button', { name: /^일정 (다시 )?만들기$/ });
     test.skip(await generate.isDisabled(), '생성 한도 소진 또는 보완할 조건이 있어 생성 플로우 건너뜀');
     await generate.click();
     await expect(page).toHaveURL(/\/app\/trips\/(generating|\d)/, { timeout: 12_000 });
@@ -83,9 +83,9 @@ test.describe('@generation full user flow', () => {
     const cards = page.locator('div:has(> p:text-is("이 시간대 대안")) button[aria-haspopup="dialog"]:not([aria-label="사진 출처 보기"])');
     await expect(cards.first()).toBeVisible();
     await cards.first().click();
-    const dialog = page.getByRole('dialog', { name: '이 장소로 바꿀까요?' });
+    const dialog = page.getByRole('dialog', { name: '방문 장소 변경' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByText('바꾼 뒤 달라지는 점을 확인하고 있어요…')).toBeHidden();
+    await expect(dialog.getByText('이동 시간과 비용 확인 중…')).toBeHidden();
     await expect(dialog.getByText('달라지는 점을 불러오지 못했어요', { exact: false })).toHaveCount(0);
     await dialog.getByRole('button', { name: '바꾸기' }).click();
     await expect(dialog).toHaveCount(0);
@@ -98,8 +98,9 @@ test.describe('@generation full user flow', () => {
     await page.getByRole('button', { name: '일정 더보기' }).click();
     await page.getByRole('button', { name: '제목·태그 편집' }).click();
     const title = `E2E 수정 ${Date.now()}`;
-    await page.locator('input[type="text"]').first().fill(title);
-    await page.getByRole('button', { name: /저장|완료|수정/ }).last().click();
+    const editor = page.getByRole('dialog', { name: '일정 편집' });
+    await editor.getByLabel('여행 제목').fill(title);
+    await editor.getByRole('button', { name: '저장', exact: true }).click();
     await expect(page.locator('h1').first()).toContainText('E2E 수정');
     const res = await page.request.get(`/api/proxy/itineraries/${itineraryId}`);
     expect((await res.json()).data.title).toContain('E2E 수정');
@@ -129,7 +130,11 @@ test.describe('@generation full user flow', () => {
     // 실패할 수 있다(handleFinalize의 catch가 삼킴). 백필이 가라앉을 때까지 클릭을 재시도한다.
     await expect(async () => {
       const fin = page.getByRole('button', { name: /^일정 확정/ });
-      if (await fin.count()) await fin.first().click();
+      if (await fin.count()) {
+        await fin.first().click();
+        await page.getByRole('dialog', { name: '일정 확정' })
+          .getByRole('button', { name: '확정', exact: true }).click();
+      }
       await expect(page.getByText('확정됨')).toBeVisible({ timeout: 3000 });
     }).toPass({ timeout: 45_000 });
   });
@@ -139,11 +144,11 @@ test.describe('@generation full user flow', () => {
     await page.goto(`/app/trips/${itineraryId}`);
     await page.getByRole('button', { name: '일정 더보기' }).click();
     await page.getByRole('button', { name: '일정 편집' }).click();
-    const del = page.getByRole('button', { name: '스톱 삭제' });
+    const del = page.getByRole('button', { name: '장소 삭제' });
     const n = await del.count();
     test.skip(n === 0, '삭제 가능한 스톱 없음');
     await del.first().click();
     await page.getByRole('button', { name: '삭제' }).last().click();
-    await expect(page.getByRole('button', { name: '스톱 삭제' })).toHaveCount(n - 1, { timeout: 8000 });
+    await expect(page.getByRole('button', { name: '장소 삭제' })).toHaveCount(n - 1, { timeout: 8000 });
   });
 });

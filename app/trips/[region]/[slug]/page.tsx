@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CalendarDays, Car, ChevronRight, MapPin, Route, Wallet, BedDouble, Lightbulb } from 'lucide-react';
+import { displayName, originalName } from '@/lib/utils/placeName';
 import PublicHeader, { PublicFooter } from '@/components/trips/PublicHeader';
 import JsonLd from '@/components/trips/JsonLd';
 import TripMap from '@/components/trips/TripMap';
@@ -32,7 +33,7 @@ type Params = Promise<{ region: string; slug: string }>;
 
 function describe(trip: CuratedTrip, regionName: string): string {
   const { totalKm, hasUnknownLeg, needsReview } = tripStats(trip);
-  const firstStops = trip.days.map((d) => `${d.day}일차 ${d.stops.filter((s) => s.kind !== '숙소').slice(0, 2).map((s) => s.name).join('·')}`);
+  const firstStops = trip.days.map((d) => `${d.day}일차 ${d.stops.filter((s) => s.kind !== '숙소').slice(0, 2).map(displayName).join('·')}`);
   return `${regionName} ${periodLabel(trip.nights)} ${trip.themeLabel} 일정. ${firstStops.join(', ')}. ${hasUnknownLeg || needsReview ? '' : `총 이동 ${totalKm}km, `}시간·동선·예상 비용까지 하루별로 정리했습니다.`;
 }
 
@@ -115,7 +116,7 @@ export default async function TripPage({ params }: { params: Params }) {
           .map((s, i) => ({
             '@type': 'ListItem',
             position: i + 1,
-            item: { '@type': 'TouristAttraction', name: s.name, ...(s.address ? { address: s.address } : {}) },
+            item: { '@type': 'TouristAttraction', name: displayName(s), alternateName: originalName(s) ?? undefined, ...(s.address ? { address: s.address } : {}) },
           })),
       },
     },
@@ -232,14 +233,15 @@ export default async function TripPage({ params }: { params: Params }) {
                       {s.move && (
                         <TransitInfo mode={legMode(s, trip.transport)} duration={s.move.minutes} distance={s.move.km} estimated />
                       )}
-                      <article className="flex gap-3 rounded-[10px] bg-card-bg px-3.5 py-3">
+                      <article className="flex gap-3 rounded-[10px] bg-card-bg py-3 [overflow-wrap:anywhere] sm:px-3.5">
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-baseline gap-2">
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                             <time className="shrink-0 text-[13px] font-extrabold tabular-nums text-accent-weak-fg">{times[i].start}</time>
                             <Icon size={14} className="shrink-0 translate-y-[2px] text-muted" aria-hidden="true" />
-                            <h3 className="min-w-0 text-[15px] font-bold text-foreground">{s.name}</h3>
+                            <h3 className="min-w-0 flex-1 basis-24 text-[15px] font-bold text-foreground">{displayName(s)}</h3>
                             <span className="ml-auto shrink-0 text-xs font-semibold text-muted-2">{s.kind}</span>
                           </div>
+                          {originalName(s) && <p className="mt-1 text-sm text-muted">{originalName(s)}</p>}
                           <p className="mt-1 max-w-[560px] text-[13px] leading-[1.55] text-text-2">{s.note}</p>
                           <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-2">
                             <span className="tabular-nums">{times[i].start} - {times[i].end}</span>
@@ -249,16 +251,16 @@ export default async function TripPage({ params }: { params: Params }) {
                               </span>
                             )}
                             {s.address && (
-                              <span className="inline-flex items-center gap-1">
+                              <span className="inline-flex min-w-0 max-w-full items-center gap-1">
                                 <MapPin size={10} className="shrink-0" aria-hidden="true" /> {s.address}
                               </span>
                             )}
                           </div>
                         </div>
                         {image && (
-                          <div className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-[10px] bg-surface-3">
+                          <div className="size-14 shrink-0 sm:size-[72px] overflow-hidden rounded-[10px] bg-surface-3">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={image} alt={s.name} loading="lazy" className="h-full w-full object-cover" />
+                            <img src={image} alt={displayName(s)} loading="lazy" className="h-full w-full object-cover" />
                           </div>
                         )}
                       </article>

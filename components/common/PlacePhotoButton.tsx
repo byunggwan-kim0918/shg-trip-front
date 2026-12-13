@@ -38,6 +38,7 @@ function PhotoViewer({ place, small, readOnly, compact }: { place: Place; small:
   const dialog = useRef<HTMLDialogElement>(null);
   const available = items.filter((p) => !failed.includes(p.url)).slice(0, 6);
   const first = available[0];
+  const preserveRatio = first?.license === '공공누리 제3유형';
   const current = available[index % (available.length || 1)];
   const source = proxyImageUrl(current?.sourceUrl);
   const credit = [current?.credit, current?.license].filter(Boolean).join(' · ');
@@ -52,7 +53,9 @@ function PhotoViewer({ place, small, readOnly, compact }: { place: Place; small:
     const controller = new AbortController();
     getPlacePhotos(place.id, controller.signal).then((data) => {
       if (controller.signal.aborted) return;
-      setItems(photos(data));
+      const gallery = photos(data);
+      if (gallery.length) setItems(gallery);
+      setFailed([]);
       setStatus('done');
     }).catch(() => {
       if (!controller.signal.aborted) setStatus('error');
@@ -61,11 +64,13 @@ function PhotoViewer({ place, small, readOnly, compact }: { place: Place; small:
   }, [open, place.id, readOnly, status]);
 
   return (
-    <div className={`relative shrink-0 overflow-hidden rounded-[10px] ${small ? 'size-11' : compact ? 'size-14 sm:size-16 lg:size-[68px]' : 'size-[72px]'}`}
+    <div className={`relative shrink-0 overflow-hidden rounded-[10px] ${small ? 'size-11' : compact ? 'size-[var(--photo-edge,56px)] sm:size-[var(--photo-edge,68px)]' : 'size-[72px]'}`}
+      data-photo={!first ? 'art' : preserveRatio ? 'contain' : 'cover'}
       onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      <button type="button" className={`block h-full w-full ${compact ? 'cursor-zoom-in focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent' : ''}`}
+      <button type="button" className={`h-full w-full disabled:cursor-default ${compact ? 'grid place-items-center text-muted-2 hover:bg-surface-hover hover:text-accent cursor-zoom-in focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent' : 'block'}`}
         disabled={readOnly && !first}
-        aria-label={first ? `${name} 사진 보기` : `${name} 사진 확인 · 기본 그림`}
+        title={first ? '사진 보기' : readOnly ? undefined : '장소 사진 확인'}
+        aria-label={first ? `${name} 사진 보기` : `${name} 사진 확인`}
         onClick={() => {
           setIndex(0);
           if (!readOnly && status !== 'done') setStatus('loading');
@@ -74,9 +79,9 @@ function PhotoViewer({ place, small, readOnly, compact }: { place: Place; small:
         {first ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={first.url} alt={name} loading="lazy" decoding="async" referrerPolicy="no-referrer"
-            className={first.license === '공공누리 제3유형' ? 'h-full w-full object-contain' : 'h-full w-full object-cover'}
+            className={preserveRatio ? 'h-full w-full object-contain' : 'h-full w-full object-cover'}
             onError={() => reject(first.url)} />
-        ) : <PlaceFallbackArt category={place.category} size={small ? 'sm' : 'md'} className="h-full w-full" />}
+        ) : <PlaceFallbackArt category={place.category} className="h-full w-full" />}
       </button>
       {first && !compact && <ImageCredit credit={first.credit} license={first.license} sourceUrl={first.sourceUrl}
         size={small ? 'sm' : 'md'} className="bottom-1 right-1" />}
@@ -92,6 +97,12 @@ function PhotoViewer({ place, small, readOnly, compact }: { place: Place; small:
             <strong className="truncate">{name}</strong>
             <button type="button" aria-label="사진 닫기" className="p-3" onClick={() => dialog.current?.close()}><X size={18} /></button>
           </div>
+          {!current && (
+            <div className="mx-4 flex items-center gap-3 rounded-xl bg-surface-3 p-3">
+              <PlaceFallbackArt category={place.category} className="size-16 shrink-0 rounded-lg" />
+              <p className="text-sm text-muted [overflow-wrap:anywhere]">{place.address || name}</p>
+            </div>
+          )}
           {current && (
             <figure>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -107,8 +118,13 @@ function PhotoViewer({ place, small, readOnly, compact }: { place: Place; small:
             </figure>
           )}
           {showGalleryFooter && <div className="flex min-h-14 items-center justify-center gap-4 px-3 text-sm" aria-live="polite">
-            {status === 'loading' ? '사진 확인 중…' : status === 'error' ? '추가 사진을 불러오지 못했어요.' :
-              !current ? '지금 표시할 수 있는 사진이 없어요.' : available.length > 1 && <>
+            {status === 'loading' ? '사진 확인 중…' : status === 'error' || (!current && failed.length > 0) ? (
+              <div className="flex flex-wrap items-center justify-center gap-x-3 py-2">
+                {current ? '추가 사진을 불러오지 못했어요.' : '사진을 불러오지 못했어요.'}
+                {!readOnly && <button type="button" className="min-h-10 font-semibold text-accent"
+                  onClick={() => setStatus('loading')}>다시 시도</button>}
+              </div>
+            ) : !current ? '아직 등록된 사진이 없어요.' : available.length > 1 && <>
                 <button type="button" className="p-3" aria-label="이전 사진" onClick={() => move(-1)}><ChevronLeft size={18} /></button>
                 {index % available.length + 1} / {available.length}
                 <button type="button" className="p-3" aria-label="다음 사진" onClick={() => move(1)}><ChevronRight size={18} /></button>
