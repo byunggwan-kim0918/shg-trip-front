@@ -56,7 +56,7 @@ async function assertDayTimes(page: Page, steps: ItineraryStep[], day: number) {
 async function swapThroughScreen(page: Page, id: number, step: ItineraryStep) {
   const stepCard = card(page, step.id);
   await stepCard.getByRole('button', { name: /대안 \d+개/ }).click();
-  const dialog = page.getByRole('dialog', { name: '이 장소로 바꿀까요?' });
+  const dialog = page.getByRole('dialog', { name: '방문 장소 변경' });
   for (const [index, option] of step.alternatives.entries()) {
     const previewed = page.waitForResponse((res) => res.request().method() === 'GET'
       && res.url().endsWith(`/steps/${step.id}/alternatives/${option.id}/preview`));
@@ -162,7 +162,7 @@ test.describe('@replay guest generation without LLM', () => {
         && s.transportationRoute.legs.some((leg) => ['BUS', 'RAIL', 'SUBWAY'].includes(leg.mode)))).toBe(true);
     }
     await page.getByRole('button', { name: '일정 확정', exact: true }).filter({ visible: true }).click();
-    await page.getByRole('dialog', { name: '이 일정을 확정할까요?' })
+    await page.getByRole('dialog', { name: '일정 확정' })
       .getByRole('button', { name: '확정', exact: true }).click();
     await expect(page.getByText('확정됨', { exact: true })).toBeVisible();
     const lodging = initial.find((s) => s.place?.category.includes('Lodging') && s.alternatives.length > 0);
@@ -200,9 +200,9 @@ test.describe('@replay guest generation without LLM', () => {
     const added = (await stepsFor(page, id)).find((s) => !initial.some((i) => i.id === s.id));
     expect(added).toBeTruthy();
     await assertDayTimes(page, await stepsFor(page, id), 1);
-    await card(page, added!.id).locator('xpath=../..').getByRole('button', { name: '스톱 삭제' }).click();
+    await card(page, added!.id).locator('xpath=../..').getByRole('button', { name: '장소 삭제' }).click();
     const deleted = page.waitForResponse((res) => res.request().method() === 'DELETE' && res.url().endsWith(`/steps/${added!.id}`));
-    await page.getByRole('dialog', { name: '이 스톱을 삭제할까요?' }).getByRole('button', { name: '삭제' }).click();
+    await page.getByRole('dialog', { name: '일정에서 이 장소를 뺄까요?' }).getByRole('button', { name: '삭제' }).click();
     expect((await deleted).ok()).toBe(true);
     await expect(card(page, added!.id)).toHaveCount(0);
     expect((await stepsFor(page, id)).some((s) => s.id === added!.id)).toBe(false);

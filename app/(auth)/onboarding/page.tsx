@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/lib/stores';
-import Logo from '@/components/common/Logo';
 import { consumeReturnTo } from '@/lib/auth/returnTo';
 import { ROUTES } from '@/lib/routes';
 
@@ -63,41 +62,39 @@ export default function OnboardingPage() {
   };
 
   return (
-    <div className="w-full max-w-sm flex flex-col items-center">
-      <div className="mb-10 flex flex-col items-center gap-3">
-        <Logo size={56} className="shadow-[0_14px_30px_-12px_rgba(20,22,28,0.45)]" />
-        <div className="text-center">
-          <h1 className="text-[23px] font-bold text-foreground">환영합니다!</h1>
-          <p className="mt-1 text-sm text-muted">사용할 닉네임을 설정해주세요</p>
-        </div>
-      </div>
-
-      <form onSubmit={handleSubmit} className="w-full flex flex-col gap-4">
+    <>
+      <h1>닉네임 설정</h1>
+      <form onSubmit={handleSubmit} className="mt-9 flex flex-col gap-4">
         <div>
+          <label htmlFor="nickname" className="mb-2 block text-sm text-text-2">닉네임 (2~20자)</label>
           <input
+            id="nickname"
+            autoComplete="nickname"
+            aria-invalid={!!error}
+            aria-describedby={error ? 'nickname-error' : undefined}
             type="text"
             value={nickname}
             onChange={(e) => {
               setNickname(e.target.value);
               setError('');
             }}
-            placeholder="닉네임 (2~20자)"
+            placeholder="사용할 닉네임을 입력해 주세요"
             maxLength={20}
-            className="w-full px-4 py-3.5 rounded-[10px] border border-card-border focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/10 text-sm transition-[border-color,box-shadow] bg-card-bg text-foreground placeholder:text-muted-2"
+            className="min-h-[52px] w-full rounded-[10px] border border-muted/55 px-4 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/10 text-base transition-[border-color,box-shadow] bg-card-bg text-foreground placeholder:text-muted-2"
           />
           {error && (
-            <p className="mt-2 text-xs text-danger">{error}</p>
+            <p id="nickname-error" role="alert" className="mt-2 text-sm text-danger">{error}</p>
           )}
         </div>
 
         <button
           type="submit"
           disabled={!isValid || isSubmitting}
-          className="w-full py-3.5 rounded-[10px] bg-accent hover:bg-accent-hover disabled:bg-muted/30 disabled:cursor-not-allowed disabled:shadow-none text-accent-fg font-bold text-sm transition-colors cursor-pointer shadow-[0_10px_24px_-10px_rgba(20,22,28,0.45)]"
+          className="min-h-[52px] w-full cursor-pointer rounded-[10px] bg-accent text-base font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-surface-3 disabled:text-muted"
         >
-          {isSubmitting ? '설정 중...' : '시작하기'}
+          {isSubmitting ? '저장 중…' : '시작하기'}
         </button>
       </form>
-    </div>
+    </>
   );
 }

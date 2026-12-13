@@ -9,6 +9,7 @@
     "prebuild": "npm run copy:maplibre-worker",
     "build": "next build",
     "start": "next start",
+    "preview:trip": "node e2e/preview/server.mjs",
     "lint": "eslint",
     "e2e": "playwright test --grep-invert \"@generation|@haiku|@replay\"",
     "e2e:haiku": "playwright test --grep @haiku --project=chromium",

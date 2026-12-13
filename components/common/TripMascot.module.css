@@ -1,0 +1,120 @@
+.avatar {
+  flex: none;
+  width: var(--avatar-size, 32px);
+  height: auto;
+  overflow: visible;
+}
+
+.companion {
+  width: var(--mascot-size, 112px);
+  flex: none;
+  height: auto;
+  overflow: visible;
+}
+
+.traveler { transform-origin: 78px 144px; }
+.head { transform-origin: 92px 83px; }
+.arm { transform-origin: 73px 99px; }
+.hand { transform-origin: 43px 99px; }
+.eyes { transform-origin: 77px 60px; }
+.marks { transform-origin: 21px 73px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .companion { transition: transform .4s cubic-bezier(.23,1,.32,1); }
+  a:is(:hover, :focus-visible) .companion { transform: translateX(5%) rotate(3deg); }
+  @supports (animation-timeline: view()) {
+    .companion { view-timeline: --greeting block; }
+    .companion :is(.traveler, .arm, .hand, .marks) {
+      animation: approach linear both;
+      animation-timeline: --greeting;
+      animation-range: entry 0% entry 90%;
+    }
+    .companion .arm { animation-name: offer; }
+    .companion .hand { animation-name: open; }
+    .companion .marks { animation-name: accent; }
+  }
+  a:is(:hover, :focus-visible) .head { animation: tilt .65s ease-in-out; }
+  a:is(:hover, :focus-visible) .eyes { animation: blink .16s ease-in-out .15s; }
+}
+
+@keyframes approach {
+  from { transform: translate(17px, -3px) rotate(7deg); }
+  48% { transform: translate(4px, 2px) rotate(1deg); }
+}
+@keyframes tilt {
+  from { transform: rotate(5deg); }
+  52% { transform: rotate(-7deg); }
+}
+@keyframes offer { from { transform: rotate(-33deg); } }
+@keyframes open { from { transform: rotate(16deg) scale(.9); } }
+@keyframes blink { 50% { transform: scaleY(.12); } }
+@keyframes accent { 0%, 58% { opacity: 0; transform: scale(.4); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .boarding .head { animation: consider var(--boarding-duration) both; }
+  .boarding .face { animation: glance var(--boarding-duration) both; }
+  .boarding .brim { animation: turnCap var(--boarding-duration) both; transform-origin: 82px 44px; }
+  .boarding .eyes { animation: blinkTwice var(--boarding-duration) both; }
+  .boarding .shoulder { transform-origin: 73px 96px; animation: swing var(--boarding-duration) both; }
+  .boarding .elbow { transform-origin: 59px 102px; animation: unfold var(--boarding-duration) both; }
+  .boarding .smile { transform-origin: 78px 70px; animation: decide var(--boarding-duration) both; }
+  .boarding .feet path:first-child { transform-origin: 82px 123px; animation: lead var(--boarding-duration) both; }
+  .boarding .feet path:last-child { transform-origin: 110px 123px; animation: follow var(--boarding-duration) both; }
+}
+
+@keyframes consider {
+  0% { transform: rotate(-5deg); }
+  7%, 13% { transform: rotate(8deg); }
+  20%, 27% { transform: rotate(-10deg); }
+  34% { transform: rotate(9deg); }
+  38% { transform: translateY(3px) rotate(-3deg); }
+  42%, 61% { transform: rotate(6deg); }
+  74%, 87% { transform: rotate(-4deg); }
+}
+@keyframes glance {
+  0% { transform: translate(10px, 2px); }
+  7%, 13%, 33%, 35% { transform: translate(-4px, -5px); }
+  19%, 27% { transform: translate(25px, -4px); }
+  39%, 100% { transform: none; }
+}
+@keyframes turnCap {
+  0% { transform: translateX(8px); }
+  9%, 14%, 34%, 100% { transform: none; }
+  20%, 27% { transform: translateX(17px) scaleX(-1); }
+}
+@keyframes blinkTwice {
+  0%, 14%, 18%, 28%, 32%, 100% { transform: none; }
+  16%, 30% { transform: scaleY(.08); }
+}
+@keyframes swing {
+  0% { transform: rotate(-16deg); }
+  8%, 14%, 33% { transform: rotate(5deg); }
+  20%, 27% { transform: rotate(-6deg); }
+  38% { transform: rotate(-12deg); }
+  48%, 61% { transform: rotate(-56deg); }
+  68%, 78% { transform: translateY(-3px) rotate(-76deg); }
+  73%, 83% { transform: rotate(-37deg); }
+  90%, 100% { transform: rotate(-54deg); }
+}
+@keyframes unfold {
+  0% { transform: rotate(-28deg); }
+  8%, 14%, 33% { transform: rotate(-7deg); }
+  20%, 27% { transform: rotate(9deg); }
+  38% { transform: rotate(-4deg); }
+  49%, 61% { transform: rotate(-128deg); }
+  68%, 78% { transform: rotate(-112deg); }
+  73%, 83% { transform: rotate(-117deg); }
+  90%, 100% { transform: rotate(-120deg); }
+}
+@keyframes decide {
+  0%, 32% { transform: scaleY(.22); }
+  38%, 100% { transform: none; }
+}
+@keyframes lead {
+  0%, 62%, 73%, 86% { transform: none; }
+  68%, 78% { transform: translate(-5px, -4px) rotate(15deg); }
+}
+@keyframes follow {
+  0%, 62%, 68%, 77%, 89% { transform: none; }
+  72%, 82% { transform: translate(-9px, -6px) rotate(-18deg); }
+}

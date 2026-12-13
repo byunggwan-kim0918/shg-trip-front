@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Coffee, ArrowLeftRight, GripVertical } from 'lucide-react';
+import { Coffee, Route, GripVertical } from 'lucide-react';
 import {
   DndContext,
   closestCenter,
@@ -27,6 +27,7 @@ import { displayName } from '@/lib/utils/placeName';
 import { getDayColor } from '@/lib/constants/dayColors';
 import type { QualityNoticeSummary } from '@/lib/utils/qualityNotices';
 import StepCard from './StepCard';
+import styles from './timeline.module.css';
 import SortableStepCard from './SortableStepCard';
 import AddPlacePanel from './AddPlacePanel';
 import TransitInfo from './TransitInfo';
@@ -35,6 +36,7 @@ import QualityNotices from './QualityNotices';
 import AlternativePreviewDialog from './AlternativePreviewDialog';
 
 const FREE_TIME_THRESHOLD_MIN = 90;
+const FEATURE_PHOTO_MAX_STOPS = 3;
 const TAB_FADE = 'linear-gradient(to right, #000 calc(100% - 40px), transparent)';
 
 const DRAG_INSTRUCTIONS: ScreenReaderInstructions = {
@@ -114,6 +116,18 @@ export default function TimelinePanel({
   const dayGroups: DayGroup[] = groupStepsByDay(itinerary.steps);
   const currentGroup = dayGroups.find((g) => g.dayNumber === selectedDay) ?? dayGroups[0];
 
+  // 모바일은 본문, 데스크톱은 일정표가 스크롤된다. 탭 바로 앞의 기준점으로 두 경우를 함께 감지한다.
+  const navigationStart = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const start = navigationStart.current;
+    if (!start) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      start.toggleAttribute('data-past', !entry.isIntersecting);
+    });
+    observer.observe(start);
+    return () => observer.disconnect();
+  }, [detailView, dayGroups.length]);
+
   // 6px 이동해야 드래그를 시작해 카드 클릭·스크롤과 구분한다.
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -124,20 +138,30 @@ export default function TimelinePanel({
   const tabListRef = useRef<HTMLDivElement>(null);
   const [moreTabsRight, setMoreTabsRight] = useState(false);
   useEffect(() => {
-    const el = tabListRef.current;
-    if (!el) return;
-    const update = () => setMoreTabsRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
-    el.addEventListener('scroll', update, { passive: true });
-    // observe 직후 한 번 호출되므로 첫 판정도 여기서 한다.
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    // 웹폰트가 늦게 오면 목록 폭은 그대로이고 탭 폭만 바뀐다.
-    for (const tab of el.children) ro.observe(tab);
-    return () => {
-      el.removeEventListener('scroll', update);
-      ro.disconnect();
+    const tabs = tabListRef.current;
+    if (!tabs) return;
+    const updateFade = () => setMoreTabsRight(tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 1);
+    // 일정표 너비나 글꼴이 바뀌어도 선택한 날은 보이게 한다. 손으로 넘길 때는 위치를 고정하지 않는다.
+    const revealSelected = () => {
+      const selected = tabs.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (selected) {
+        const box = selected.getBoundingClientRect();
+        const viewport = tabs.getBoundingClientRect();
+        if (box.left < viewport.left || box.right > viewport.right - 24) {
+          tabs.scrollLeft += box.left - viewport.left - (viewport.width - box.width) / 2;
+        }
+      }
+      updateFade();
     };
-  }, [dayGroups.length]);
+    tabs.addEventListener('scroll', updateFade, { passive: true });
+    const observer = new ResizeObserver(revealSelected);
+    observer.observe(tabs);
+    for (const tab of tabs.children) observer.observe(tab);
+    return () => {
+      tabs.removeEventListener('scroll', updateFade);
+      observer.disconnect();
+    };
+  }, [selectedDay, dayGroups.length]);
 
   if (!currentGroup) return detailView
     ? <p className="px-4 py-6 text-sm text-muted">이 일정에 방문할 장소가 없어요.</p>
@@ -181,6 +205,10 @@ export default function TimelinePanel({
     reorderStepsAction(itinerary.id, currentGroup.dayNumber, arrayMove(ids, oldIndex, newIndex));
   };
 
+  const firstRoute = currentGroup.steps[0]?.transportationRoute;
+  const departurePlace = firstRoute?.fromPlaceId == null ? null
+    : itinerary.steps.find(s => s.place?.id === firstRoute.fromPlaceId)?.place;
+  const origin = departurePlace ? displayName(departurePlace) : firstRoute?.legs[0]?.from?.trim();
   const totalDistanceKm = currentGroup.steps.reduce((sum, s) => sum + (s.transportationDistance ?? 0), 0);
   const dayDate = tripDayDate(itinerary.startDate, currentGroup.dayNumber);
   const dayColor = getDayColor(currentGroup.dayNumber).bg;
@@ -202,15 +230,16 @@ export default function TimelinePanel({
 
   return (
     <div className={detailView ? 'contents lg:block' : 'p-4 sm:p-5'}>
+      {detailView && <div ref={navigationStart} aria-hidden className="pointer-events-none -mb-px h-px shrink-0" />}
       <div
         data-day-navigation={detailView ? '' : undefined}
-        className={detailView ? 'sticky top-0 z-10 rounded-tl-xl border-b border-card-border bg-card-bg px-3 pt-2.5 pb-3 lg:px-4' : undefined}
+        className={detailView ? styles.navigation : undefined}
       >
-        <div className={detailView ? 'mb-2 flex min-w-0 items-center gap-2' : undefined}>
+        <div className={detailView ? styles.tabs : undefined}>
           <div
             ref={tabListRef}
             className={detailView
-              ? 'flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-0.5 py-0.5 [scrollbar-width:thin]'
+              ? 'flex min-w-0 flex-1 gap-4 overflow-x-auto px-0.5 py-0.5 [scrollbar-width:thin] lg:gap-6'
               : 'mb-3.5 flex gap-2 overflow-x-auto'}
             role="tablist"
             aria-label="여행 날짜"
@@ -248,22 +277,23 @@ export default function TimelinePanel({
                   }}
                   data-day={group.dayNumber}
                   className={detailView
-                    ? `relative flex min-h-11 min-w-11 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1 text-[13px] font-bold transition-colors ${
-                        active ? 'bg-accent-soft text-accent-weak-fg' : 'text-text-2 hover:bg-surface-hover'
-                      }`
+                    ? 'relative flex min-h-11 shrink-0 items-center justify-center gap-2 pb-1 text-[15px] text-muted hover:text-foreground aria-selected:text-accent'
                     : `inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-[10px] border px-3.5 py-2 text-sm font-bold transition-colors sm:px-5 ${
                         active ? 'border-transparent bg-accent text-accent-fg' : 'border-card-border bg-card-bg text-text-2 hover:bg-surface-hover'
                       }`}
                 >
                   {date ? (
                     <>
-                      <span className="text-[11px] font-medium leading-none">{date.weekday}</span>
-                      <span className="leading-none tabular-nums">{date.short}</span>
+                      <span className="font-semibold">{group.dayNumber}일차</span>
+                      <span className="text-xs font-medium tabular-nums max-[480px]:hidden">{date.short} ({date.weekday})</span>
+                      {active && <svg className="absolute bottom-0 left-0 h-1.5 w-full" viewBox="0 0 120 6" preserveAspectRatio="none" aria-hidden>
+                        <path d="M2 5Q43 0 118 3Q85 3 63 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                      </svg>}
                     </>
                   ) : `Day ${group.dayNumber}`}
                   {warned && (
                     <span
-                      className={`h-[5px] w-[5px] shrink-0 rounded-full ${detailView ? 'absolute top-1.5 right-1.5 bg-warn-fg' : active ? 'bg-accent-fg/70' : 'bg-warn-fg'}`}
+                      className={`h-[5px] w-[5px] shrink-0 rounded-full ${detailView ? 'absolute top-0 right-0 bg-warn-fg' : active ? 'bg-accent-fg/70' : 'bg-warn-fg'}`}
                       aria-label="확인할 점 있음"
                     />
                   )}
@@ -274,27 +304,19 @@ export default function TimelinePanel({
           {viewControls}
         </div>
 
-        {detailView && (
-          <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-            <h2 className="text-[16px] font-bold tracking-tight text-foreground">{dayDate?.full ?? `Day ${currentGroup.dayNumber}`}</h2>
-            <span className="text-xs font-medium text-muted-2">{currentGroup.dayNumber}일차 · 장소 {currentGroup.steps.length}곳</span>
-          </div>
-        )}
-
-        <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-muted ${detailView ? '' : 'mb-4 text-[13px]'}`}>
-          {totalDistanceKm > 0 && (
+        <div className={detailView
+          ? styles.summary
+          : 'mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-semibold text-muted'}>
+          {detailView && (
             <>
+              <h2 className="font-bold text-foreground min-[481px]:sr-only">{dayDate?.full ?? (currentGroup.dayNumber + '일차')}</h2>
               <span className="inline-flex items-center gap-1.5">
-                <ArrowLeftRight size={13} className="text-accent-weak-fg" aria-hidden="true" /> 총 이동 <span className="tabular-nums">{totalDistanceKm.toFixed(1)}km</span>
+                <Route size={15} className="text-accent" aria-hidden />{currentGroup.steps.length}곳
               </span>
-              {totalTransitMin > 0 && (
-                <>
-                  <span className="h-[3px] w-[3px] rounded-full bg-muted-2" />
-                  <span>이동 {transitEstimated && '약 '}{formatDuration(totalTransitMin)}</span>
-                </>
-              )}
             </>
           )}
+          {totalDistanceKm > 0 && <span className="tabular-nums">총 {totalDistanceKm.toFixed(1)}km</span>}
+          {totalTransitMin > 0 && <span>이동 {transitEstimated && '약 '}{formatDuration(totalTransitMin)}</span>}
           {dayCost && dayCost.transportCost > 0 && (
             <span className="tabular-nums">
               {/* 요금을 모르는 구간이 있으면 합계는 하한이다. */}
@@ -316,6 +338,12 @@ export default function TimelinePanel({
         </div>
       </div>
 
+      {detailView === 'itinerary' && editMode && !readOnly && (
+        <p className="px-4 pt-3 text-[13px] leading-relaxed text-muted lg:px-[4%]">
+          장소를 추가하거나 옮기면 이동 시간과 방문 시각을 다시 계산합니다. 숙소와 공항은 이동할 수 없습니다.
+        </p>
+      )}
+
       {accessFareLines.length > 0 && (
         <div className={`space-y-1 text-xs text-muted-2 ${detailView ? 'px-3 pt-3 lg:px-4' : 'mb-3'}`}>
           {accessFareLines.map(({ key, text }, index) => <p key={`${key}-${index}`}>{text}</p>)}
@@ -323,14 +351,14 @@ export default function TimelinePanel({
       )}
 
       {dayNotices.length > 0 && (
-        <div className={detailView ? `px-3 pt-3 lg:px-4 ${detailView === 'map' ? 'hidden lg:block' : ''}` : undefined}><QualityNotices items={dayNotices} /></div>
+        <div className={detailView ? 'px-3 pt-3 lg:px-4' : undefined}><QualityNotices items={dayNotices} /></div>
       )}
 
       <div
         id={dayPanelId}
         role="tabpanel"
         aria-labelledby={`${dayPanelId}-day-${currentGroup.dayNumber}`}
-        className={detailView ? `px-3 py-3 lg:px-4 ${detailView === 'map' ? 'hidden lg:block' : ''}` : undefined}
+        className={detailView ? `[container-type:inline-size] px-3 pt-5 pb-2 lg:px-[4%] ${detailView === 'map' ? 'hidden lg:block' : ''}` : undefined}
       >
         {editMode && !readOnly ? (
           <DndContext
@@ -367,40 +395,41 @@ export default function TimelinePanel({
             />
           </DndContext>
         ) : (
-        <div>
+        <div className={detailView && currentGroup.steps.length <= FEATURE_PHOTO_MAX_STOPS ? styles.shortDay : undefined}>
           {currentGroup.steps.map((step, idx) => {
             const isLast = idx === currentGroup.steps.length - 1;
             const next = isLast ? null : currentGroup.steps[idx + 1];
             const gap = next ? freeGapMinutes(step, next) : 0;
             return (
-              <div key={step.id} className={detailView ? 'flex gap-2 border-b border-divider last:border-b-0' : 'flex gap-3.5'}>
-                <div className="flex flex-col items-center">
-                  <span className={detailView
-                    ? `mt-2 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold tabular-nums ${
-                        step.id === selectedStepId ? 'border-transparent text-white' : 'border-card-border bg-card-bg text-muted'
-                      }`
-                    : 'flex size-[30px] shrink-0 items-center justify-center rounded-full bg-accent text-sm font-bold text-accent-fg'}
-                    style={detailView && step.id === selectedStepId ? { backgroundColor: dayColor } : undefined}
-                  >
-                    {idx + 1}
-                  </span>
-                  {/* card-border는 캔버스 위에서 거의 보이지 않아 레일이 끊겨 보이므로 번호 배지 계열을 쓴다. */}
-                  {!isLast && <span className={`my-1.5 w-0.5 flex-1 rounded-full ${detailView ? 'bg-card-border' : 'bg-accent/25'}`} />}
-                </div>
-
-                <div className="min-w-0 flex-1 pb-2">
-                  {idx === 0 && step.transportationMode && (
+              <div key={step.id}>
+                {idx === 0 && step.transportationMode && (
+                  <div className={detailView ? styles.stop : undefined}>
                     <TransitInfo
+                      onRail={!!detailView}
+                      origin={origin}
                       mode={step.transportationMode}
                       duration={step.transportationDuration}
                       distance={step.transportationDistance}
                       cost={step.transportationCost}
                       estimated={step.travelEstimated}
                       route={step.transportationRoute}
-                      departure={isIntercityMode(step.transportationMode) ? 'intercity' : 'lodging'}
+                      intercity={isIntercityMode(step.transportationMode)}
                     />
-                  )}
+                  </div>
+                )}
+              <div className={detailView ? styles.stop : 'flex gap-3.5'}>
+                <div className="flex flex-col items-center">
+                  <span className={detailView
+                    ? 'mt-2 flex size-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-white tabular-nums'
+                    : 'flex size-[30px] shrink-0 items-center justify-center rounded-full bg-accent text-sm font-bold text-accent-fg'}
+                    style={detailView ? { backgroundColor: dayColor, boxShadow: step.id === selectedStepId ? '0 0 0 4px var(--accent-soft)' : undefined } : undefined}
+                  >
+                    {idx + 1}
+                  </span>
+                  {!isLast && <span className={detailView ? styles.line : 'mt-1 -mb-1.5 w-0.5 flex-1 rounded-full bg-accent/25'} />}
+                </div>
 
+                <div className={detailView ? 'min-w-0 flex-1 pb-1' : 'min-w-0 flex-1 pb-2'}>
                   <StepCard
                     step={step}
                     compact={detailView != null}
@@ -422,11 +451,12 @@ export default function TimelinePanel({
                       {gap >= FREE_TIME_THRESHOLD_MIN && (
                         <div className="my-2 flex items-center gap-2 rounded-[10px] border border-dashed border-card-border px-3 py-2 text-xs text-muted">
                           <Coffee size={13} aria-hidden="true" />
-                          <span>자유시간 약 {formatGap(gap)}. 주변을 자유롭게 둘러보세요</span>
+                          <span>다음 일정까지 여유 시간 약 {formatGap(gap)}</span>
                         </div>
                       )}
                       {next.transportationMode && (
                         <TransitInfo
+                          onRail={!!detailView}
                           mode={next.transportationMode}
                           duration={next.transportationDuration}
                           distance={next.transportationDistance}
@@ -438,6 +468,7 @@ export default function TimelinePanel({
                     </>
                   )}
                 </div>
+              </div>
               </div>
             );
           })}

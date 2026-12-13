@@ -54,7 +54,9 @@ export async function getOAuthUrl(provider: Provider, purpose: OAuthPurpose = 'l
     credentials: 'include',
     body: JSON.stringify({ purpose }),
   });
+  if (!stateRes.ok) throw new Error('OAuth state request failed');
   const { data } = await stateRes.json();
+  if (typeof data?.state !== 'string' || !data.state.trim()) throw new Error('Missing OAuth state');
   const state: string = data.state;
 
   const params = new URLSearchParams({

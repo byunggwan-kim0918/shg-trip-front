@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { PanelLeftOpen } from 'lucide-react';
+import { PanelLeftOpen, CircleUserRound } from 'lucide-react';
 import { useAppStore, useAuthStore } from '@/lib/stores';
 import GuestLoginLink from '@/components/auth/GuestLoginLink';
 import Logo from '@/components/common/Logo';
@@ -42,7 +42,8 @@ export default function Header() {
         </>
       )}
       {isGuest && (
-        <GuestLoginLink className="ml-auto rounded-[10px] border border-card-border px-3.5 py-2 text-[13px] font-bold text-foreground transition-colors hover:bg-surface-hover" />
+        <GuestLoginLink label={<><CircleUserRound size={19} strokeWidth={1.7} aria-hidden />로그인</>}
+          className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-[10px] px-2 text-[13px] font-semibold text-text-2 transition-colors hover:bg-surface-hover" />
       )}
     </header>
   );

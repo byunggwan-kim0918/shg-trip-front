@@ -21,19 +21,22 @@ interface MapPanelProps {
   itineraryId?: number;
   selectedStepId: number | null;
   onMarkerClick: (stepId: number) => void;
+  readOnly?: boolean;
+  onShowAlternatives?: (stepId: number) => void;
 }
 
-export default function MapPanel({ steps, selectedDay, itineraryId, selectedStepId, onMarkerClick }: MapPanelProps) {
+export default function MapPanel({ steps, selectedDay, itineraryId, selectedStepId, onMarkerClick, readOnly, onShowAlternatives }: MapPanelProps) {
   /* MutationObserver 콜백은 테마 전환 스냅샷 뒤에 와서 지도만 늦게 바뀐다.
    * store 값은 apply()가 classList 토글과 같은 flushSync 안에서 커밋하므로 같은 스냅샷에 들어간다. */
   const isDark = useAppStore((s) => s.theme === 'dark');
 
-  const filteredSteps = useMemo(() => steps.filter((step) => {
+  const daySteps = useMemo(() => selectedDay ? steps.filter(s => s.dayNumber === selectedDay) : steps, [steps, selectedDay]);
+  const filteredSteps = useMemo(() => daySteps.filter((step) => {
     const place = step.place;
-    return (!selectedDay || step.dayNumber === selectedDay) && place != null
+    return place != null
       && Number.isFinite(place.latitude) && Number.isFinite(place.longitude)
       && (place.latitude !== 0 || place.longitude !== 0);
-  }), [steps, selectedDay]);
+  }), [daySteps]);
 
   if (filteredSteps.length === 0) {
     return (
@@ -52,9 +55,12 @@ export default function MapPanel({ steps, selectedDay, itineraryId, selectedStep
     <div className="w-full h-full">
       <MapPanelInner
         steps={filteredSteps}
+        daySteps={daySteps}
         selectedStepId={selectedStepId}
         onMarkerClick={onMarkerClick}
         isDark={isDark}
+        readOnly={readOnly}
+        onShowAlternatives={onShowAlternatives}
         itineraryView={itineraryId == null ? undefined : `${itineraryId}:${selectedDay ?? 'all'}`}
       />
     </div>

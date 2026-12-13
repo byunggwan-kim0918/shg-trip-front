@@ -91,15 +91,38 @@ test.describe('trip chat input', () => {
     const api = await mockTripChat(page, { current: chat({}) });
     await page.goto('/app/trips/new');
 
-    await expect(page.getByRole('heading', { name: '어디로 떠나볼까요?' })).toBeVisible();
-    await expect(page.getByText('우리, 여행 이야기부터 해볼까요?')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '다음엔 어디로 갈까요?' })).toBeVisible();
+    await expect(page.getByRole('region', { name: '지금까지 정한 내용' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '제주에서 조용히 쉬고 싶어' })).toHaveCount(0);
     await shot(page, 'first-screen');
 
-    await page.getByRole('button', { name: '막막하면 예시 보기' }).click();
+    await page.getByRole('button', { name: '다른 예시' }).click();
     await page.getByRole('button', { name: '제주에서 조용히 쉬고 싶어' }).click();
 
     await expect(page.getByLabel('답변', { exact: true })).toHaveValue('제주에서 조용히 쉬고 싶어');
+    expect(api.answerCalls()).toHaveLength(0);
+  });
+
+  test('여행 사진은 초안을 채우고 내 여행을 닫아도 입력과 포커스가 유지된다', async ({ page }) => {
+    const api = await mockTripChat(page, { current: chat({}) });
+    await page.goto('/app/trips/new');
+    const input = page.getByLabel('답변', { exact: true });
+    await expect(page.getByRole('button', { name: '답변 모아보기' })).toHaveCount(0);
+    await input.fill('토요일에 기차 타요');
+    await page.getByRole('button', { name: /경주 · .* 입력/ }).click();
+    await expect(input).toHaveValue(/경주.*동궁과 월지/);
+    await expect(input).toBeFocused();
+    await input.fill('경주에서 동궁과 월지는 아침에 갈 거예요.');
+    const trips = page.getByRole('button', { name: '내 여행', exact: true });
+    await trips.click();
+    const drawer = page.getByRole('dialog', { name: '내 여행' });
+    await expect(drawer.getByRole('button', { name: '내 여행 닫기' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(trips).toBeFocused();
+    await expect(input).toHaveValue('경주에서 동궁과 월지는 아침에 갈 거예요.');
+    await page.getByRole('button', { name: '작성하던 내용 복원' }).click();
+    await expect(input).toHaveValue('토요일에 기차 타요');
     expect(api.answerCalls()).toHaveLength(0);
   });
 
@@ -162,7 +185,7 @@ test.describe('trip chat input', () => {
     await shot(page, 'follow-up');
 
     await page.getByRole('button', { name: '아직 모르겠어요' }).click();
-    await expect(page.getByRole('heading', { name: '생각한 여행이 맞나요?' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '부산 여행 메모' })).toBeVisible();
     expect(api.answerCalls()[0].body).toMatchObject({ questionId: 'q-walk', kind: 'unknown', text: null });
   });
 
@@ -179,7 +202,7 @@ test.describe('trip chat input', () => {
     });
     await page.goto('/app/trips/new');
 
-    await expect(page.getByRole('heading', { name: '생각한 여행이 맞나요?' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '부산 여행 메모' })).toBeVisible();
     await expect(page.getByText('느긋한 일정 · 바다/해변·힐링 위주로 찾아요 (제안)')).toBeVisible();
     await expect(page.getByText(/노선과 시간표는 반영되지 않아요/)).toBeVisible();
     await expect(page.getByRole('button', { name: '이동 수정' })).toBeVisible();
@@ -187,7 +210,7 @@ test.describe('trip chat input', () => {
     expect(confirms).toBe(0);
 
     await page.route('**/api/proxy/itineraries/generate/**', (route) => route.abort());
-    await page.getByRole('button', { name: /이 내용으로 일정 만들기/ }).dblclick();
+    await page.getByRole('button', { name: '일정 만들기', exact: true }).dblclick();
     await expect(page).toHaveURL(/\/app\/trips\/generating/);
     expect(confirms).toBe(1);
     // 생성이 끝나면 이 대화만 보관하도록 생성 화면이 대화 id를 넘겨받는다.
@@ -209,11 +232,11 @@ test.describe('trip chat input', () => {
     await page.goto('/app/trips/new');
 
     await expect(page.getByLabel('언제 떠날지 알려줄래요?')).toBeVisible();
-    await expect(page.getByRole('button', { name: /이 내용으로 일정 만들기/ })).toBeDisabled();
+    await expect(page.getByRole('button', { name: '일정 만들기', exact: true })).toBeDisabled();
     await page.getByRole('button', { name: '11월 13일(금)부터 15일(일)까지' }).click();
     await page.getByRole('button', { name: '보내기', exact: true }).click();
 
-    await expect(page.getByRole('button', { name: /이 내용으로 일정 만들기/ })).toBeEnabled();
+    await expect(page.getByRole('button', { name: '일정 만들기', exact: true })).toBeEnabled();
     expect(api.answerCalls()[0].body).toMatchObject({ questionId: 'fix:dates_missing', text: '11월 13일(금)부터 15일(일)까지' });
   });
 
@@ -228,7 +251,7 @@ test.describe('trip chat input', () => {
       answer: () => ok(chat({ version: 5, status: 'REVIEW', question: null, summary: { rows: ROWS, fixes: [], ready: true } })),
     });
     await page.goto('/app/trips/new');
-    const generate = page.getByRole('button', { name: /이 내용으로 일정 만들기/ });
+    const generate = page.getByRole('button', { name: '일정 만들기', exact: true });
     await expect(generate).toBeDisabled();
     const answer = '호수 | 2027-03-18 | 16:00 | 60';
     await page.getByPlaceholder(fix.placeholder).fill(answer);
@@ -262,32 +285,38 @@ test.describe('trip chat input', () => {
     await mockTripChat(page, { current: chat({}) });
     await page.goto('/app/trips');
 
-    await expect(page.getByRole('heading', { name: '어디로 떠나볼까요?' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '다음엔 어디로 갈까요?' })).toBeVisible();
     await expect(page.getByLabel('답변', { exact: true })).toBeVisible();
     await expect(page.getByText('직접 고를래요')).toHaveCount(0);
     await shot(page, 'dashboard-empty');
   });
 
-  test('랜딩에서 적은 문장은 첫 질문의 답으로 보내고 지운다', async ({ page }) => {
-    const sentence = '부산 11월 20일부터 25일까지 둘이';
-    const api = await mockTripChat(page, {
-      current: null,
-      answer: (body) => ok(chat({ version: 2, question: MOOD, back: 'CITY',
-        lastExchange: { question: '어디로 떠나볼까요?', answer: body.text }, history: [{ question: '어디로 떠나볼까요?', answer: body.text }] })),
-    });
-    // 회원은 랜딩에서 여행함으로 이동한다. 실제 랜딩 입력은 비회원 브라우저로 검증한다.
-    await page.context().clearCookies({ name: '__session' });
-    await page.goto('/');
-    const landing = page.getByRole('textbox', { name: '여행 문장 입력' });
-    await landing.fill(sentence);
-    await landing.press('Enter');
+  for (const [source, path] of [['메인', '/#plan-trip'], ['공개 코스', '/trips']]) {
+    test(`${source}에서 적은 문장은 첫 질문의 답으로 한 번만 보낸다`, async ({ page }) => {
+      const sentence = '부산 11월 20일부터 25일까지 둘이';
+      const api = await mockTripChat(page, {
+        current: null,
+        answer: (body) => ok(chat({ version: 2, question: MOOD, back: 'CITY',
+          lastExchange: { question: '어디로 떠나볼까요?', answer: body.text }, history: [{ question: '어디로 떠나볼까요?', answer: body.text }] })),
+      });
+      await page.context().clearCookies({ name: '__session' });
+      await page.goto(path);
+      if (source === '메인') {
+        await page.getByText('한 문장으로 시작하기', { exact: true }).click();
+        await page.getByRole('button', { name: '부산 미식 주말' }).click();
+        await expect(page.getByRole('textbox', { name: '여행 문장 입력' })).toHaveValue(/부산/);
+      }
+      const starter = page.getByRole('textbox', { name: '여행 문장 입력' });
+      await starter.fill(sentence);
+      await starter.press('Enter');
 
-    await expect(page).toHaveURL(/\/app\/trips\/new/);
-    await expect(page.getByRole('heading', { name: '이번 여행에서 뭘 하고 싶어요?' })).toBeVisible();
-    expect(api.answerCalls()).toHaveLength(1);
-    expect(api.answerCalls()[0].body).toMatchObject({ questionId: 'q-city', kind: 'text', text: sentence });
-    expect(await page.evaluate(() => sessionStorage.getItem('shg.newTripSentence'))).toBeNull();
-  });
+      await expect(page).toHaveURL(/\/app\/trips\/new/);
+      await expect(page.getByRole('heading', { name: '이번 여행에서 뭘 하고 싶어요?' })).toBeVisible();
+      expect(api.answerCalls()).toHaveLength(1);
+      expect(api.answerCalls()[0].body).toMatchObject({ questionId: 'q-city', kind: 'text', text: sentence });
+      expect(await page.evaluate(() => sessionStorage.getItem('shg.newTripSentence'))).toBeNull();
+    });
+  }
 
   test('다른 탭에서 대화가 마무리됐으면 새로 시작하라고 알린다', async ({ page }) => {
     let gets = 0;
@@ -312,19 +341,58 @@ test.describe('trip chat input', () => {
     });
     await page.goto('/app/trips/new');
 
-    await expect(page.getByText('부산', { exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: '어디로 떠나볼까요?' })).toHaveCount(0);
+    await expect(page.getByLabel('메인 콘텐츠', { exact: true }).getByText('부산', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '다음엔 어디로 갈까요?' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: '이번 여행에서 뭘 하고 싶어요?' })).toBeVisible({ timeout: 8000 });
   });
 
-  test('생성 화면에서 추가 조건을 고치러 오면 그 입력을 펼쳐 둔다', async ({ page }) => {
+  test('메모를 눌러도 화면과 만들기 버튼이 밀리지 않고 실패한 메모를 다시 보낼 수 있다', async ({ page }) => {
+    const review = chat({ status: 'REVIEW', question: null, summary: { rows: ROWS, fixes: [], ready: true } });
+    const extra = { slot: 'EXTRAS', label: '더 알려준 것', value: '매운 음식 제외', filled: true, notes: [] };
+    const api = await mockTripChat(page, {
+      current: review,
+      answer: (_, n) => n === 0
+        ? fail(503, 'TEMPORARY', '잠시 후 다시 보내 주세요.')
+        : ok({ ...review, version: 2, summary: { rows: [...ROWS, extra], fixes: [], ready: true } }),
+    });
+    await page.goto('/app/trips/new');
+    const note = page.getByRole('textbox', { name: '그 밖에', exact: true });
+    await expect(page.getByText('그 밖에', { exact: true })).toBeVisible();
+    await expect(note).toHaveAttribute('placeholder', '예산, 기차 시간, 못 먹는 음식 등');
+    const generate = page.getByRole('button', { name: '일정 만들기', exact: true });
+    await expect(generate).toBeEnabled();
+    await page.evaluate(() => document.fonts.ready);
+    await shot(page, 'memo-ready');
+    await generate.evaluate(el => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
+    await expect(note).toBeInViewport({ ratio: 1 });
+    const position = () => generate.evaluate(el => [
+      el.closest('main')!.scrollTop, Math.round(el.getBoundingClientRect().top), Math.round(el.getBoundingClientRect().left),
+    ]);
+    const before = await position();
+    await note.click();
+    await expect(note).toBeFocused();
+    await note.fill('매운 건 잘 못 먹어요');
+    await expect(generate).toBeDisabled();
+    expect(await position()).toEqual(before);
+    await note.press('Enter');
+    await expect(page.getByText('잠시 후 다시 보내 주세요.')).toBeVisible();
+    await expect(note).toHaveValue('매운 건 잘 못 먹어요');
+    await page.getByRole('button', { name: '추가', exact: true }).click();
+    await expect(note).toHaveValue('');
+    await expect(page.getByRole('region', { name: '부산 여행 메모' })).toContainText('매운 음식 제외');
+    await expect(generate).toBeEnabled();
+    const [first, second] = api.answerCalls();
+    expect(second.body).toMatchObject({ questionId: 'extra', text: '매운 건 잘 못 먹어요', clientTurnId: first.body!.clientTurnId });
+  });
+
+  test('생성 화면에서 추가 정보를 적으러 오면 메모 입력란에 커서를 둔다', async ({ page }) => {
     await mockTripChat(page, {
       current: chat({ version: 9, status: 'REVIEW', question: null, history: [{ question: 'q', answer: 'a' }],
         summary: { rows: ROWS, fixes: [], ready: true } }),
     });
     await page.goto('/app/trips/new?focus=extras');
 
-    await expect(page.getByPlaceholder(/첫날 오후 3시에 도착해/)).toBeVisible();
+    await expect(page.getByRole('textbox', { name: '그 밖에', exact: true })).toBeFocused();
   });
 
   test('다크 모드에서도 같은 카드 구성으로 보인다', async ({ page }) => {
@@ -356,4 +424,64 @@ test.describe('trip chat input', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
   });
+});
+
+test('긴 답변을 쓰다가 화면을 돌려도 입력과 전송 버튼이 보인다', async ({ page }) => {
+  await mockTripChat(page, {
+    current: chat({ question: MOOD, back: 'COMPANY', summary: { rows: ROWS.slice(0, 3), ready: false, fixes: [] },
+      lastExchange: { question: '누구랑 가세요?', answer: '친구와 둘이' } }),
+  });
+  await page.goto('/app/trips/new');
+  const input = page.getByRole('textbox', { name: '답변', exact: true });
+  await input.fill(LONG_ANSWER);
+  for (const [width, height] of [[390, 844], [844, 390], [568, 320], [320, 568], [1280, 720]]) {
+    await page.setViewportSize({ width, height });
+    await expect(input).toHaveValue(LONG_ANSWER);
+    await expect(page.getByRole('button', { name: '답변 보내기' })).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => page.locator('main').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+  }
+});
+
+test('메인 사진부터 일정까지 선택, 전송, 날짜 변경과 귀가 시각을 구분한다', async ({ page }) => {
+  const question = { ...MOOD, slot: 'DATES', id: 'dates', title: '언제 가세요?' };
+  const row = (slot: string, label: string, value: string) => ({ slot, label, value, filled: true, notes: [] });
+  const api = await mockTripChat(page, {
+    current: chat({}),
+    answer: (body, n) => {
+      const rows = [row('CITY', '여행지', '부산'), row('MOOD', '취향', '광안리에서 저녁')];
+      if (n >= 1) rows.push(row('DATES', '날짜', '12월 19일(토) ~ 20일(일) · 1박 2일'));
+      if (n >= 2) rows.push(row('ANCHORS', '정해둔 것', '예약: 신해운대역 출발 12/20 18:00'));
+      return ok(chat({
+        version: n + 2, question: n === 0 ? question : { ...MOOD, id: 'later-' + n }, back: 'DATES',
+        history: [{ question: '언제 가세요?', answer: body.text }],
+        summary: { rows, fixes: [], ready: false },
+      }));
+    },
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.getByRole('main').getByRole('link', { name: /새 여행 시작/ }).click();
+  await expect(page).toHaveURL(/\/app\/trips\/new/);
+  const input = page.getByRole('textbox', { name: '답변', exact: true });
+  await expect(input).toHaveValue('');
+  await page.getByRole('button', { name: /부산 · .* 입력/ }).click();
+  await expect(input).toHaveValue(/광안리/);
+  expect(api.answerCalls()).toHaveLength(0);
+  await input.press('Enter');
+  const draft = page.getByRole('region', { name: '지금까지 정한 내용' });
+  await expect(draft).toContainText('광안리');
+  const compact = draft.getByRole('button');
+  if (await compact.isVisible()) await compact.click();
+  await expect(draft.locator('figcaption')).toHaveText('광안리해수욕장');
+  await expect(draft.locator('time')).toHaveCount(0);
+  await input.fill('12월 19일부터 1박 2일');
+  await input.press('Enter');
+  await expect(draft).toContainText('1박 2일');
+  await input.fill('신해운대역에서 저녁 여섯 시 기차 타요');
+  await input.press('Enter');
+  await expect(draft.locator('time')).toHaveText('18:00');
+  await expect(draft).toContainText('신해운대역 출발');
+  await expect(draft.locator('figcaption')).toHaveText('광안리해수욕장 · 신해운대역');
+  await expect(draft).toContainText('12/20');
+  expect(api.answerCalls()).toHaveLength(3);
 });

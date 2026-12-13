@@ -1,0 +1,36 @@
+.air, .land { animation: pass linear infinite; }
+[data-parked="true"] .land { animation-play-state: paused; }
+.night { display: none; animation: shine 4.7s ease-in-out infinite alternate; }
+:global(.dark) .night { display: block; }
+:global(.dark) .day { display: none; }
+.streak { animation: gust 1.8s ease-out infinite; }
+.bird { animation: fly 3s linear both; }
+.flap { animation: flap .32s ease-in-out infinite alternate; }
+.dolphin { animation: jump 2.6s ease-in-out both; }
+
+@keyframes pass { to { transform: translateX(-1000px); } }
+@keyframes shine { to { opacity: .76; } }
+@keyframes gust { from { opacity: 0; } 35% { opacity: .9; } to { opacity: 0; transform: translateX(-106px); } }
+@keyframes fly {
+  from { transform: translate(230px, 42px); opacity: 0; }
+  28% { transform: translate(407px, 75px); opacity: 1; }
+  60% { transform: translate(540px, 55px); opacity: 1; }
+  to { transform: translate(842px, 22px); opacity: 0; }
+}
+@keyframes flap { to { transform: scaleY(-.6); } }
+@keyframes jump {
+  0%, 100% { opacity: 0; transform: translate(578px, 250px) rotate(-45deg); }
+  25% { opacity: 1; transform: translate(627px, 150px) rotate(-34deg); }
+  53% { transform: translate(678px, 96px) rotate(6deg); }
+  79% { opacity: 1; transform: translate(739px, 139px) rotate(60deg); }
+  100% { transform: translate(784px, 257px) rotate(74deg); }
+}
+
+.cross { animation: cross 2.35s linear both; }
+.duck { animation: waddle .17s ease-in-out infinite alternate; }
+@keyframes waddle { from { transform: rotate(6deg); } to { transform: translateY(-2px) rotate(-8deg); } }
+@keyframes cross {
+  from { transform: translate(713px, 206px); opacity: 0; }
+  23%, 78% { opacity: 1; }
+  to { transform: translate(651px, 300px); opacity: 0; }
+}

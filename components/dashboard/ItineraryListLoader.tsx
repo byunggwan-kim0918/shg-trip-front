@@ -9,23 +9,23 @@ import ItineraryList from '@/components/dashboard/ItineraryList';
 function DashboardSkeleton() {
   return (
     <div className="mx-auto max-w-6xl px-1 py-2" aria-busy="true" aria-label="내 여행을 불러오는 중">
-      <div className="mb-4 flex items-end justify-between">
+      <div className="mb-4 flex items-center justify-between">
         <div className="h-8 w-32 rounded-lg shg-shimmer" />
-        <div className="h-10 w-[92px] rounded-[10px] shg-shimmer" />
+        <div className="h-11 w-[92px] rounded-[10px] shg-shimmer" />
       </div>
       <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2.5">
         <div className="flex gap-1.5">
           {[56, 52, 64, 52].map((w, i) => (
-            <div key={i} className="h-[31px] rounded-full shg-shimmer" style={{ width: w }} />
+            <div key={i} className="h-10 rounded-full shg-shimmer" style={{ width: w }} />
           ))}
         </div>
         <div className="h-10 w-full rounded-[10px] shg-shimmer sm:ml-auto sm:w-64" />
       </div>
-      <div className="mb-4 h-[200px] rounded-xl shg-shimmer" />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mb-4 h-48 rounded-xl shg-shimmer" />
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4">
         {[0, 1, 2].map((i) => (
           <div key={i} className="overflow-hidden rounded-xl border border-card-border bg-card-bg">
-            <div className="h-[88px] shg-shimmer" />
+            <div className="h-28 shg-shimmer" />
             <div className="flex flex-col gap-3 p-5">
               <div className="h-3.5 w-1/3 rounded shg-shimmer" />
               <div className="h-5 w-4/5 rounded shg-shimmer" />

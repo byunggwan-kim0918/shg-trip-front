@@ -68,6 +68,8 @@ let olderListRequest: Promise<void> | null = null;
 
 interface ItineraryState {
   currentItinerary: Itinerary | null;
+  /** 생성 완료에서 상세로 처음 넘어갈 때만 사진과 여행 정보를 펼친다. */
+  newResultId: number | null;
   itineraries: ItinerarySummary[];
   itineraryPagination: ItineraryPagination;
   listStatus: ListStatus;
@@ -91,7 +93,8 @@ interface ItineraryState {
 }
 
 interface ItineraryActions {
-  setCurrentItinerary: (itinerary: Itinerary) => void;
+  setCurrentItinerary: (itinerary: Itinerary, source?: 'generated') => void;
+  markResultSeen: (id: number) => void;
   /** 제목·태그 저장 응답을 반영한다. 제목을 바꿨으면 그 전에 읽은 재조회 응답이 늦게 와도 되돌리지 않는다. */
   applyInfoEdit: (itinerary: Itinerary) => void;
   /** 보고 있는 day/확장 상태를 유지한 채 일정 데이터만 교체한다. */
@@ -179,6 +182,7 @@ function fillPlace(cur: Place, fresh: Place): Place {
 
 export const useItineraryStore = create<ItineraryState & ItineraryActions>((set, get) => ({
   currentItinerary: null,
+  newResultId: null,
   itineraries: [],
   itineraryPagination: { older: [], nextPage: null, total: 0, status: 'idle' },
   listStatus: 'idle',
@@ -196,19 +200,24 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set,
   titleEdited: false,
   fillRevision: 0,
 
-  setCurrentItinerary: (itinerary) =>
+  setCurrentItinerary: (itinerary, source) =>
     set((state) => ({
       ...replaceSnapshot(state, itinerary),
       selectedDay: 1,
+      selectedStepId: null,
+      expandedStepId: null,
+      newResultId: source === 'generated' ? itinerary.id : null,
       titleEdited: state.currentItinerary?.id === itinerary.id && state.titleEdited,
       // 목록을 읽은 뒤에 이야기가 끝나면 목록에는 임시 제목이 남아 있다.
       ...patchListSummary(state, itinerary.id, { title: itinerary.title }),
     })),
 
+  markResultSeen: (id) =>
+    set((state) => state.newResultId === id ? { newResultId: null } : state),
+
   applyInfoEdit: (itinerary) =>
     set((state) => ({
       ...replaceSnapshot(state, itinerary),
-      selectedDay: 1,
       titleEdited: state.titleEdited || itinerary.title !== state.currentItinerary?.title,
     })),
 

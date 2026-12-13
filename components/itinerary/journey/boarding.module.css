@@ -1,0 +1,23 @@
+.board, .fromLeft {
+  --offset: 83px;
+  animation: embark var(--boarding-duration) ease-in-out both;
+}
+.fromLeft { --offset: -83px; }
+.platform { animation: leave var(--boarding-duration) ease-in both; }
+.station { animation: recede var(--boarding-duration) ease-in-out both; }
+.station svg { display: inline; }
+
+@keyframes recede {
+  0%, 40% { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}
+@keyframes embark {
+  0%, 41% { transform: translateX(var(--offset)) scale(1.56); }
+  62% { transform: translateX(var(--offset)); }
+  68% { transform: translate(calc(var(--offset) * .78), -3px); }
+  72% { transform: translateX(calc(var(--offset) * .62)); }
+  77% { transform: translate(calc(var(--offset) * .44), -3px); }
+  81% { transform: translateX(calc(var(--offset) * .28)); opacity: 1; }
+  90%, 100% { transform: translate(0, -28px) scale(.78); opacity: 0; }
+}
+@keyframes leave { 0%, 90% { transform: none; } 100% { transform: translateY(76px); } }

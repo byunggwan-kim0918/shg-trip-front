@@ -13,19 +13,19 @@ const PROVIDER_STYLES: Record<Provider, {
   icon: React.ComponentType<{ className?: string }>;
 }> = {
   KAKAO: {
-    container: 'bg-[#FEE500] hover:bg-[#F5DC00] text-[#191600] font-bold',
-    label: '카카오로 시작하기',
+    container: 'bg-[#FEE500] hover:bg-[#F5DC00] text-[#191600]',
+    label: '카카오로 계속하기',
     icon: KakaoIcon,
   },
   GOOGLE: {
-    container: 'bg-surface border border-card-border hover:bg-surface-hover text-foreground font-semibold',
-    label: 'Google로 시작하기',
+    container: 'border border-muted/55 hover:bg-surface-hover text-foreground',
+    label: 'Google로 계속하기',
     icon: GoogleIcon,
   },
   NAVER: {
-    container: 'bg-surface border border-card-border hover:bg-surface-hover text-foreground font-semibold',
+    container: 'border border-muted/55 hover:bg-surface-hover text-foreground',
     iconClass: 'text-[#03C75A]',
-    label: '네이버로 시작하기',
+    label: '네이버로 계속하기',
     icon: NaverIcon,
   },
 };
@@ -48,18 +48,14 @@ export default function SocialLoginButton({ provider, onClick, disabled = false,
       disabled={disabled}
       aria-busy={loading}
       className={`
-        flex w-full cursor-pointer items-center justify-center gap-2
-        rounded-[10px] px-6 py-3.5
-        text-[15px]
-        transition-[background-color,transform,opacity] duration-200
-        hover:scale-[1.01] active:scale-[0.99]
-        disabled:cursor-default disabled:hover:scale-100 disabled:active:scale-100
+        flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2.5
+        rounded-[10px] px-3 text-base font-[560] transition-colors disabled:cursor-default
         ${disabled && !loading ? 'opacity-50' : ''}
         ${style.container}
       `}
     >
       <Icon className={`h-[18px] w-[18px] shrink-0 ${style.iconClass ?? ''}`} />
-      <span>{loading ? '로그인 화면으로 이동 중…' : style.label}</span>
+      <span>{loading ? '연결 중…' : style.label}</span>
     </button>
   );
 }

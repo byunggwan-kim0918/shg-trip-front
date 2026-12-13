@@ -23,6 +23,7 @@ function toMapSteps(days: CuratedDay[]): ItineraryStep[] {
             ? {
                 id,
                 name: s.name,
+                nameKo: s.nameKo,
                 address: s.address ?? '',
                 latitude: s.lat,
                 longitude: s.lng,

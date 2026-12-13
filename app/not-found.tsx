@@ -7,11 +7,11 @@ export const metadata = {
 
 export default function NotFound() {
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4">
-      <div className="flex w-full max-w-[380px] flex-col items-start text-left">
+    <div className="flex min-h-[100dvh] items-center justify-center bg-surface px-5">
+      <div className="flex w-full max-w-[380px] flex-col items-center text-center">
         <Logo size={48} className="mb-6" />
         <p className="text-[13px] font-bold text-accent-weak-fg tabular-nums">404</p>
-        <h1 className="mt-1 text-[23px] font-extrabold tracking-[-0.02em] text-foreground">
+        <h1 className="mt-1 text-[clamp(23px,4vw,28px)] font-bold tracking-[-0.02em] text-foreground">
           페이지를 찾을 수 없어요
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">

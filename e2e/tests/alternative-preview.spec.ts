@@ -159,14 +159,14 @@ test.describe('alternative preview', () => {
     await openAlternatives(page);
     await altCard(page, '해운대 칼국수').click();
 
-    const dialog = page.getByRole('dialog', { name: '이 장소로 바꿀까요?' });
+    const dialog = page.getByRole('dialog', { name: '방문 장소 변경' });
     await expect(dialog.getByText(KALGUKSU_INTRO)).toBeVisible();
     await expect(dialog.getByRole('button', { name: '소개 더 보기' })).toHaveCount(0);
     await expect(dialog.getByText('해운대해수욕장에서 오는 길')).toBeVisible();
     await expect(dialog.getByText('차 12분 · 4.2km')).toBeVisible();
     await expect(dialog.getByText('도보 약 18분 · 1.2km')).toBeVisible();
     await expect(dialog.getByText('동백섬까지 가는 길')).toBeVisible();
-    await expect(dialog.getByText('이동 시간이 약 8분 늘어요 · 거리는 2.1km 줄어요')).toBeVisible();
+    await expect(dialog.getByText('이동 시간 약 8분 증가 · 거리 2.1km 감소')).toBeVisible();
     await expect(dialog.getByText('장소 예상 비용 10,000원')).toBeVisible();
     await expect(dialog.getByText('머무는 시간(12:00 - 13:00)이 영업시간을 벗어나요.')).toBeVisible();
     await expect(dialog.getByText(NEW_NOTICE)).toBeVisible();
@@ -183,17 +183,20 @@ test.describe('alternative preview', () => {
     await openAlternatives(page);
     await altCard(page, '민락 회센터').click();
 
-    const dialog = page.getByRole('dialog', { name: '이 장소로 바꿀까요?' });
+    const dialog = page.getByRole('dialog', { name: '방문 장소 변경' });
     await expect(dialog.getByText('이날은 쉬는 날이에요.')).toBeVisible();
     const more = dialog.getByRole('button', { name: '소개 더 보기' });
     await expect(more).toHaveAttribute('aria-expanded', 'false');
     await more.click();
-    await expect(dialog.getByRole('button', { name: '소개 접기' })).toHaveAttribute('aria-expanded', 'true');
+    const less = dialog.getByRole('button', { name: '소개 접기' });
+    await expect(less).toHaveAttribute('aria-expanded', 'true');
+    await less.click();
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
     await expect(dialog.getByText('2일차 일정에 이미 있는 곳이에요.')).toBeVisible();
     await expect(dialog.getByText(/1일차에 들어갈 수 없는 곳이 생겨/)).toBeVisible();
     await expect(dialog.getByRole('button', { name: '바꾸기' })).toBeDisabled();
     await expect(dialog.getByText(/영업시간을 벗어나요/)).toHaveCount(0);
-    await expect(dialog.getByText('이동 시간이 약 6분 늘어요 · 거리는 3.7km 늘어요')).toBeVisible();
+    await expect(dialog.getByText('이동 시간 약 6분 증가 · 거리 3.7km 증가')).toBeVisible();
     await expect(dialog.getByText('장소 예상 비용 30,000원')).toBeVisible();
     await expect(dialog.getByText(/(?<![\d,])0원/)).toHaveCount(0);
 
@@ -209,7 +212,7 @@ test.describe('alternative preview', () => {
 
   test('늦게 도착한 기존 장소의 완료 응답을 건너뛰고 새 장소의 이야기를 채운다', async ({ page }) => {
     await mockApis(page);
-    const writing = '가이드 스토리를 작성하고 있어요…';
+    const writing = '여행 메모 불러오는 중';
     const oldTitle = '밀면 이야기로 완성한 부산 여행';
     const oldStory = '밀면을 먹으며 오후를 시작해요.';
     const newStory = '칼국수를 먹으며 오후를 시작해요.';
@@ -266,7 +269,7 @@ test.describe('alternative preview', () => {
     await openAlternatives(page);
     await altCard(page, '해운대 칼국수').click();
 
-    const dialog = page.getByRole('dialog', { name: '이 장소로 바꿀까요?' });
+    const dialog = page.getByRole('dialog', { name: '방문 장소 변경' });
     await dialog.getByRole('button', { name: '바꾸기' }).click();
     await expect(dialog.getByRole('button', { name: '바꾸는 중…' })).toBeDisabled();
     await page.keyboard.press('Escape');
@@ -284,7 +287,7 @@ test.describe('alternative preview', () => {
     await openAlternatives(page);
     await altCard(page, '해운대 칼국수').click();
 
-    const dialog = page.getByRole('dialog', { name: '이 장소로 바꿀까요?' });
+    const dialog = page.getByRole('dialog', { name: '방문 장소 변경' });
     await expect(dialog.getByText('달라지는 점을 불러오지 못했어요. 그래도 바꿀 수는 있어요.')).toBeVisible();
     await dialog.getByRole('button', { name: '바꾸기' }).click();
     await expect(dialog).toHaveCount(0);
@@ -296,7 +299,7 @@ test.describe('alternative preview', () => {
     await openAlternatives(page);
     await altCard(page, '해운대 칼국수').click();
 
-    await expect(page.getByRole('dialog', { name: '이 장소로 바꿀까요?' })).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: '방문 장소 변경' })).toHaveCount(0);
     await expect(page.getByText('다른 곳에서 일정이 바뀌었어요. 최신 내용으로 다시 불러왔어요.')).toBeVisible();
     await expect(page.locator('[data-step-id="2"]')).toBeFocused();
   });

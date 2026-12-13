@@ -2,6 +2,7 @@
 
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef } from 'react';
 import { ArrowUp } from 'lucide-react';
+import styles from './tripChat.module.css';
 
 export interface AnswerComposerHandle {
   focus: () => void;
@@ -17,6 +18,7 @@ interface Props {
   /** 입력창 아래 안내. 없으면 감춘다. */
   hint?: string | null;
   sendLabel?: string;
+  variant?: 'chat' | 'note';
 }
 
 const MAX_LENGTH = 700;
@@ -24,35 +26,75 @@ const MAX_HEIGHT = 180;
 
 /** Enter 전송, Shift+Enter 줄바꿈. 한글 조합 중 Enter는 조합 확정이라 보내지 않는다. */
 const AnswerComposer = forwardRef<AnswerComposerHandle, Props>(function AnswerComposer(
-  { value, onChange, onSubmit, placeholder, label, disabled = false, hint = '한마디로 답해도 괜찮아요.', sendLabel = '답변 보내기' },
+  { value, onChange, onSubmit, placeholder, label, disabled = false, hint = null, sendLabel = '답변 보내기', variant = 'chat' },
   ref,
 ) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const inputId = useId();
   useImperativeHandle(ref, () => ({ focus: () => textareaRef.current?.focus() }), []);
 
+  // 긴 답변을 쓰는 중에 창을 좁히거나 키보드를 열어도 전송 버튼까지 보이게 한다.
+  useEffect(() => {
+    const input = textareaRef.current;
+    const form = input?.form;
+    const main = form?.closest('main');
+    if (!input || !form || !main) return;
+    const viewport = window.visualViewport;
+    const keepVisible = () => {
+      if (document.activeElement !== input) return;
+      const bounds = main.getBoundingClientRect();
+      const limit = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+      const box = form.getBoundingClientRect();
+      const overflow = box.bottom - Math.min(bounds.bottom, limit);
+      if (overflow > 0) main.scrollTop += overflow + 14;
+      else if (box.top < bounds.top) main.scrollTop += box.top - bounds.top - 14;
+    };
+    const observer = new ResizeObserver(keepVisible);
+    observer.observe(form);
+    observer.observe(main);
+    viewport?.addEventListener('resize', keepVisible);
+    input.addEventListener('focus', keepVisible);
+    return () => {
+      observer.disconnect();
+      viewport?.removeEventListener('resize', keepVisible);
+      input.removeEventListener('focus', keepVisible);
+    };
+  }, []);
+
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT)}px`;
-  }, [value]);
+    let width = -1;
+    const resize = () => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      el.style.height = 'auto';
+      el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT)}px`;
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [value, placeholder]);
 
   const canSend = !disabled && value.trim().length > 0;
+  const isNote = variant === 'note';
 
   return (
     <form
+      className={isNote ? styles.note : undefined}
+      data-optional={isNote || undefined}
       onSubmit={(e) => {
         e.preventDefault();
         if (canSend) onSubmit();
       }}
     >
-      <div className="flex items-end gap-3 rounded-[11px] border border-card-border bg-field py-2.5 pl-3.5 pr-[11px] transition-[border-color,outline-color] duration-150 focus-within:border-accent focus-within:outline focus-within:outline-1 focus-within:outline-accent">
-        <label className="sr-only" htmlFor={inputId}>{label}</label>
+      <label className={isNote ? undefined : 'sr-only'} htmlFor={inputId}>{label}</label>
+      <div className={styles.field}>
         <textarea
           id={inputId}
           ref={textareaRef}
-          rows={2}
+          rows={1}
           value={value}
           maxLength={MAX_LENGTH}
           placeholder={placeholder}
@@ -65,21 +107,15 @@ const AnswerComposer = forwardRef<AnswerComposerHandle, Props>(function AnswerCo
               if (canSend) onSubmit();
             }
           }}
-          onFocus={(e) => {
-            // 작은 화면에서는 키보드가 올라온 뒤 입력창이 가리지 않게 보이는 곳으로 옮긴다.
-            if (!window.matchMedia('(pointer: coarse)').matches) return;
-            const el = e.currentTarget;
-            setTimeout(() => el.scrollIntoView({ block: 'nearest' }), 300);
-          }}
-          className="min-h-[49px] w-full min-w-0 resize-none bg-transparent py-0.5 text-base leading-[1.65] text-foreground outline-none placeholder:text-muted-2 disabled:opacity-60 sm:text-sm"
+          className="w-full min-w-0 resize-none bg-transparent text-foreground outline-none placeholder:text-muted disabled:opacity-60"
         />
         <button
           type="submit"
           disabled={!canSend}
           aria-label={sendLabel}
-          className="grid size-9 shrink-0 place-items-center rounded-[9px] bg-accent text-accent-fg transition-[filter,opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:brightness-95 active:scale-[0.94] disabled:cursor-default disabled:opacity-40 disabled:hover:brightness-100 pointer-coarse:size-11"
+          className={isNote ? styles.addNote : 'grid size-11 shrink-0 place-items-center rounded-full bg-accent text-accent-fg transition-colors enabled:hover:bg-accent-hover enabled:active:scale-95 disabled:cursor-default disabled:bg-accent-soft disabled:text-accent'}
         >
-          <ArrowUp size={19} aria-hidden="true" />
+          {isNote ? sendLabel : <ArrowUp size={22} aria-hidden="true" />}
         </button>
       </div>
       {hint !== null && (

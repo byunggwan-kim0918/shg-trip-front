@@ -120,8 +120,130 @@ async function openRejectedGeneration(page: Page, conditional = false) {
   await expect(page.getByText(/출발 시간을 확인한 뒤 다시 만들어 주세요/)).toBeVisible();
 }
 
+async function startGeneration(page: Page, rows = ROWS) {
+  await mockApis(page);
+  await page.addInitScript((rows) => {
+    sessionStorage.setItem('shg.newTripJob', JSON.stringify({
+      jobId: 'job-streaming', chatId: null, notes: rows,
+    }));
+    const original = window.EventSource;
+    window.EventSource = new Proxy(original, {
+      construct(target, args) {
+        if (!String(args[0]).includes('/job-streaming/')) return new target(args[0], args[1]);
+        const stream = new EventTarget();
+        Object.assign(window, { emitTripEvent: (type: string, data: unknown) => {
+          stream.dispatchEvent(new MessageEvent(type, { data: JSON.stringify(data) }));
+        } });
+        return Object.assign(stream, { close() {}, onerror: null });
+      },
+    });
+  }, rows);
+  await page.goto('/app/trips/generating');
+  await expect(page.getByRole('heading', { name: rows[0].value + ' 여행' })).toBeVisible();
+  return (type: string, data: unknown) => page.evaluate(([event, body]) => {
+    (window as unknown as { emitTripEvent: (type: string, data: unknown) => void }).emitTripEvent(event, body);
+  }, [type, data] as const);
+}
+
 test.describe('quality status', () => {
-  test('지도 팝업은 여행 정보 카드와 액션 영역에 가려지지 않는다', async ({ page }) => {
+  test('국내 여행 풍경은 하나로 유지되고 확인한 10% 지점마다 안내판이 바뀐다', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const emit = await startGeneration(page);
+    const scene = page.locator('[data-vehicle]');
+    const marker = scene.locator('[data-milestone]');
+    await expect(scene).toHaveAttribute('data-vehicle', /^(car|train|bus)$/);
+    const vehicle = await scene.getAttribute('data-vehicle');
+    const directions = scene.locator('[data-left][data-right]');
+    const choices = await directions.evaluate(sign => [sign.getAttribute('data-left'), sign.getAttribute('data-right')]);
+    expect(choices).toContain(vehicle);
+    expect(new Set(choices).size).toBe(2);
+    expect(choices.every(ride => ['train', 'bus', 'car'].includes(ride!))).toBe(true);
+    await expect(scene.locator('button')).toHaveCount(0);
+    await expect(marker).toHaveCount(0);
+    await emit('progress', { stage: 'SEARCHING', percentage: 20 });
+    await expect(marker).toHaveText('20%');
+    await emit('progress', { stage: 'SELECTING', percentage: 50 });
+    await expect(page.getByRole('status').filter({ hasText: '여행 코스를 짜고 있어요.' })).toBeVisible();
+    for (const value of ['30%', '40%', '50%']) await expect(marker).toHaveText(value);
+    await emit('progress', { stage: 'OPTIMIZING', percentage: 65 });
+    await expect(marker).toHaveText('60%');
+    await emit('progress', { stage: 'OPTIMIZING', percentage: 20 });
+    await expect(page.getByText('이동 시간을 계산하고 있어요.')).toBeVisible();
+    await expect(marker).toHaveText('60%');
+    await expect(directions).toHaveCount(0);
+    await expect(scene).toHaveAttribute('data-vehicle', vehicle!);
+    await page.getByText('여행 메모', { exact: true }).click();
+    await expect(page.getByText('자동차 이용')).toBeVisible();
+    await emit('progress', { stage: 'COMPLETE', percentage: 100 });
+    await expect(marker).toHaveText('100%');
+  });
+
+  test('해외 여행 풍경은 모션 줄이기 상태에서 정지하고 진행률만 갱신된다', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 320, height: 568 });
+    const emit = await startGeneration(page, [{ ...ROWS[0], value: '교토' }, ...ROWS.slice(1)]);
+    const scene = page.locator('[data-vehicle]');
+    await expect(scene).toHaveAttribute('data-vehicle', /^(plane|ship|train)$/);
+    await expect(scene).toHaveAttribute('data-moment', 'ride');
+    await expect(scene.locator('[data-left]')).toHaveCount(0);
+    await expect(scene.locator('button')).toHaveCount(0);
+    await emit('progress', { stage: 'OPTIMIZING', percentage: 65 });
+    await expect(scene.locator('[data-milestone]')).toHaveText('60%');
+    expect(await scene.evaluate(node => node.getAnimations({ subtree: true }).length)).toBe(0);
+  });
+
+  test('생성 대기는 받은 날짜만 표시하고 같은 날짜의 재전송을 교체한다', async ({ page }) => {
+    const emit = await startGeneration(page);
+    await expect(page.getByRole('region', { name: '지금까지 정한 내용' })).toContainText('부산');
+    await expect(page.getByText(/약 1분|장소 선별/)).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: /일차/ })).toHaveCount(0);
+    await emit('progress', { stage: 'OPTIMIZING', percentage: 69 });
+    await expect(page.getByText('이동 시간을 계산하고 있어요.')).toBeVisible();
+    await emit('step-stream', { dayNumber: 4, steps: [{ name: '태종대', startTime: '15:10:00', category: null }] });
+    // 날짜와 완료가 바로 이어지면 긴 목록이 한 프레임 나타나지 않아야 한다.
+    expect(await page.getByRole('heading', { name: '4일차' }).count()).toBe(0);
+    await expect(page.getByRole('heading', { name: '4일차' })).toBeVisible();
+    await expect(page.getByText('태종대', { exact: true })).toBeVisible();
+    await emit('step-stream', { dayNumber: 4, steps: [{ name: '국제시장', startTime: null, category: null }] });
+    await expect(page.getByText('국제시장', { exact: true })).toBeVisible();
+    await expect(page.getByText('태종대', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: '4일차' })).toHaveCount(1);
+  });
+
+  test('생성 중 여행함을 열어도 작업이 이어지고, 읽는 중에는 결과로 이동하지 않는다', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 720 });
+    const emit = await startGeneration(page);
+    await page.route('**/job-streaming/result', route => route.fulfill(ok(ID)));
+    const memo = page.getByText('여행 메모', { exact: true });
+    await memo.click();
+    await expect(page.getByText('바다랑 맛집')).toBeVisible();
+    await page.getByRole('button', { name: '내 여행', exact: true }).click();
+    const drawer = page.getByRole('dialog', { name: '내 여행' });
+    await expect(drawer).toBeVisible();
+    await emit('complete', { itineraryId: ID });
+    await expect(drawer.getByRole('link', { name: '완성된 일정 보기' })).toBeVisible();
+    await expect(page).toHaveURL(/trips\/generating/);
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL('/app/trips/' + ID);
+    await page.getByRole('button', { name: '여행 정보 접기' }).click();
+    await page.getByRole('button', { name: '여행 정보', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: '여행 상세 정보' })).toBeVisible();
+  });
+
+  test('저장 완료 뒤 결과 조회에 실패하면 다시 생성하지 않고 같은 결과를 불러온다', async ({ page }) => {
+    const emit = await startGeneration(page);
+    let calls = 0;
+    await page.route('**/job-streaming/result', route => route.fulfill(++calls === 1 ? { status: 503 } : ok(ID)));
+    await emit('complete', { itineraryId: ID });
+    await page.getByRole('button', { name: '다시 불러오기' }).click();
+    await expect(page).toHaveURL('/app/trips/' + ID);
+    expect(calls).toBe(2);
+    await expect(page.getByRole('button', { name: '여행 정보 접기' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('button', { name: '여행 정보 펼치기' })).toBeVisible();
+  });
+
+  test('지도 장소 정보는 여행 정보 카드와 액션 영역에 가려지지 않는다', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const stops = [
       place(31, '홋카이도 신궁', BEACH, 43.05447, 141.30792),
@@ -138,28 +260,22 @@ test.describe('quality status', () => {
     const map = page.getByRole('region', { name: '여행 지도' });
     const marker = map.locator('[title="2번 스시도코로 기쿠스이"]');
     await expect(marker).toBeVisible();
-    await marker.click({ trial: true });
-    const bounds = (await map.boundingBox())!;
-    const info = (await page.locator('[data-trip-info]').boundingBox())!;
-    const pin = (await marker.boundingBox())!;
-    const fromX = bounds.x + bounds.width * 0.78;
-    const fromY = bounds.y + bounds.height * 0.75;
-    const toX = fromX + info.x + info.width / 2 - (pin.x + pin.width / 2);
-    const toY = fromY + info.y + info.height + 48 - (pin.y + pin.height / 2);
-    await page.mouse.move(fromX, fromY);
-    await page.mouse.down();
-    await page.mouse.move(toX, toY, { steps: 10 });
-    // 드래그 끝에서 멈췄다 놓아야 관성으로 마커가 지도 밖까지 밀리지 않는다.
-    await page.waitForTimeout(120);
-    await page.mouse.up();
-    await expect.poll(async () => {
-      const position = (await marker.boundingBox())!;
-      const x = position.x + position.width / 2;
-      return x > info.x && x < info.x + info.width && position.y > info.y + info.height;
-    }).toBe(true);
+    const mapBounds = await map.boundingBox();
+    await page.getByRole('button', { name: '여행 정보 펼치기' }).click();
+    const infoBounds = await page.locator('[data-trip-info]').boundingBox();
+    const actionsBounds = await page.locator('[data-trip-actions]').boundingBox();
+    expect(mapBounds).not.toBeNull();
+    expect(infoBounds).not.toBeNull();
+    expect(actionsBounds).not.toBeNull();
+    expect(infoBounds!.x).toBeGreaterThanOrEqual(mapBounds!.x);
+    expect(infoBounds!.x + infoBounds!.width).toBeLessThan(actionsBounds!.x);
+    expect(actionsBounds!.y).toBeGreaterThanOrEqual(mapBounds!.y);
+    expect(actionsBounds!.x + actionsBounds!.width).toBeLessThanOrEqual(mapBounds!.x + mapBounds!.width);
+    const fit = await map.getByRole('button', { name: '전체 경로' }).boundingBox();
+    expect(fit!.x + fit!.width).toBeLessThan(actionsBounds!.x);
 
     await marker.click();
-    const popup = map.locator('.leaflet-popup-content-wrapper');
+    const popup = map.getByRole('region', { name: '지도에서 선택한 장소' });
     await expect(popup).toContainText('스시도코로 기쿠스이');
     await expect.poll(() => popup.evaluate((element) => {
       const rect = element.getBoundingClientRect();
@@ -174,7 +290,7 @@ test.describe('quality status', () => {
     await expect(popup).toBeVisible();
     await page.getByRole('button', { name: '여행 정보 펼치기' }).click();
     await expect(popup).toBeVisible();
-    await map.getByRole('button', { name: 'Close popup' }).click();
+    await map.getByRole('button', { name: '장소 정보 닫기' }).click();
     await expect(popup).toBeHidden();
   });
 
@@ -203,13 +319,33 @@ test.describe('quality status', () => {
     }
   });
 
+  test('좌표가 없는 장소는 건너뛰되 지도 번호는 일정 순서와 일치한다', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    const detail = itinerary([], PORK);
+    const steps = detail.steps as Json[];
+    steps.splice(1, 0, step(10, 1, 2, '11:30', '11:45', place(100, '휴게소', KOREAN, 0, 0)));
+    steps[2].stepOrder = 3;
+    await mockApis(page, { detail });
+    await page.goto('/app/trips/' + ID);
+    const pins = page.locator('.shg-step-marker');
+    await expect(pins).toHaveText(['1', '3']);
+    await expect(page.locator('.shg-route-arrow')).toHaveCount(0);
+    await pins.last().click();
+    await expect(page.getByRole('button', { name: '해운대 밀면', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('region', { name: '지도에서 선택한 장소' })).toBeVisible();
+    await page.getByRole('button', { name: '전체 경로' }).click();
+    await expect(page.getByRole('region', { name: '지도에서 선택한 장소' })).toHaveCount(0);
+    await expect(pins).toHaveText(['1', '3']);
+  });
+
   test('여행 정보를 접은 채 날짜를 바꾸고 프로필의 다크 모드를 사용할 수 있다', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await mockApis(page);
     await page.addInitScript(() => localStorage.setItem('theme', 'light'));
     await page.goto(`/app/trips/${ID}`);
     await expect(page.getByRole('banner')).toBeHidden();
-    const period = page.getByText(/· \d박 \d일/);
+    await page.getByRole('button', { name: '여행 정보 펼치기' }).click();
+    const period = page.locator('[data-trip-info] p').filter({ hasText: /· \d박 \d일/ });
     await expect(period).toBeVisible();
     await page.getByRole('button', { name: '여행 정보 접기' }).click();
     const expand = page.getByRole('button', { name: '여행 정보 펼치기' });
@@ -240,7 +376,7 @@ test.describe('quality status', () => {
     const forked = page.waitForRequest(req => req.method() === 'POST'
       && req.url().endsWith(`/trip-chats/from-itinerary/${ID}`));
     await page.getByRole('button', { name: '일정 더보기' }).click();
-    await page.getByRole('button', { name: '새 일정안 상담' }).click();
+    await page.getByRole('button', { name: '대화로 일정 다시 짜기' }).click();
     await forked;
     await expect(page).toHaveURL(/\/trips?\/new/);
     expect(await page.evaluate(() => sessionStorage.getItem('shg.newTripSentence'))).toBeNull();
@@ -276,6 +412,7 @@ test.describe('quality status', () => {
     };
     await mockApis(page, { detail });
     await page.goto(`/app/trips/${ID}`);
+    await page.getByRole('button', { name: '여행 정보 펼치기' }).click();
     await page.getByRole('button', { name: '여행 상세 정보' }).click();
     const details = page.getByRole('dialog', { name: '여행 상세 정보' });
     await expect(details.getByText(/곤돌라 왕복 성인 2명 기준 약 30,240원.*3,600 JPY/)).toBeVisible();
@@ -305,12 +442,17 @@ test.describe('quality status', () => {
     } });
     await page.goto(`/app/trips/${ID}`);
 
+    await page.getByRole('button', { name: '여행 정보 펼치기' }).click();
     await page.getByRole('button', { name: '여행 상세 정보' }).click();
     await expect(page.getByText('현재 방문 유지 · 353,800원 이상')).toBeVisible();
     await expect(page.getByText('선택 방문을 줄인 안 · 299,800원 이상 예상')).toBeVisible();
     await expect(page.getByText('53,800원 이상 초과')).toBeVisible();
     await expect(page.getByText('금액을 모르는 항목이 있어 예산 안에 드는지는 알 수 없어요.')).toBeVisible();
     await expect(page.getByText(/미확인/)).toHaveCount(0);
+    await page.getByRole('button', { name: '예산 변경', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: '일정 편집' })).toBeVisible();
+    await page.getByRole('button', { name: '취소', exact: true }).click();
+    await page.getByRole('button', { name: '여행 상세 정보' }).click();
     await page.getByRole('button', { name: '선택 방문 편집' }).click();
     await expect(page.getByRole('dialog', { name: '여행 상세 정보' })).toBeHidden();
     await expect(page.getByRole('button', { name: '편집 완료' })).toBeVisible();
@@ -359,14 +501,15 @@ test.describe('quality status', () => {
     await expect(tripNotice.getByText(TRIP_NOTICE.replace(/\.$/, ''))).toBeVisible();
     await expect(timeline).not.toContainText('점심과 저녁이 같은 종류예요');
     await page.getByRole('tab', { name: /Day 2/ }).click();
-    await expect(timeline).not.toContainText(TRIP_NOTICE.replace(/\.$/, ''));
+    await expect(timeline.getByRole('tabpanel')).not.toContainText(TRIP_NOTICE.replace(/\.$/, ''));
+    await expect(page.getByText(TRIP_NOTICE.replace(/\.$/, ''), { exact: true })).toHaveCount(1);
     // 할 일 문장은 그 항목 바로 뒤에 붙는다.
     await expect(page.getByText('점심과 저녁이 같은 종류예요(할매국밥·돼지국밥 본점) · 한 곳을 대안으로 바꿔 보세요')).toBeVisible();
     await expect(page.getByText(TRIP_NOTICE.replace(/\.$/, ''))).toBeVisible();
 
     await page.locator('button', { hasText: /대안 1개/ }).click();
     await page.locator('button', { hasText: '해운대 암소갈비' }).click();
-    const dialog = page.getByRole('dialog', { name: '이 장소로 바꿀까요?' });
+    const dialog = page.getByRole('dialog', { name: '방문 장소 변경' });
     await expect(dialog.getByText('바꾸면 해결돼요')).toBeVisible();
     await dialog.getByRole('button', { name: '바꾸기' }).click();
 
@@ -442,6 +585,8 @@ test.describe('quality status', () => {
       await day.getByRole('button', { name: '버스 경로 자세히 보기' }).click();
       await expect(day.getByText(/버스 테스트 노선/)).toBeVisible();
       await expect(day.getByText(/11:48/)).toHaveCount(confidence === 'ESTIMATED' ? 0 : 1);
+      await day.getByRole('button', { name: '버스 경로 접기' }).click();
+      await expect(day.getByText(/버스 테스트 노선/)).toHaveCount(0);
 
       const map = page.getByRole('region', { name: '여행 지도' });
       const paths = map.locator('.leaflet-overlay-pane path');
@@ -468,7 +613,7 @@ test.describe('quality status', () => {
     steps[0] = { ...steps[0], transportationMode: 'BUS', transportationDuration: 9,
       transportationDistance: 2, transportationCost: 4500, travelEstimated: true,
       transportationRoute: { confidence: 'ESTIMATED', basis: 'UNVERIFIED_SCHEDULE',
-        status: 'FOUND', unreachable: false, legs: [{ mode: 'BUS', line: '테스트 노선',
+        status: 'FOUND', unreachable: false, legs: [{ mode: 'BUS', line: '테스트 노선', from: '부산역',
           departAt: '2026-12-04T08:17:00+09:00', minutes: 9 }] } };
     steps[1] = { ...steps[1], transportationCost: 3500,
       transportationRoute: { status: 'NOT_COVERED', legs: [], unreachable: false } };
@@ -486,7 +631,8 @@ test.describe('quality status', () => {
     const day = page.getByRole('tabpanel');
     await expect(page.getByText('교통비 약 10,000원')).toBeVisible();
     await expect(page.getByText(/곤돌라 왕복 성인 2명 기준 약 2,000원 포함/).last()).toBeVisible();
-    await expect(day.getByText('숙소에서 출발')).toBeVisible();
+    await expect(day.getByText('부산역에서 출발')).toBeVisible();
+    await expect(day.getByText('숙소에서 출발')).toHaveCount(0);
     await expect(day.getByText('요금 약 4,500원')).toBeVisible();
     await expect(day.getByText('요금 약 3,500원')).toBeVisible();
     await expect(day.getByText('시간표 확인 필요').first()).toBeVisible();
@@ -508,13 +654,13 @@ test.describe('quality status', () => {
     await mockQuota(page, 1);
     await page.goto('/app/trips/new');
     await expect(page.getByText(/기준 미달 1회\(3회면 24시간 멈춤\)/)).toBeVisible();
-    await expect(page.getByRole('button', { name: /이 내용으로 일정 만들기/ })).toBeEnabled();
+    await expect(page.getByRole('button', { name: '일정 만들기', exact: true })).toBeEnabled();
 
     await page.unroute('**/api/proxy/itineraries/generation-quota');
     await mockQuota(page, 3);
     await page.reload();
     await expect(page.getByText(/잠시 멈췄어요 · 11월 15일 14:07 이후 가능/).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /이 내용으로 일정 만들기/ })).toBeDisabled();
+    await expect(page.getByRole('button', { name: '일정 만들기', exact: true })).toBeDisabled();
   });
 
   test('관문 거부로 미차감 한도에 닿으면 생성 실패 화면에서 다시 시도를 막는다', async ({ page }) => {
@@ -525,7 +671,7 @@ test.describe('quality status', () => {
     await expect(page.getByRole('button', { name: '확인' })).toBeVisible();
     await mockReviewChat(page);
     await page.getByRole('button', { name: '조건 수정' }).click();
-    await expect(page.getByRole('button', { name: /이 내용으로 일정 만들기/ })).toBeDisabled();
+    await expect(page.getByRole('button', { name: '일정 만들기', exact: true })).toBeDisabled();
   });
 
   test('관문 거부여도 한도가 남아 있으면 다시 시도할 수 있다', async ({ page }) => {

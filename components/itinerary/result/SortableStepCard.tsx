@@ -26,7 +26,7 @@ export default function SortableStepCard({
 }: Props) {
   const locked = !!step.reservation;
   const deleteLabel = locked ? '고정 예약은 삭제할 수 없어요'
-    : deletable ? '스톱 삭제' : '이 날의 마지막 스톱은 삭제할 수 없어요';
+    : deletable ? '장소 삭제' : '하루에 한 곳은 남겨 두세요';
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: step.id,
     disabled: disabled || locked,
@@ -40,7 +40,7 @@ export default function SortableStepCard({
   };
 
   return (
-    <div ref={setNodeRef} style={style} className="mb-2.5 flex items-center gap-1.5">
+    <div ref={setNodeRef} style={style} className="mb-2.5 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1.5 sm:flex lg:grid xl:flex">
       <button
         type="button"
         className="flex h-9 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted-2 transition-colors hover:bg-surface-hover hover:text-foreground active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-40"
@@ -52,7 +52,7 @@ export default function SortableStepCard({
         <GripVertical size={18} aria-hidden="true" />
       </button>
 
-      <div className="min-w-0 flex-1">
+      <div className="col-span-2 min-w-0 flex-1">
         <StepCard
           step={step} compact={compact}
           isExpanded={false}
@@ -70,13 +70,13 @@ export default function SortableStepCard({
             const day = Number(e.target.value);
             if (day) onMove(day);
           }}
-          className="h-9 shrink-0 rounded-lg border border-card-border bg-card-bg px-1.5 text-xs font-semibold text-text-2 transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
+          className="col-start-2 ml-2 h-9 shrink-0 justify-self-start rounded-lg border border-card-border bg-card-bg px-1.5 text-xs font-semibold text-text-2 transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
           aria-label="다른 날로 옮기기"
           title="다른 날로 옮기기"
         >
           <option value="">날 옮기기</option>
           {moveDays.map((d) => (
-            <option key={d} value={d}>Day {d}로</option>
+            <option key={d} value={d}>{d}일차로</option>
           ))}
         </select>
       )}
@@ -85,7 +85,7 @@ export default function SortableStepCard({
         type="button"
         onClick={onRequestDelete}
         disabled={disabled || !deletable || locked}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-2 transition-colors hover:bg-danger/10 hover:text-danger disabled:cursor-not-allowed disabled:opacity-30"
+        className="col-start-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-2 transition-colors hover:bg-danger/10 hover:text-danger disabled:cursor-not-allowed disabled:opacity-30"
         aria-label={deleteLabel}
         title={deleteLabel}
       >

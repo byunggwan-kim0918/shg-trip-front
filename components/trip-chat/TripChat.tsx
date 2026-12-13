@@ -1,25 +1,34 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { ArrowLeft, Check, List } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { ArrowLeft, List } from 'lucide-react';
 import ErrorState from '@/components/common/ErrorState';
 import PreviousExchange from '@/components/trip-chat/PreviousExchange';
 import QuestionCard from '@/components/trip-chat/QuestionCard';
 import TripSummary from '@/components/trip-chat/TripSummary';
 import ThinkingBubble from '@/components/trip-chat/ThinkingBubble';
 import HistoryModal from '@/components/trip-chat/HistoryModal';
+import PlanDraft from './PlanDraft';
+import { destinationIdeas } from './travelIdeas';
+import type { PlanPlaces } from '@/lib/trips/planPlaces';
 import GenerationQuotaBadge from '@/components/itinerary/GenerationQuotaBadge';
 import { useTripChat } from '@/lib/hooks/useTripChat';
 import { useGenerationQuota } from '@/lib/hooks/useGenerationQuota';
 import { ACTIVE_JOB_KEY, NEW_TRIP_JOB_KEY } from '@/lib/constants/newTrip';
 import type { TripChatExchange, TripChatSlot } from '@/lib/types/tripChat';
 import { ROUTES } from '@/lib/routes';
+import { conversationTitle, displayQuestion, withMemoLabels } from './questionCopy';
+import styles from './tripChat.module.css';
 
 const quietButton =
-  'inline-flex items-center gap-[7px] whitespace-nowrap py-[5px] text-xs text-muted transition-colors hover:text-foreground disabled:opacity-40 pointer-coarse:min-h-11';
+  'inline-flex items-center gap-[7px] min-h-11 whitespace-nowrap py-[5px] text-sm text-muted transition-colors hover:text-foreground disabled:opacity-40 pointer-coarse:min-h-11';
 
-export default function TripChat({ focusSlot }: { focusSlot: TripChatSlot | null }) {
+const SLOTS: ReadonlySet<string> = new Set(['CITY', 'DATES', 'COMPANY', 'MOOD', 'TRANSPORT', 'ANCHORS', 'EXTRAS']);
+
+export default function TripChat({ places }: { places: PlanPlaces }) {
+  const focus = useSearchParams().get('focus')?.toUpperCase();
+  const focusSlot = focus && SLOTS.has(focus) ? (focus as TripChatSlot) : null;
   const router = useRouter();
   const { state, resumed, send, goBack, edit, restart, confirm } = useTripChat();
   const { quota, canGenerate, refetch } = useGenerationQuota();
@@ -33,20 +42,30 @@ export default function TripChat({ focusSlot }: { focusSlot: TripChatSlot | null
       return false;
     }
   });
-  const { chat, sending, failed, busy, notice } = state;
+  const { sending, failed, busy, notice } = state;
+  const chat = useMemo(() => withMemoLabels(state.chat), [state.chat]);
+  // 다른 항목을 수정하고 돌아와도 아직 보내지 않은 메모는 같은 여행에 남겨 둔다.
+  const [draft, setDraft] = useState<{ chatId: string; text: string } | null>(null);
 
   const screenKey = chat ? `${chat.status}:${chat.question?.id ?? ''}` : '';
   const keepFocusScroll = !!focusSlot && chat?.status !== 'ASKING';
   useEffect(() => {
-    // 앱 화면은 <main>이 스크롤된다. 질문이 바뀌면 새 카드가 보이게 위로 올린다.
-    if (!keepFocusScroll) document.querySelector('main')?.scrollTo({ top: 0 });
+    const main = document.querySelector('main');
+    if (!main || keepFocusScroll) return;
+    // 가로로 눕힌 휴대폰과 긴 답변에서는 대화의 시작보다 다음 입력란을 먼저 보여준다.
+    const frame = requestAnimationFrame(() => {
+      // 메모의 선택 입력란 때문에 확인 화면 첫 줄이 화면 밖으로 밀리지 않게 한다.
+      const field = main.querySelector('#question-title')?.closest('section')?.querySelector('form:not([data-optional])');
+      const bottom = field ? field.getBoundingClientRect().bottom - main.getBoundingClientRect().bottom : 0;
+      main.scrollTop = field ? Math.max(0, main.scrollTop + bottom + 24) : 0;
+    });
+    return () => cancelAnimationFrame(frame);
   }, [screenKey, keepFocusScroll]);
 
   if (state.phase === 'loading') {
     return (
-      <div className="mx-auto w-full max-w-[680px] pt-2" aria-busy="true" aria-label="대화를 불러오는 중">
-        <div className="mb-7 h-[30px]" />
-        <div className="h-[260px] rounded-[5px_21px_21px_21px] shg-shimmer" />
+      <div className="grid min-h-[50dvh] place-items-center" aria-busy="true" aria-label="대화를 불러오는 중">
+        <ThinkingBubble />
       </div>
     );
   }
@@ -64,17 +83,37 @@ export default function TripChat({ focusSlot }: { focusSlot: TripChatSlot | null
   }
 
   const asking = chat.status === 'ASKING' && chat.question !== null;
-  const question = asking ? chat.question : null;
+  const planNotes = chat.summary.rows.filter(row => row.filled);
+  const showSideNotes = planNotes.length > 0;
+  const question = displayQuestion(asking ? chat.question : null, showSideNotes);
   const sendingHere = question && sending?.questionId === question.id ? sending : null;
   // 보낸 답이 해석되는 동안에는 답한 질문 카드를 남기지 않고 내 답 + 대기 말풍선만 보인다.
   const waitingAnswer = sendingHere?.display ?? (question ? chat.pending : null);
   let exchange: TripChatExchange | null = null;
   if (question && waitingAnswer !== null) exchange = { question: question.title, answer: waitingAnswer };
-  else if (question && question.kind !== 'EDIT') exchange = chat.lastExchange;
+  else if (question && question.kind !== 'EDIT' && chat.lastExchange) {
+    exchange = { ...chat.lastExchange, question: conversationTitle(chat.lastExchange.question) };
+  }
 
-  const announcement = sending ? '답변을 정리하고 있어요'
+  const earlier = exchange && question?.kind !== 'EDIT' ? chat.history.at(waitingAnswer !== null ? -1 : -2) : null;
+  const hasAnswers = chat.history.length > 0 || chat.summary.rows.some((row) => row.filled);
+  const opening = question?.slot === 'CITY' && question.kind === 'BASE'
+    && !question.lead && !chat.back && !exchange && !hasAnswers;
+
+  const destination = planNotes.find(row => row.slot === 'CITY')?.value.split(' (')[0].trim();
+  const memoTitle = `${destination && destination.length <= 12 ? destination : '이번'} 여행 메모`;
+  const historyButton = hasAnswers && (
+    <button type="button" className={`${quietButton} min-w-11 justify-center`} onClick={() => setHistoryOpen(true)} aria-label="답변 모아보기">
+      <List size={16} aria-hidden="true" />
+      <span className={question ? undefined : 'max-sm:sr-only'}>답변 모아보기</span>
+    </button>
+  );
+  const firstPending = waitingAnswer !== null && !hasAnswers && !chat.back && question?.slot === 'CITY';
+  const pendingCity = firstPending ? destinationIdeas.find(idea => idea.text === waitingAnswer)?.city : undefined;
+  const conversationLayout = showSideNotes || firstPending ? styles.withNotes : styles.single;
+  const announcement = waitingAnswer !== null ? '답변을 정리하고 있어요'
     : question ? [question.lead, question.title].filter(Boolean).join(' ')
-      : '생각한 여행이 맞나요? 대화 내용을 확인하는 화면이에요.';
+      : memoTitle;
 
   const onConfirm = async () => {
     setLaunching(true);
@@ -82,7 +121,7 @@ export default function TripChat({ focusSlot }: { focusSlot: TripChatSlot | null
     if (result?.jobId) {
       try {
         sessionStorage.setItem(NEW_TRIP_JOB_KEY,
-          JSON.stringify({ jobId: result.jobId, days: result.days ?? 3, chatId: result.id }));
+          JSON.stringify({ jobId: result.jobId, chatId: result.id, notes: planNotes }));
       } catch { /* 저장이 막히면 생성 화면이 작업을 찾지 못하고 이 화면으로 돌려보낸다 */ }
       router.push(ROUTES.generating);
       return;
@@ -92,78 +131,90 @@ export default function TripChat({ focusSlot }: { focusSlot: TripChatSlot | null
   };
 
   return (
-    <div className="mx-auto w-full max-w-[680px] pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-1 sm:pt-2">
-      <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
-      <nav aria-label="여행 입력 이동" className="mb-7 flex min-h-[30px] items-center justify-between gap-4">
-        {asking && chat.back ? (
-          <button type="button" className={quietButton} onClick={() => void goBack()} disabled={busy || !!sending}>
-            <ArrowLeft size={15} aria-hidden="true" />
-            <span>{chat.back === 'CANCEL' ? '돌아가기' : '이전 답변'}</span>
-          </button>
-        ) : chat.history.length === 0 ? (
-          <span className="text-xs text-muted">우리, 여행 이야기부터 해볼까요?</span>
-        ) : <span />}
-        <button type="button" className={quietButton} onClick={() => setHistoryOpen(true)}>
-          <List size={15} aria-hidden="true" />
-          <span>답변 모아보기</span>
-        </button>
-      </nav>
+    <div className={opening ? styles.opening : conversationLayout}>
+      <div className="min-w-0">
+        <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
+        {firstPending && <div aria-hidden="true" className="mb-6 h-11" />}
+        {asking && (chat.back || hasAnswers) && (
+          <nav aria-label="여행 입력 이동" className="mb-6 flex items-center justify-between gap-4">
+            {chat.back ? (
+              <button type="button" className={quietButton} onClick={() => void goBack()} disabled={busy || waitingAnswer !== null}>
+                <ArrowLeft size={15} aria-hidden="true" />
+                <span>{chat.back === 'CANCEL' ? '돌아가기' : '이전 답변'}</span>
+              </button>
+            ) : <span />}
+            {historyButton}
+          </nav>
+        )}
 
-      {/* 탈퇴 후 재가입해도 생성 횟수는 이어진다. 막힌 계정은 대화를 끝까지 하기 전에 알려야 한다. */}
-      {asking && quota && !canGenerate && <GenerationQuotaBadge quota={quota} className="mb-5" />}
+        {/* 탈퇴 후 재가입해도 생성 횟수는 이어진다. 막힌 계정은 대화를 끝까지 하기 전에 알려야 한다. */}
+        {asking && quota && !canGenerate && <GenerationQuotaBadge quota={quota} className="mb-5" />}
 
-      {resumed && (
-        <p className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-muted">
-          작성 중이던 여행을 이어서 할게요.
-          <button type="button" onClick={() => void restart()} disabled={busy} className="underline underline-offset-4 hover:text-foreground pointer-coarse:min-h-11">
-            새로 시작
-          </button>
-        </p>
-      )}
-
-      {question ? (
-        <>
-          {/* 보내는 중과 응답 뒤의 직전 교환은 같은 답이라 key가 같아 말풍선이 다시 튀어오르지 않는다. */}
-          {exchange && <PreviousExchange key={`${exchange.question}|${exchange.answer}`} exchange={exchange} />}
-          {waitingAnswer !== null ? (
-            <ThinkingBubble />
-          ) : (
-            <QuestionCard
-              key={`${question.id}:${failed?.questionId === question.id ? failed.clientTurnId : ''}`}
-              question={question}
-              failed={failed}
-              disabled={busy}
-              onSend={(kind, text) => void send(question.id, kind, text)}
-            />
-          )}
-          {notice && <p role="alert" className="mt-3 px-1 text-xs text-danger">{notice}</p>}
-          <p className="mt-[19px] flex items-center justify-center gap-1.5 text-[11px] text-muted">
-            <Check size={14} aria-hidden="true" />
-            답변은 마지막에 다시 확인하고 바꿀 수 있어요.
+        {resumed && waitingAnswer === null && (
+          <p className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-muted">
+            작성 중인 여행
+            <button type="button" onClick={() => void restart()} disabled={busy} className="underline underline-offset-4 hover:text-foreground pointer-coarse:min-h-11">
+              새로 시작
+            </button>
           </p>
-        </>
-      ) : (
-        <TripSummary
-          chat={chat}
-          focusSlot={focusSlot}
-          sending={sending}
-          failed={failed}
-          busy={busy}
-          launching={launching}
-          activeJob={activeJob}
-          notice={notice}
-          quota={quota}
-          canGenerate={canGenerate}
-          onEdit={(slot) => void edit(slot)}
-          onSend={(questionId, text) => send(questionId, 'text', text)}
-          onConfirm={() => void onConfirm()}
-        />
+        )}
+
+        {question ? (
+          <>
+            {earlier && (
+              <div className={styles.earlier}>
+                <PreviousExchange exchange={{ ...earlier, question: conversationTitle(earlier.question) }} />
+              </div>
+            )}
+            {/* 보내는 중과 응답 뒤의 직전 교환은 같은 답이라 key가 같아 말풍선이 다시 튀어오르지 않는다. */}
+            {exchange && <PreviousExchange key={`${exchange.question}|${exchange.answer}`} exchange={exchange} />}
+            {waitingAnswer !== null ? (
+              <ThinkingBubble />
+            ) : (
+              <QuestionCard
+                key={`${question.id}:${failed?.questionId === question.id ? failed.clientTurnId : ''}`}
+                opening={opening}
+                question={question}
+                failed={failed}
+                disabled={busy}
+                onSend={(kind, text) => void send(question.id, kind, text)}
+              />
+            )}
+            {notice && <p role="alert" className="mt-3 px-1 text-xs text-danger">{notice}</p>}
+          </>
+        ) : (
+          <TripSummary
+            chat={chat}
+            title={memoTitle}
+            historyButton={historyButton}
+            note={draft?.chatId === chat.id ? draft.text : ''}
+            onNoteChange={text => setDraft(text ? { chatId: chat.id, text } : null)}
+            focusSlot={focusSlot}
+            sending={sending}
+            failed={failed}
+            busy={busy}
+            launching={launching}
+            activeJob={activeJob}
+            notice={notice}
+            quota={quota}
+            canGenerate={canGenerate}
+            onEdit={(slot) => void edit(slot)}
+            onSend={(questionId, text) => send(questionId, 'text', text)}
+            onConfirm={() => void onConfirm()}
+          />
+        )}
+
+      </div>
+      {(showSideNotes || pendingCity) && (
+        <aside className={styles.side}>
+          <PlanDraft rows={chat.summary.rows} places={places} pendingCity={pendingCity} />
+        </aside>
       )}
 
       <HistoryModal
         open={historyOpen}
         chat={chat}
-        busy={busy}
+        busy={busy || !!sending || waitingAnswer !== null || launching}
         onClose={() => setHistoryOpen(false)}
         onRestart={() => {
           setHistoryOpen(false);

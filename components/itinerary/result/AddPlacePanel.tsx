@@ -76,7 +76,7 @@ export default function AddPlacePanel({ dayNumber, steps, placeIds, disabled = f
         <input
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
-          placeholder="이 날 동선 근처에서 넣을 장소 이름"
+          placeholder="장소 이름 검색"
           maxLength={50}
           className="min-w-0 flex-1 rounded-lg border border-card-border bg-card-bg px-3 py-2 text-sm text-foreground placeholder:text-muted-2"
           aria-label="넣을 장소 이름"
@@ -90,7 +90,7 @@ export default function AddPlacePanel({ dayNumber, steps, placeIds, disabled = f
         </button>
       </form>
       {error && <p className="mt-2 text-xs text-danger">{error}</p>}
-      {results && results.length === 0 && <p className="mt-2 text-xs text-muted">이 날 동선 근처에서 찾지 못했어요.</p>}
+      {results && results.length === 0 && <p className="mt-2 text-xs text-muted">이날 들르는 곳 근처에 검색 결과가 없어요.</p>}
       {results && results.length > 0 && (
         <ul className="mt-2 divide-y divide-card-border">
           {results.map((p) => (

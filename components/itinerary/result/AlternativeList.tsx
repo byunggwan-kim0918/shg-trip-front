@@ -9,9 +9,9 @@ interface AlternativeListProps {
 
 export default function AlternativeList({ step, currentPlaceId, onSelect }: AlternativeListProps) {
   return (
-    <div className="mt-3.5 border-t border-dashed border-card-border pt-3.5 animate-fade-in-up">
-      <p className="mb-2.5 text-xs font-bold tracking-[0.03em] text-muted-2">이 시간대 대안</p>
-      <div className="flex flex-wrap gap-2.5">
+    <div className="mt-3 rounded-xl bg-card-bg p-1" onClick={e => e.stopPropagation()}>
+      <p className="px-2.5 pb-0.5 pt-2 text-[13px] font-semibold text-muted">이 시간대 대안</p>
+      <div className="grid min-w-0 grid-cols-1">
         {step.alternatives.map((alt) => (
           <AlternativeCard
             key={alt.id}

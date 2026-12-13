@@ -7,15 +7,15 @@
 
 :root {
   /* accent */
-  --accent: #5f6a1e;               /* 주요 액션 = 올리브. 다크(#c8d158)와 같은 색상대 → 양 테마가 한 브랜드로 읽힌다. 흰 글자 5.89 / 캔버스 분리 5.16 */
-  --accent-fg: #ffffff;            /* accent 위 텍스트. 라이트=흰색(올리브 배경 5.89) */
-  --accent-grad-to: #7a8729;       /* 프로그레스 바 그라데이션 종점(글자가 없어 대비 무관). 로고는 단색 */
-  --accent-hover: #6e7a24;
+  --accent: var(--print-navy);
+  --accent-fg: #ffffff;
+  --accent-grad-to: #3a638f;
+  --accent-hover: #193d67;
   --switch-off: #838d99;
-  --switch-on: var(--accent);
+  --switch-on: #254d78;
   --switch-thumb: #fff;
-  --accent-soft: #eef0e2;          /* accent-weak 배경 (샤르트뢰즈 틴트) */
-  --accent-weak-fg: #5f6a1e;       /* accent-weak 텍스트(칩) */
+  --accent-soft: #eff4fa;
+  --accent-weak-fg: var(--accent);
 
   /* text */
   --foreground: #14161c;           /* 기본 텍스트 */
@@ -49,17 +49,16 @@
   --header-border: #eceef2;
 
   /* status */
-  --success: #0d7a53;              /* 완료(done). 11px 라벨로 쓰이므로 흰 배경 5.35 (이전 #12996b는 3.62로 미달) */
+  --success: var(--accent);
   --danger: #c23d22;               /* 흰 글자 5.27 / 흰 배경 위 텍스트 5.27 / 캔버스 4.62.
                                       이전 #e0563e는 흰 글자 3.77로 미달 — 배경(ConfirmModal 삭제 버튼)과
                                       텍스트(text-danger 10곳) 양쪽에 쓰이므로 두 조건을 다 만족해야 한다 */
-  --status-ongoing: #5f6a1e;       /* 여행 중 = '지금'. 브랜드 accent와 같은 값으로 맞춘다.
-                                      이전 #7a8729는 흰 배경 3.94로 AA 미달이었다(11px 라벨) */
-  --status-ongoing-bg: #eef0e2;
+  --status-ongoing: var(--accent);
+  --status-ongoing-bg: var(--accent-soft);
   --status-draft: #5f6875;         /* 초안 = 미완성. 경고가 아니므로 무채색. 앰버는 --warn 전용 */
   --status-draft-bg: #f2f4f7;
-  --status-done: #0d7a53;          /* 완료 */
-  --status-done-bg: #eaf7f0;
+  --status-done: var(--accent);
+  --status-done-bg: var(--accent-soft);
   --status-upcoming: #14161c;      /* 예정 = 확정된 미래. 무채색 중 가장 진하게 */
   --status-upcoming-bg: #f2f4f7;
 
@@ -71,32 +70,50 @@
   /* 캘린더 요일 헤더 (일=빨강, 토=파랑) */
   --calendar-sun: #a94747;              /* 흰 5.71 / 캔버스 5.00 (이전 #c86a6a는 3.67로 미달) */
   --calendar-sat: #4760a9;              /* 흰 5.98 / 캔버스 5.24 (이전 #6a86c8는 3.59로 미달) */
+
+  --journey-sky: #509bd2;
+  --journey-haze: #e8f2ef;
+  --journey-tint: #f4faff;
+  --journey-shade: #94aabd;
+  --journey-glass: #243e56;
+  --journey-light: #ffd889;
+  --journey-asphalt: #5a6973;
+  --journey-sign: #096053;
+  --journey-cloud: var(--print-paper);
+  --journey-peak: #8aa9b8;
+  --journey-hill: #527c81;
+  --journey-pine: #204e50;
+  --journey-sea: #247ea2;
+  --route-water: #afd4ec;
+  --route-park: #dce5ec;
+  --journey-sun: #fff6cf;
+  --journey-cheek: #fd939b;
 }
 
 .dark {
-  --accent: #c8d158;               /* 다크: 선명한 샤르트뢰즈(레퍼런스 실측값). 잉크 텍스트 10.95 / 배경분리 11.68 */
-  --accent-fg: #14161c;            /* accent 위 텍스트. 다크=잉크(밝은 accent 위) */
-  --accent-grad-to: #6f7a2c;       /* 다크: 밝은 샤르트뢰즈→깊은 올리브 */
-  --accent-hover: #d2da6a;
+  --accent: var(--print-sky);
+  --accent-fg: #101821;
+  --accent-grad-to: #5981af;
+  --accent-hover: #b7d2f2;
   --switch-off: #67727e;
-  --switch-on: #748240;
-  --accent-soft: rgba(200, 209, 88, 0.14);
-  --accent-weak-fg: #c8d158;
+  --switch-on: #5278a4;
+  --accent-soft: #20334c;
+  --accent-weak-fg: var(--accent);
 
   --foreground: #f3f5f9;
   --text-2: #c8ccd4;
-  --muted: #a0a7b1;                /* 배경 7.95 / surface 7.39 / surface-2 6.88 */
+  --muted: #afb9c7;
   --muted-2: #8b929c;              /* 배경 6.14 / surface 5.71 / surface-2 5.31 */
 
   --background: #0d0e12;
-  --card-bg: #15171d;
-  --surface: #15171d;
+  --card-bg: #181b22;
+  --surface: #0d0e12;
   --surface-2: #1b1e25;
   --surface-3: #23272f;
   --surface-hover: #23272f;
   --field: #1b1e25;
 
-  --card-border: #2a2e38;
+  --card-border: #32363f;
   --skeleton: #252932;
   --skeleton-sheen: #343a45;
   --divider: #262a33;
@@ -106,14 +123,14 @@
   --header-bg: rgba(13, 14, 18, 0.8);
   --header-border: #23262e;
 
-  --success: #3ecf8e;
+  --success: var(--accent);
   --danger: #ff8a70;
-  --status-ongoing: #c8d158;
-  --status-ongoing-bg: rgba(200, 209, 88, 0.16);
+  --status-ongoing: var(--accent);
+  --status-ongoing-bg: var(--accent-soft);
   --status-draft: #a0a7b1;
   --status-draft-bg: #23272f;
-  --status-done: #3ecf8e;
-  --status-done-bg: rgba(18, 153, 107, 0.16);
+  --status-done: var(--accent);
+  --status-done-bg: var(--accent-soft);
   --status-upcoming: #f3f5f9;
   --status-upcoming-bg: #23272f;
 
@@ -123,6 +140,34 @@
 
   --calendar-sun: #e08a8a;
   --calendar-sat: #8aa4e0;
+
+  --journey-sky: #091732;
+  --journey-haze: #617da9;
+  --journey-tint: #dee9fb;
+  --journey-shade: #7588a4;
+  --journey-glass: #142337;
+  --journey-asphalt: #243047;
+  --journey-cloud: #465e89;
+  --journey-peak: #324f83;
+  --journey-hill: #263f65;
+  --journey-pine: #152e47;
+  --journey-sea: #1b3558;
+  --route-water: #183656;
+  --route-park: #202b3b;
+  --journey-sun: #fff2af;
+}
+
+:root {
+  /* 인화지와 여행자 그림은 두 테마에서 같은 색으로 보인다. */
+  --print-paper: #fff;
+  --print-ink: #14161c;
+  --print-navy: #254d78;
+  --print-sky: #a6c7ef;
+  --print-cream: #fff4dc;
+  --print-wheat: #e9c783;
+  --print-blue: #5888bc;
+  --print-mist: #dceafa;
+  --logo-dot: #c8d158;
 }
 
 @theme inline {
@@ -183,24 +228,14 @@ body {
   word-break: keep-all;
 }
 
-h1, h2, h3 {
-  letter-spacing: -0.025em;
-  font-weight: 800;
+@layer base {
+  h1, h2, h3 {
+    letter-spacing: -0.025em;
+    font-weight: 800;
+  }
 }
 
-/* 포커스는 디자인의 일부다. 이 선언이 생기기 전까지 코드베이스에 focus-visible 스타일이
-   0곳이었고, 대신 `outline-none`이 12곳 있었다 — 그중 6곳은 대체 스타일이 없어
-   키보드 사용자에게 포커스 표시가 **아예 없었다**(WCAG 2.4.7). 나머지는 브라우저 기본
-   파란 링이 나왔는데, 그건 팔레트에 없는 유일한 파랑이고 브라우저·OS마다 달라진다.
-
-   `:where()`로 특정도를 0으로 두어 컴포넌트가 언제든 덮어쓸 수 있게 한다.
-   Tailwind 유틸은 레이어 안에 있고 이 규칙은 레이어 밖이라 `outline-none`보다 우선한다
-   (포커스일 때만 — 평상시 outline은 그대로 없다).
-   대비: accent 라이트 5.16~5.89 / 다크 10.85~11.68 (WCAG 2.2 포커스 표시 3:1 요건 충족).
-
-   **input·textarea는 뺐다.** 이 코드베이스의 입력은 전부 자체 `focus:border-accent`를 갖거나
-   장식된 래퍼 안에 있어서, 전역 아웃라인을 걸면 둥근 래퍼 안에 각진 사각 링이 겹쳐 그려진다
-   (실제로 헤더 검색창에서 이중 링이 났다). 입력의 포커스는 **래퍼가 `focus-within`으로** 표시한다. */
+/* 입력창은 테두리나 래퍼의 focus-within으로 포커스를 표시한다. */
 :where(a, button, select, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -227,43 +262,18 @@ h1, h2, h3 {
   100% { background-position: 240px 0; }
 }
 
-/* 불확정 프로그레스 바 */
-@keyframes shg-indef {
-  0% { left: -40%; }
-  100% { left: 100%; }
-}
-
-/* F4: 스트리밍 실카드 진입 (스켈레톤 → 실카드 교체 시) */
 @keyframes shg-fade-in {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-.shg-blink { animation: shg-blink 1.2s infinite; }
 .shg-spin { animation: shg-spin 0.7s linear infinite; }
 .shg-shimmer {
   background: linear-gradient(90deg, var(--skeleton) 25%, var(--skeleton-sheen) 37%, var(--skeleton) 63%);
   background-size: 400px 100%;
   animation: shg-shimmer 1.4s linear infinite;
 }
-.shg-indef { animation: shg-indef 1.3s ease-in-out infinite; }
 
-/* 진입 페이드 (기존 유지) */
-@keyframes fade-in-up {
-  from { opacity: 0; transform: translateY(16px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.animate-fade-in-up {
-  animation: fade-in-up 0.5s ease-out forwards;
-  opacity: 0;
-}
-
-.animation-delay-100 { animation-delay: 100ms; }
-.animation-delay-200 { animation-delay: 200ms; }
-.animation-delay-300 { animation-delay: 300ms; }
-
-/* 대화 턴 전환. 질문이 바뀔 때 카드가 순간이동하면 방금 보낸 답과 다음 질문의 연결이 끊긴다. */
 @keyframes shg-turn-in {
   from { opacity: 0; transform: translateY(8px); }
 }
@@ -357,4 +367,9 @@ h1, h2, h3 {
   .shg-theme-switch::before {
     background: ButtonText;
   }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .trip-drawer { animation: open-trip-drawer .24s cubic-bezier(.23, 1, .32, 1); }
+  @keyframes open-trip-drawer { from { transform: translateX(100%); } }
 }

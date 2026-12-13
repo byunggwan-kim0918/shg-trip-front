@@ -6,13 +6,13 @@ import AuthNavLink from './AuthNavLink';
 export default function PublicHeader() {
   return (
     <header className="sticky top-0 z-50 border-b border-divider bg-header-bg backdrop-blur-xl">
-      <div className="mx-auto flex h-[60px] max-w-5xl items-center justify-between px-5 sm:px-8">
-        <Link href="/" className="flex items-center gap-2.5 transition-opacity hover:opacity-80">
+      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-3 sm:px-8">
+        <Link href="/" className="flex min-h-11 items-center gap-2 transition-opacity hover:opacity-80">
           <Logo size={26} />
           <span className="text-[15px] font-extrabold tracking-[-0.02em] text-foreground">SHG trip</span>
         </Link>
-        <nav className="flex items-center gap-3 sm:gap-5">
-          <Link href="/trips" className="text-sm font-semibold text-text-2 transition-colors hover:text-foreground">
+        <nav className="flex items-center gap-1 sm:gap-5">
+          <Link href="/trips" className="inline-flex min-h-11 items-center text-sm font-semibold text-text-2 transition-colors hover:text-foreground">
             여행 코스
           </Link>
           <ThemeToggle />

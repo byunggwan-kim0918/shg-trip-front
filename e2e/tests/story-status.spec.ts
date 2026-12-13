@@ -12,8 +12,8 @@ const ID = 9130;
 const DRAFT_TITLE = '나고야 3박 4일';
 const STORY_TITLE = '나고야 장어와 성 산책';
 const REASON = '장어 덮밥을 세 가지로 나눠 먹는 나고야식을 맛본다';
-const WRITING = '가이드 스토리를 작성하고 있어요…';
-const INTRO_PENDING = '장소 소개를 준비하고 있어요…';
+const WRITING = '여행 메모 불러오는 중';
+const INTRO_PENDING = '장소 정보 불러오는 중';
 const OSU_INTRO = '전자상가와 노포가 섞인 나고야 대표 상점가.';
 
 function place(id: number, name: string, extra: Json = {}): Json {
@@ -139,27 +139,27 @@ test.describe('story status', () => {
   test('이야기가 먼저 끝나도 보강 대기 장소는 계속 재조회해 소개를 채운다', async ({ page }) => {
     const server = await mockApis(page, { storyStatus: 'PENDING', enriching: true });
     await page.goto(`/app/trips/${ID}`);
-    await expect(page.getByText('大須商店街')).toBeVisible();
+    await expect(page.getByRole('button', { name: '大須商店街', exact: true })).toBeVisible();
 
     server.state = { storyStatus: 'DONE', stories: true, title: STORY_TITLE, enriching: true };
     await expect(heading(page)).toHaveText(STORY_TITLE, { timeout: 8000 });
     await expect(page.getByText(WRITING)).toHaveCount(0);
     await expectAnotherPoll(server);
     await expectAnotherPoll(server);
-    await expect(page.getByText('大須商店街')).toBeVisible();
+    await expect(page.getByRole('button', { name: '大須商店街', exact: true })).toBeVisible();
 
     server.state = { storyStatus: 'DONE', stories: true, title: STORY_TITLE };
-    await expect(page.getByText('오스 상점가', { exact: true })).toBeVisible({ timeout: 8000 });
+    await expect(page.getByRole('button', { name: '오스 상점가', exact: true })).toBeVisible({ timeout: 8000 });
     await expectPollingStopped(page, server);
   });
 
   test('보강이 먼저 끝나도 이야기가 끝날 때까지 재조회한다', async ({ page }) => {
     const server = await mockApis(page, { storyStatus: 'PENDING', enriching: true });
     await page.goto(`/app/trips/${ID}`);
-    await expect(page.getByText('大須商店街')).toBeVisible();
+    await expect(page.getByRole('button', { name: '大須商店街', exact: true })).toBeVisible();
 
     server.state = { storyStatus: 'PENDING' };
-    await expect(page.getByText('오스 상점가', { exact: true })).toBeVisible({ timeout: 8000 });
+    await expect(page.getByRole('button', { name: '오스 상점가', exact: true })).toBeVisible({ timeout: 8000 });
     await expect(page.getByText(WRITING).first()).toBeVisible();
     await expectAnotherPoll(server);
     await expectAnotherPoll(server);

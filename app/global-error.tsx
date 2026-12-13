@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { THEME_BOOT_SCRIPT } from '@/lib/themeBoot';
 import './globals.css';
 
 const CHUNK_LOAD_ERROR = /ChunkLoadError|Loading (CSS )?chunk|Failed to load chunk/;
@@ -26,14 +27,15 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
   }, [error]);
 
   return (
-    <html lang="ko">
+    <html lang="ko" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         <title>화면을 불러오지 못했어요 · SHG trip</title>
       </head>
       <body className="antialiased">
-        <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4">
-          <div className="flex w-full max-w-[380px] flex-col items-start text-left">
-            <h1 className="text-[23px] font-extrabold tracking-[-0.02em] text-foreground">
+        <div className="flex min-h-[100dvh] items-center justify-center bg-surface px-5">
+          <div className="flex w-full max-w-[380px] flex-col items-center text-center">
+            <h1 className="text-[clamp(23px,4vw,28px)] font-bold tracking-[-0.02em] text-foreground">
               화면을 불러오지 못했어요
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-muted">

@@ -72,10 +72,10 @@ function travelDelta(legs: LegPreview[]): { minutes: number; km: number | null }
 
 // 가까운 대안은 걷기로 바뀌어 거리는 줄고 시간은 늘 수 있어 둘의 방향을 따로 말한다.
 function deltaText({ minutes, km }: { minutes: number; km: number | null }): string {
-  const time = minutes === 0 ? '이동 시간은 그대로예요'
-    : `이동 시간이 약 ${formatDuration(Math.abs(minutes))} ${minutes > 0 ? '늘어요' : '줄어요'}`;
+  const time = minutes === 0 ? '이동 시간 변동 없음'
+    : `이동 시간 약 ${formatDuration(Math.abs(minutes))} ${minutes > 0 ? '증가' : '감소'}`;
   if (km == null || Math.abs(km) < 0.1) return time;
-  return `${time} · 거리는 ${Math.abs(km).toFixed(1)}km ${km > 0 ? '늘어요' : '줄어요'}`;
+  return `${time} · 거리 ${Math.abs(km).toFixed(1)}km ${km > 0 ? '증가' : '감소'}`;
 }
 
 function LegRow({ label, change, beforeApproximate }: LegPreview) {
@@ -200,18 +200,25 @@ export default function AlternativePreviewDialog({
           aria-modal="true"
           aria-labelledby="alt-preview-title"
           aria-describedby="alt-preview-body"
-          className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col rounded-[10px] border border-card-border bg-card-bg shadow-xl"
+          className="flex max-h-[calc(100dvh-2rem)] min-w-0 w-full max-w-[480px] flex-col overflow-hidden rounded-2xl bg-card-bg shadow-xl [overflow-wrap:anywhere]"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="overflow-y-auto p-5">
-            <h2 id="alt-preview-title" className="text-[17px] font-semibold text-foreground">이 장소로 바꿀까요?</h2>
-            <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
-              <span className="sr-only">지금</span>
-              <span>{from}</span>
-              <ArrowRight size={13} className="shrink-0" aria-hidden="true" />
-              <span className="sr-only">, 바꿀 곳</span>
-              <b className="font-bold text-foreground">{to}</b>
-            </p>
+          <div className="overflow-y-auto p-4 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <h2 id="alt-preview-title" className="text-xl font-bold text-foreground">방문 장소 변경</h2>
+              <span className="text-[13px] font-semibold tabular-nums text-accent">
+                {step.dayNumber}일차{timeRange && ' · ' + timeRange}
+              </span>
+            </div>
+            <dl className="mt-4 grid grid-cols-[3rem_minmax(0,1fr)] items-baseline gap-x-2 gap-y-2 rounded-xl bg-accent-soft px-3 py-4 text-sm sm:px-4">
+              <dt className="text-muted">현재</dt>
+              <dd className="text-text-2">{from}</dd>
+              <dt className="font-semibold text-accent">변경 후</dt>
+              <dd className="text-[17px] font-bold text-foreground">
+                {to}
+                {alternative.place.address && <p className="mt-1 text-[13px] font-normal text-muted">{alternative.place.address}</p>}
+              </dd>
+            </dl>
             {alternative.notes && <p className="mt-1 text-xs text-muted-2">{alternative.notes}</p>}
             {description && (
               <div className="mt-2">
@@ -235,7 +242,7 @@ export default function AlternativePreviewDialog({
             {/* 첫 포커스가 바꾸기 버튼이라 늦게 오는 경고는 알림 영역으로 읽힌다. */}
             <div id="alt-preview-body" aria-live="polite">
             {!preview && !failed && (
-              <p className="mt-4 text-xs text-muted-2 animate-pulse">바꾼 뒤 달라지는 점을 확인하고 있어요…</p>
+              <p className="mt-4 text-xs text-muted-2 animate-pulse">이동 시간과 비용 확인 중…</p>
             )}
             {failed && (
               <p className="mt-4 text-xs text-muted-2">달라지는 점을 불러오지 못했어요. 그래도 바꿀 수는 있어요.</p>
@@ -254,16 +261,17 @@ export default function AlternativePreviewDialog({
                 )}
 
                 {costAfter != null && costBefore != null && costAfter !== costBefore && (
-                  <p className="text-xs text-muted-2 tabular-nums">
+                  <p className="text-sm text-muted tabular-nums">
                     장소 예상 비용 {costBefore.toLocaleString()}원
                     <ArrowRight size={11} className="mx-1 inline align-[-1px]" aria-hidden="true" />
                     <span className="sr-only">, 바꾸면 </span>
                     <b className="font-bold text-text-2">{costAfter.toLocaleString()}원</b>
                   </p>
                 )}
-                {costAfter != null && costBefore == null && (
-                  <p className="text-xs text-muted-2 tabular-nums">
+                {costAfter != null && (costBefore == null || costBefore === costAfter) && (
+                  <p className="text-sm text-muted tabular-nums">
                     장소 예상 비용 <b className="font-bold text-text-2">{costAfter.toLocaleString()}원</b>
+                    {costBefore === costAfter && ' · 변동 없음'}
                   </p>
                 )}
 
@@ -313,7 +321,7 @@ export default function AlternativePreviewDialog({
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-card-border px-5 py-3">
+          <div className="flex shrink-0 justify-end gap-2 px-4 pb-4 pt-1 sm:px-6 sm:pb-5">
             <button
               type="button"
               onClick={onCancel}
@@ -327,7 +335,7 @@ export default function AlternativePreviewDialog({
               type="button"
               onClick={onConfirm}
               disabled={busy || blocked}
-              className="min-h-[44px] rounded-[10px] bg-accent px-4 py-2 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
+              className="min-h-[44px] rounded-[10px] bg-accent px-7 py-2 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover disabled:opacity-50"
             >
               {busy ? '바꾸는 중…' : '바꾸기'}
             </button>
