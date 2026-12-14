@@ -1,0 +1,191 @@
+{
+  "transport": "walk",
+  "summary": "첫날은 교토고쇼에서 니시키시장으로 걸어 내려와 점심을 먹고, 저녁에는 폰토초와 가모가와로 이어가요. 둘째 날에는 니시혼간지에서 호리카와 거리를 따라 북쪽으로 올라가 니조성을 방문합니다.",
+  "recommendedFor": [
+    "시장 간식과 강변 산책을 함께 즐기고 싶은 분",
+    "교토 중심부를 걸어서 둘러보고 싶은 분"
+  ],
+  "lodgingArea": "시조·가와라마치 또는 교토역 주변 (1박)",
+  "days": [
+    {
+      "day": 1,
+      "title": "교토고쇼에서 니시키시장과 폰토초로",
+      "stops": [
+        {
+          "start": "09:45",
+          "end": "11:00",
+          "name": "京都御所",
+          "nameKo": "교토고쇼",
+          "kind": "유적",
+          "address": "京都市上京区京都御苑3 (清所門)",
+          "lat": 35.02486,
+          "lng": 135.76091,
+          "imageUrl": null,
+          "note": "궁내청이 안내하는 세이쇼몬으로 들어가요. 일반 관람은 무료이며 월요일·연말연시 및 궁중 행사 때 휴관할 수 있어요.",
+          "cost": 0,
+          "priceKind": "free",
+          "move": null
+        },
+        {
+          "start": "11:45",
+          "end": "15:30",
+          "name": "錦市場",
+          "nameKo": "니시키시장",
+          "kind": "시장",
+          "address": "京都市中京区 錦小路通",
+          "lat": 35.004956,
+          "lng": 135.76364,
+          "imageUrl": null,
+          "note": "먼저 시장에서 점심과 간식을 사고 주변 데라마치 상점가까지 둘러보세요. 점포별 영업시간이 다르며 산 음식은 가게 앞 지정 공간에서 먹어요.",
+          "cost": 5000,
+          "priceKind": "allowance",
+          "move": {
+            "mode": "WALK",
+            "minutes": 37,
+            "km": 2.7
+          }
+        },
+        {
+          "start": "16:00",
+          "end": "19:30",
+          "name": "先斗町",
+          "nameKo": "폰토초",
+          "kind": "식당",
+          "address": "京都市中京区 先斗町通 (四条 쪽 입구)",
+          "lat": 35.0045,
+          "lng": 135.77068,
+          "imageUrl": null,
+          "note": "가모가와와 시조대교를 먼저 걷고, 저녁은 폰토초에서 먹어요. 예산은 가이세키 코스가 아닌 일반 식사를 기준으로 잡았어요.",
+          "cost": 8000,
+          "priceKind": "allowance",
+          "move": {
+            "mode": "WALK",
+            "minutes": 12,
+            "km": 0.8
+          }
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "title": "니시혼간지에서 니조성까지 호리카와 산책",
+      "stops": [
+        {
+          "start": "09:30",
+          "end": "10:40",
+          "name": "니시혼간지",
+          "kind": "사찰",
+          "address": "京都府京都市下京区堀川通花屋町下ル本願寺門前町60",
+          "lat": 34.992047,
+          "lng": 135.751611,
+          "imageUrl": null,
+          "note": "참배는 무료이며 정문은 05:30~17:00에 열려요. 경내와 전각을 조용히 둘러보세요.",
+          "cost": 0,
+          "priceKind": "free",
+          "move": null
+        },
+        {
+          "start": "11:30",
+          "end": "12:40",
+          "name": "三条会商店街",
+          "nameKo": "산조카이 상점가",
+          "kind": "식당",
+          "address": "京都市中京区 三条通",
+          "lat": 35.00843,
+          "lng": 135.75034,
+          "imageUrl": null,
+          "note": "산조카이 상점가에서 점심을 먹어요. 가게별 휴무와 점심 영업 여부를 확인하세요.",
+          "cost": 4000,
+          "priceKind": "allowance",
+          "move": {
+            "mode": "WALK",
+            "minutes": 30,
+            "km": 2.2
+          }
+        },
+        {
+          "start": "13:00",
+          "end": "15:30",
+          "name": "니조성",
+          "kind": "성",
+          "address": "京都市中京区二条城町541 (동문 기준)",
+          "lat": 35.01362,
+          "lng": 135.74872,
+          "imageUrl": null,
+          "note": "니노마루 궁전까지 보려면 성인 1인 1,300엔이에요. 니조성 입장은 16:00에 마감해요. 궁전만 쉬는 날도 있으니 방문 전에 확인하세요.",
+          "cost": 2600,
+          "priceKind": "admission",
+          "move": {
+            "mode": "WALK",
+            "minutes": 14,
+            "km": 1
+          }
+        },
+        {
+          "start": "16:00",
+          "end": "17:00",
+          "name": "堀川商店街",
+          "nameKo": "호리카와 상점가",
+          "kind": "쇼핑",
+          "address": "上京区",
+          "lat": 35.02117528,
+          "lng": 135.75171006,
+          "imageUrl": null,
+          "note": "호리카와 상점가에서 마지막 산책을 해요. 간식·쇼핑을 할 경우 표시 예산과 별도예요.",
+          "cost": null,
+          "move": {
+            "mode": "WALK",
+            "minutes": 19,
+            "km": 1.3
+          }
+        }
+      ]
+    }
+  ],
+  "tips": [
+    "첫날 교토고쇼에서 니시키시장까지 도보 약 2.7km예요. 오래 걷기 어렵다면 가라스마선으로 이 구간을 줄일 수 있어요.",
+    "교토고쇼가 쉬는 날에는 바깥 교토교엔을 산책해도 좋아요. 니조성은 니노마루 궁전도 여는 날인지 확인하고 예매하세요.",
+    "시장 예산은 식비 기준이며 엔화로 표시했어요. 룸 요금, 숙박세와 교통은 실제 예약과 이용 금액을 따로 확인하세요."
+  ],
+  "faq": [
+    {
+      "q": "니조성 입장료는 얼마인가요?",
+      "a": "성인 기준으로 니조성 입장만 하면 1인 800엔, 니노마루 궁전까지 보면 1,300엔이에요. 혼마루 궁전은 표를 따로 사야 해요."
+    },
+    {
+      "q": "렌터카나 택시가 필요한가요?",
+      "a": "표의 이동 구간은 도보 중심으로 짰어요. 가장 긴 곳은 첫날 교토고쇼에서 니시키시장까지로 약 37분 예상이에요."
+    }
+  ],
+  "reviewedAt": "2026-12-14",
+  "verification": {
+    "currency": "JPY",
+    "budgetNote": "성인 2인 입장료와 표에 적힌 식비 예산이에요. 숙박·숙박세·교통·쇼핑은 별도예요.",
+    "sources": [
+      {
+        "label": "일본 궁내청 교토고쇼 관람 안내",
+        "href": "https://kyoto-gosho.kunaicho.go.jp/en/visit"
+      },
+      {
+        "label": "니시키시장 상점가 운영·이용 안내",
+        "href": "https://www.kyoto-nishiki.or.jp/en/contact/"
+      },
+      {
+        "label": "니시혼간지 참배 안내",
+        "href": "https://www.hongwanji.kyoto/visit/"
+      },
+      {
+        "label": "교토시 니조성 시간·휴관일",
+        "href": "https://nijo-jocastle.city.kyoto.lg.jp/?lang=en"
+      },
+      {
+        "label": "교토시 니조성 티켓",
+        "href": "https://nijo-jocastle.city.kyoto.lg.jp/admission/ticket/?lang=en"
+      },
+      {
+        "label": "OpenStreetMap 길찾기",
+        "href": "https://routing.openstreetmap.de/"
+      }
+    ]
+  }
+}

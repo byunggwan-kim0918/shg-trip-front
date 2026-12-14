@@ -1,0 +1,198 @@
+{
+  "transport": "car",
+  "summary": "첫날에는 올림픽파크에서 강문해변·초당·경포로 이동해 바다와 순두부를 즐겨요. 둘째 날에는 오죽헌을 시작으로 안목커피거리에 들른 뒤 중앙시장과 강릉역으로 이어가는 일정입니다.",
+  "recommendedFor": [
+    "강문과 경포 해변을 걷고 싶은 분",
+    "커피거리, 시장, 강릉역을 묶어 가고 싶은 분"
+  ],
+  "lodgingArea": "강문·경포 해변 주변 (1박)",
+  "days": [
+    {
+      "day": 1,
+      "title": "강문해변에서 초당순두부를 먹고 경포로",
+      "stops": [
+        {
+          "start": "09:45",
+          "end": "10:30",
+          "name": "강릉올림픽파크",
+          "kind": "공원",
+          "address": "수리골길 76",
+          "lat": 37.77734643,
+          "lng": 128.89902592,
+          "imageUrl": null,
+          "note": "올림픽 시설 주변의 야외를 가볍게 걸어요. 경기장 내부 입장은 일정에 넣지 않았어요.",
+          "cost": null,
+          "move": null
+        },
+        {
+          "start": "10:45",
+          "end": "11:45",
+          "name": "강문해변",
+          "kind": "명소",
+          "address": "강원특별자치도 강릉시 창해로 352",
+          "lat": 37.79479754,
+          "lng": 128.91901515,
+          "imageUrl": "https://tong.visitkorea.or.kr/cms/resource/52/4120552_image2_1.jpg",
+          "note": "강문항 쪽에서 바다를 봐요. 바람이 세면 산책 시간을 줄이고 초당으로 먼저 이동해도 돼요.",
+          "cost": 0,
+          "priceKind": "free",
+          "move": {
+            "mode": "CAR",
+            "minutes": 10,
+            "km": 3.6
+          }
+        },
+        {
+          "start": "12:00",
+          "end": "13:35",
+          "name": "초당순두부마을",
+          "kind": "식당",
+          "address": "강릉시 초당순두부길 일대",
+          "lat": 37.78858,
+          "lng": 128.9144,
+          "imageUrl": null,
+          "note": "점심은 순두부나 두부 전골을 골라 먹어요. 주말 대기를 감안해 식사 시간을 여유 있게 잡았어요.",
+          "cost": 32000,
+          "priceKind": "allowance",
+          "move": {
+            "mode": "CAR",
+            "minutes": 6,
+            "km": 1.3
+          }
+        },
+        {
+          "start": "13:50",
+          "end": "16:30",
+          "name": "경포해수욕장",
+          "kind": "명소",
+          "address": "강원특별자치도 강릉시 창해로 514 (안현동)",
+          "lat": 37.80340551,
+          "lng": 128.91021025,
+          "imageUrl": "https://tong.visitkorea.or.kr/cms/resource/25/4075925_image2_1.jpg",
+          "note": "해변은 무료예요. 경포호가 가까워 바람이 강하면 호수 쪽으로 바꿔 걸어요. 수영은 해수욕장 개장 기간을 확인하세요.",
+          "cost": 0,
+          "priceKind": "free",
+          "move": {
+            "mode": "CAR",
+            "minutes": 7,
+            "km": 2
+          }
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "title": "오죽헌, 안목 커피와 중앙시장",
+      "stops": [
+        {
+          "start": "09:30",
+          "end": "11:00",
+          "name": "오죽헌·시립박물관",
+          "kind": "문화시설",
+          "address": "강릉시 율곡로3139번길 24",
+          "lat": 37.77929,
+          "lng": 128.87827,
+          "imageUrl": null,
+          "note": "09:00~18:00, 입장 마감 17:00이에요. 성인 1인 3,000원 기준이며 1월 1일과 설·추석 당일 실내 전시실은 쉬어요.",
+          "cost": 6000,
+          "priceKind": "admission",
+          "move": null
+        },
+        {
+          "start": "11:25",
+          "end": "13:00",
+          "name": "안목해변·커피거리",
+          "kind": "명소",
+          "address": "강원특별자치도 강릉시 창해로14번길 20-1",
+          "lat": 37.77226176,
+          "lng": 128.94827541,
+          "imageUrl": "https://tong.visitkorea.or.kr/cms/resource/58/4075958_image2_1.jpg",
+          "note": "산책은 무료예요. 안목커피거리에서 음료와 가벼운 간식을 먹어요. 차량은 강릉시가 안내하는 공영주차장을 확인하세요.",
+          "cost": 20000,
+          "priceKind": "allowance",
+          "move": {
+            "mode": "CAR",
+            "minutes": 18,
+            "km": 7.8
+          }
+        },
+        {
+          "start": "13:20",
+          "end": "15:40",
+          "name": "강릉중앙시장",
+          "kind": "시장",
+          "address": "강릉시 금성로 21",
+          "lat": 37.75483,
+          "lng": 128.89849,
+          "imageUrl": null,
+          "note": "중앙시장에서 늦은 점심을 먹고, 기차 타기 전에 닭강정을 포장해도 좋아요. 가게마다 영업시간이 달라요.",
+          "cost": 36000,
+          "priceKind": "allowance",
+          "move": {
+            "mode": "CAR",
+            "minutes": 15,
+            "km": 5.8
+          }
+        },
+        {
+          "start": "15:55",
+          "end": "16:25",
+          "name": "강릉역",
+          "kind": "역",
+          "address": "강릉시 용지로 176",
+          "lat": 37.76417,
+          "lng": 128.89905,
+          "imageUrl": null,
+          "note": "기차를 타면 역 도착 후 탑승까지 여유를 남겨 주세요. 렌터카 반납은 별도 시간을 잡는 게 좋아요.",
+          "cost": null,
+          "move": {
+            "mode": "CAR",
+            "minutes": 6,
+            "km": 1.6
+          }
+        }
+      ]
+    }
+  ],
+  "tips": [
+    "첫날 강문·초당·경포는 가까운 권역이라 주말에는 차를 한 번 세우고 일부를 걸어도 좋아요.",
+    "둘째 날은 안목에서 중앙시장에 들른 뒤 강릉역으로 가요.",
+    "비바람이 강하면 강문이나 경포 체류를 줄이고 오죽헌·시립박물관과 중앙시장에 시간을 더 쓰세요."
+  ],
+  "faq": [
+    {
+      "q": "해변에 입장료가 있나요?",
+      "a": "강문·경포·안목은 해변 산책 자체가 무료예요. 음식과 주차, 체험은 선택에 따라 달라져요."
+    },
+    {
+      "q": "돌아가는 기차는 몇 시가 좋나요?",
+      "a": "강릉역 도착 목표는 15:55예요. 주말 정체와 차량 반납이 있다면 출발 시각을 더 늦게 잡으세요."
+    }
+  ],
+  "reviewedAt": "2026-12-14",
+  "verification": {
+    "budgetNote": "성인 2인 오죽헌 입장료와 표에 적힌 식비 예산을 합산했어요. 숙박·렌터카·주차·기차표는 별도예요.",
+    "sources": [
+      {
+        "label": "한국관광공사 강릉 해변·커피거리 안내",
+        "href": "https://access.visitkorea.or.kr/cos/detail.do?cotId=00de5c9d-9552-4475-9130-80b37ec62ffc"
+      },
+      {
+        "label": "강릉시 공영주차장 정보",
+        "href": "https://its.gn.go.kr/parking/ParkingInfo"
+      },
+      {
+        "label": "한국관광공사 오죽헌 운영·입장료",
+        "href": "https://korean.visitkorea.or.kr/detail/rem_detail.do?cotid=0a631d3b-86e0-45ab-b2ac-0364c6eb976a"
+      },
+      {
+        "label": "한국관광공사 강릉중앙시장",
+        "href": "https://english.visitkorea.or.kr/svc/contents/contentsView.do?vcontsId=66096"
+      },
+      {
+        "label": "OpenStreetMap 길찾기",
+        "href": "https://routing.openstreetmap.de/"
+      }
+    ]
+  }
+}
