@@ -1,0 +1,227 @@
+{
+  "transport": "car",
+  "summary": "첫날은 일광에서 시작해 청사포에서 점심, 해운대에서 산책, 광안리에서 야경을 봐요. 둘째 날은 영도의 국립해양박물관과 태종대를 한 번에 보고 부산역에서 마무리합니다.",
+  "recommendedFor": [
+    "바다 산책과 광안대교 야경을 즐기고 싶은 분",
+    "렌터카로 해운대·영도 권역을 나눠 보고 싶은 분"
+  ],
+  "lodgingArea": "해운대권 (1박). 둘째 날 해운대역 인근에서 출발해요.",
+  "days": [
+    {
+      "day": 1,
+      "title": "일광에서 청사포·해운대, 광안리 야경까지",
+      "stops": [
+        {
+          "start": "09:00",
+          "end": "09:15",
+          "name": "신해운대역",
+          "kind": "역",
+          "address": "장산로 427",
+          "lat": 35.18176121,
+          "lng": 129.17679613,
+          "imageUrl": null,
+          "note": "동해선 신해운대역에서 만나 출발해요. 차량 인수는 이 일정 전에 마치세요.",
+          "cost": null,
+          "move": null
+        },
+        {
+          "start": "09:40",
+          "end": "10:40",
+          "name": "일광해수욕장",
+          "kind": "명소",
+          "address": "부산광역시 기장군 일광읍 삼성리",
+          "lat": 35.2598,
+          "lng": 129.234,
+          "imageUrl": "https://tong.visitkorea.or.kr/cms/resource/94/3495494_image2_1.jpg",
+          "note": "바닷가 산책은 무료예요. 해수욕은 피서철 개장과 당일 기상 상황에 따라 가능해요.",
+          "cost": 0,
+          "priceKind": "free",
+          "move": {
+            "mode": "CAR",
+            "minutes": 22,
+            "km": 13.2
+          }
+        },
+        {
+          "start": "11:15",
+          "end": "13:10",
+          "name": "청사포",
+          "kind": "식당",
+          "address": "부산 해운대구 청사포로 일대",
+          "lat": 35.16167,
+          "lng": 129.19403,
+          "imageUrl": null,
+          "note": "항구 산책 뒤 식사를 해요. 조개구이나 회는 가게·세트에 따라 달라지므로 식비는 2인 기준 예산으로 잡았어요. 다릿돌전망대는 기상에 따라 입장이 제한돼요.",
+          "cost": 60000,
+          "priceKind": "allowance",
+          "move": {
+            "mode": "CAR",
+            "minutes": 25,
+            "km": 14.3
+          }
+        },
+        {
+          "start": "13:35",
+          "end": "16:40",
+          "name": "해운대해수욕장",
+          "kind": "명소",
+          "address": "부산광역시 해운대구 해운대해변로 264",
+          "lat": 35.15908402,
+          "lng": 129.16027856,
+          "imageUrl": "https://tong.visitkorea.or.kr/cms/resource/47/4105447_image2_1.jpg",
+          "note": "해변 산책은 무료예요. 차를 한 곳에 두고 모래사장과 주변 거리를 같이 걸으면 주차를 반복하지 않아도 돼요.",
+          "cost": 0,
+          "priceKind": "free",
+          "move": {
+            "mode": "CAR",
+            "minutes": 13,
+            "km": 4.1
+          }
+        },
+        {
+          "start": "17:10",
+          "end": "20:00",
+          "name": "광안리해수욕장",
+          "kind": "해변",
+          "address": "부산 수영구 광안해변로 일대",
+          "lat": 35.15317,
+          "lng": 129.11861,
+          "imageUrl": null,
+          "note": "저녁을 먹고 해변에서 광안대교 불빛을 봐요. 여름에는 일몰이 늦으니 야경까지 보려면 머무는 시간을 늘려요.",
+          "cost": 50000,
+          "priceKind": "allowance",
+          "move": {
+            "mode": "CAR",
+            "minutes": 15,
+            "km": 4.6
+          }
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "title": "영도 국립해양박물관과 태종대, 부산역",
+      "stops": [
+        {
+          "start": "09:30",
+          "end": "09:45",
+          "name": "해운대역",
+          "kind": "역",
+          "address": "해운대로 지하 626",
+          "lat": 35.16360835,
+          "lng": 129.15884614,
+          "imageUrl": null,
+          "note": "해운대역 주변에서 짐을 싣고 출발해요. 숙소에서 만날 경우 출발 시간에 맞춰 주세요.",
+          "cost": null,
+          "move": null
+        },
+        {
+          "start": "10:30",
+          "end": "12:15",
+          "name": "국립해양박물관",
+          "kind": "문화시설",
+          "address": "부산광역시 영도구 해양로301번길 45",
+          "lat": 35.0788,
+          "lng": 129.08,
+          "imageUrl": "https://tong.visitkorea.or.kr/cms/resource/50/4111450_image2_1.jpg",
+          "note": "일반 전시는 무료예요. 월요일은 휴관하며 월요일이 공휴일이면 다음 첫 평일이 휴관일이에요. 유료 특별전과 4D는 별도예요.",
+          "cost": 0,
+          "priceKind": "free",
+          "move": {
+            "mode": "CAR",
+            "minutes": 35,
+            "km": 18.8
+          }
+        },
+        {
+          "start": "12:45",
+          "end": "16:00",
+          "name": "태종대",
+          "kind": "명소",
+          "address": "부산광역시 영도구 전망로 24 (동삼동)",
+          "lat": 35.05969492,
+          "lng": 129.07980569,
+          "imageUrl": "https://tong.visitkorea.or.kr/cms/resource/83/3506383_image2_1.jpg",
+          "note": "정문 입구 쪽에서 점심을 먹고 산책해요. 공원 입장은 무료예요. 순환도로는 경사가 있으며 다누비열차 대신 운행 중인 순환버스는 운영일과 날씨를 확인하세요.",
+          "cost": 35000,
+          "priceKind": "allowance",
+          "move": {
+            "mode": "CAR",
+            "minutes": 12,
+            "km": 3.4
+          }
+        },
+        {
+          "start": "16:40",
+          "end": "17:10",
+          "name": "부산역",
+          "kind": "역",
+          "address": "부산 동구 중앙대로 206",
+          "lat": 35.1152,
+          "lng": 129.0403,
+          "imageUrl": null,
+          "note": "부산역에서 렌터카 반납 장소와 기차 출발 시간을 확인해요. 주말에는 도로 정체와 반납 시간을 더 잡는 편이 좋아요.",
+          "cost": null,
+          "move": {
+            "mode": "CAR",
+            "minutes": 28,
+            "km": 10.8
+          }
+        }
+      ]
+    }
+  ],
+  "tips": [
+    "첫날은 동쪽 해변을 보고 서쪽으로 이동해요. 해운대에서 영도까지 갔다가 숙소로 돌아오는 이동을 없앴어요.",
+    "둘째 날 박물관 휴관일이면 태종대만 방문하고 부산역으로 일찍 이동해도 돼요.",
+    "다누비열차 운행 재개 여부와 대체 순환버스 운영은 출발일에 공지로 확인하세요. 둘째 날은 도보 산책만 해도 되는 흐름으로 짰어요."
+  ],
+  "faq": [
+    {
+      "q": "태종대는 첫날에도 갈 수 있나요?",
+      "a": "해운대에서 영도까지 왕복하지 않도록 둘째 날에 박물관과 묶었어요. 둘째 날은 태종대에서 부산역으로 바로 이동합니다."
+    },
+    {
+      "q": "광안리 야경에 입장료가 있나요?",
+      "a": "해변 산책은 무료예요. 식사, 주차, 별도 체험은 선택한 곳에 따라 추가돼요."
+    }
+  ],
+  "reviewedAt": "2026-12-14",
+  "verification": {
+    "budgetNote": "2인 식비 계획액이에요. 일반 관람 기준이며 숙박·렌터카·유류비·통행료·주차·유료 체험은 별도예요.",
+    "sources": [
+      {
+        "label": "비짓부산 일광해수욕장",
+        "href": "https://www.visitbusan.net/index.do?lang_cd=ko&menuCd=DOM_000000201001001000&uc_seq=265"
+      },
+      {
+        "label": "비짓부산 청사포 다릿돌전망대",
+        "href": "https://www.visitbusan.net/index.do?menuCd=DOM_000000201013001000&uc_seq=282"
+      },
+      {
+        "label": "비짓부산 해운대·청사포 해안길",
+        "href": "https://www.visitbusan.net/index.do?contentsSid=22&lang_cd=ko&uc_seq=512"
+      },
+      {
+        "label": "비짓부산 해운대·광안리",
+        "href": "https://www.visitbusan.net/index.do?lang_cd=ko&menuCd=DOM_000000201013001000&uc_seq=429"
+      },
+      {
+        "label": "국립해양박물관 운영 안내",
+        "href": "https://www.mmk.or.kr//"
+      },
+      {
+        "label": "부산시 태종대유원지",
+        "href": "https://www.busan.go.kr/geopark/taejongdae"
+      },
+      {
+        "label": "부산시관광협회 태종대 순환버스 공지",
+        "href": "https://bta.or.kr/noticeDetail?keyword=&no=1637&page=1&st="
+      },
+      {
+        "label": "OpenStreetMap 길찾기",
+        "href": "https://routing.openstreetmap.de/"
+      }
+    ]
+  }
+}

@@ -1,0 +1,253 @@
+{
+  "transport": "car",
+  "summary": "첫날에는 첨성대·국립경주박물관·황리단길을 걸어보고 동궁과 월지 야경으로 마무리해요. 둘째 날에는 석굴암과 불국사를 연달아 보고, 마지막 날은 보문호와 경주타워를 둘러보는 2박 3일 일정입니다.",
+  "recommendedFor": [
+    "동궁과 월지 야경을 찍으려는 여행자",
+    "시내는 걷고 토함산은 차로 둘러보고 싶은 분"
+  ],
+  "lodgingArea": "첫날 야경 후 돌아가기 쉬운 시내 또는 보문권 (2박)",
+  "days": [
+    {
+      "day": 1,
+      "title": "첨성대·박물관과 동궁과 월지 야경",
+      "stops": [
+        {
+          "start": "09:00",
+          "end": "09:55",
+          "name": "경주 첨성대",
+          "kind": "명소",
+          "address": "경상북도 경주시 첨성로 140-25",
+          "lat": 35.83433034,
+          "lng": 129.21853454,
+          "imageUrl": "https://tong.visitkorea.or.kr/cms/resource/35/4097535_image2_1.JPG",
+          "note": "첨성대 주변은 무료로 걸을 수 있어요. 오전에 먼저 보고 박물관 개관 시간에 맞춰 이동해요.",
+          "cost": 0,
+          "priceKind": "free",
+          "move": null
+        },
+        {
+          "start": "10:20",
+          "end": "11:55",
+          "name": "국립경주박물관",
+          "kind": "문화시설",
+          "address": "경상북도 경주시 일정로 186",
+          "lat": 35.8304797,
+          "lng": 129.22837038,
+          "imageUrl": "https://tong.visitkorea.or.kr/cms/resource/06/4097506_image2_1.JPG",
+          "note": "상설 전시는 무료예요. 10:00에 열고 일반 관람은 18:00 종료, 입장 마감은 17:30이에요. 정기 휴관·휴실일과 유료 특별전은 공식 안내를 확인하세요.",
+          "cost": 0,
+          "priceKind": "free",
+          "move": {
+            "mode": "WALK",
+            "minutes": 17,
+            "km": 1.3
+          }
+        },
+        {
+          "start": "12:30",
+          "end": "15:00",
+          "name": "황리단길",
+          "kind": "식당",
+          "address": "경주시 포석로 일대",
+          "lat": 35.8359,
+          "lng": 129.2113,
+          "imageUrl": null,
+          "note": "점심과 카페를 한 권역에서 해결해요. 식비는 점심과 음료를 합친 2인 예산이에요.",
+          "cost": 44000,
+          "priceKind": "allowance",
+          "move": {
+            "mode": "WALK",
+            "minutes": 28,
+            "km": 2.1
+          }
+        },
+        {
+          "start": "15:20",
+          "end": "17:25",
+          "name": "대릉원",
+          "kind": "유적",
+          "address": "경주시 계림로 9 일대",
+          "lat": 35.8382,
+          "lng": 129.2151,
+          "imageUrl": null,
+          "note": "대릉원 산책은 무료예요. 천마총 내부를 보려면 현장에서 별도로 결제해요.",
+          "cost": 0,
+          "priceKind": "free",
+          "move": {
+            "mode": "WALK",
+            "minutes": 13,
+            "km": 0.9
+          }
+        },
+        {
+          "start": "18:00",
+          "end": "20:30",
+          "name": "경주 동궁과 월지 (慶州 東宮과 月池)",
+          "kind": "유적",
+          "address": "원화로 102",
+          "lat": 35.83341285,
+          "lng": 129.22679436,
+          "imageUrl": null,
+          "note": "성인 1인 3,000원, 22:00 종료, 매표 마감은 21:30이에요. 여름에는 해가 늦게 지므로 야경만 찍을 거라면 뒤쪽 시간에 입장하세요.",
+          "cost": 6000,
+          "priceKind": "admission",
+          "move": {
+            "mode": "WALK",
+            "minutes": 18,
+            "km": 1.3
+          }
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "title": "석굴암에서 불국사로, 토함산 한 권역",
+      "stops": [
+        {
+          "start": "09:30",
+          "end": "10:55",
+          "name": "경주 석굴암 [유네스코 세계유산]",
+          "kind": "명소",
+          "address": "경주시 진현동 973-18 (석굴암 공영주차장)",
+          "lat": 35.790975,
+          "lng": 129.34974,
+          "imageUrl": "https://tong.visitkorea.or.kr/cms/resource/69/3581269_image2_1.jpg",
+          "note": "공영주차장부터 왕복 도보를 포함한 시간이에요. 무료 관람이고 주차는 별도예요. 계단과 보행 구간을 감안해 여유 있게 둘러보세요.",
+          "cost": 0,
+          "priceKind": "free",
+          "move": null
+        },
+        {
+          "start": "11:25",
+          "end": "12:40",
+          "name": "경주 불국사 [유네스코 세계유산]",
+          "kind": "명소",
+          "address": "경주시 불국로 385 일대 (불국사 주차장 기준)",
+          "lat": 35.789617,
+          "lng": 129.331199,
+          "imageUrl": "https://tong.visitkorea.or.kr/cms/resource/70/3506170_image2_1.jpg",
+          "note": "관람은 무료이며 별도 주차비가 있어요. 입장 마감은 11~1월 17:00, 2·10월 17:30, 3~9월 18:00이에요. 표의 이동은 양쪽 주차장 기준이에요.",
+          "cost": 0,
+          "priceKind": "free",
+          "move": {
+            "mode": "CAR",
+            "minutes": 18,
+            "km": 7.8
+          }
+        },
+        {
+          "start": "13:00",
+          "end": "14:15",
+          "name": "불국사 앞 식당가",
+          "kind": "식당",
+          "address": "경주시 불국신택지7길 일대",
+          "lat": 35.78525,
+          "lng": 129.32823,
+          "imageUrl": null,
+          "note": "절 앞 식당가에서 점심을 먹고 마무리해요. 식비는 일행 기준으로 잡은 금액이며 실제 메뉴 가격은 가게마다 달라요.",
+          "cost": 32000,
+          "priceKind": "allowance",
+          "move": {
+            "mode": "WALK",
+            "minutes": 12,
+            "km": 0.8
+          }
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "title": "경주타워와 보문호 가볍게 산책",
+      "stops": [
+        {
+          "start": "10:15",
+          "end": "11:45",
+          "name": "경주타워",
+          "kind": "전망대",
+          "address": "경감로 614",
+          "lat": 35.8319152,
+          "lng": 129.28932979,
+          "imageUrl": null,
+          "note": "경주타워 운영시간은 10:00~18:00으로 안내돼요. 타워 이용료는 공원에 문의해야 해 이 예산에서 제외했어요. 무료 주차장이 있어요.",
+          "cost": null,
+          "move": null
+        },
+        {
+          "start": "12:00",
+          "end": "14:00",
+          "name": "보문호 호반 산책로",
+          "kind": "산책",
+          "address": "경주시 보문로 484-7 인근",
+          "lat": 35.84131,
+          "lng": 129.28583,
+          "imageUrl": null,
+          "note": "보문호 전체를 한 바퀴 돌기보다 호반1교 인근 산책로를 걷고 보문권에서 점심을 먹어요. 밥값은 2인 기준 예산이에요.",
+          "cost": 32000,
+          "priceKind": "allowance",
+          "move": {
+            "mode": "CAR",
+            "minutes": 6,
+            "km": 1.7
+          }
+        }
+      ]
+    }
+  ],
+  "tips": [
+    "첫날 시내는 약 5.6km 도보 일정이에요. 큰 짐은 보관하고 박물관에서 황리단길까지 걷기 힘들면 이 구간만 택시를 타도 돼요.",
+    "둘째 날 주차장 사이 차량 이동은 약 7.8km예요. 경로 검색 기준 16분가량이고, 표에는 산길 여유를 넣었어요.",
+    "마지막 날 경주타워 운영과 별도 요금을 확인하고, 이용이 어려우면 보문호 산책부터 시작하세요."
+  ],
+  "faq": [
+    {
+      "q": "동궁과 월지는 몇 시에 가면 좋나요?",
+      "a": "계절마다 일몰이 달라요. 일정은 20:30까지 열어 두었으니 야경이 목적이면 방문일 일몰을 보고 입장 시각을 늦춰도 돼요."
+    },
+    {
+      "q": "코스 금액은 여행 전체 예산인가요?",
+      "a": "표에 있는 입장료와 식비 예산의 합계예요. 숙박·렌터카·유류비·주차·타워 이용료와 표에 없는 식사는 별도예요."
+    }
+  ],
+  "reviewedAt": "2026-12-14",
+  "verification": {
+    "budgetNote": "성인 2인 입장료와 표에 적힌 식비 예산을 합산했어요. 숙박·차량·주차·타워 요금과 기타 식사는 별도예요.",
+    "sources": [
+      {
+        "label": "국립경주박물관 관람 안내",
+        "href": "https://gyeongju.museum.go.kr/kor/html/sub01/0101.html"
+      },
+      {
+        "label": "경주시 대릉원 관람 안내",
+        "href": "https://search.gyeongju.go.kr/tour/page.do?cmd=2&con_uid=155&mnu_uid=4715"
+      },
+      {
+        "label": "경주시 관광지 입장료",
+        "href": "https://www.gyeongju.go.kr/tour/page.do?mnu_uid=4838"
+      },
+      {
+        "label": "경주시 동궁과 월지 관람 안내",
+        "href": "https://www.gyeongju.go.kr/tour/page.do?area_uid=50&cmd=2&mnu_uid=4716"
+      },
+      {
+        "label": "경주시 석굴암 관람 안내",
+        "href": "https://www.gyeongju.go.kr/tour/page.do?area_uid=80&cmd=2&code_uid=1015&mnu_uid=4717&pageNo=1"
+      },
+      {
+        "label": "불국사 입장시간·주차 요금",
+        "href": "https://www.bulguksa.or.kr/bbs/content.php?co_id=application"
+      },
+      {
+        "label": "경주시 경주타워 운영 안내",
+        "href": "https://www.gyeongju.go.kr/tour/page.do?area_uid=40&cmd=2&code_uid=1011&mnu_uid=4715"
+      },
+      {
+        "label": "경주시 보문호 산책로",
+        "href": "https://www.gyeongju.go.kr/tour_bak/page.do?mnu_uid=2537"
+      },
+      {
+        "label": "OpenStreetMap 길찾기",
+        "href": "https://routing.openstreetmap.de/"
+      }
+    ]
+  }
+}

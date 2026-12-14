@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { CuratedTrip } from './types';
+import type { CuratedTrip, CuratedTripDetail } from './types';
 
 const CONTENT_DIR = path.join(process.cwd(), 'content', 'trips');
+const DETAIL_DIR = path.join(process.cwd(), 'content', 'trip-details');
 
 export const SITE_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://myshgtrip.com';
 
@@ -26,8 +27,16 @@ export function getTripsByRegion(region: string): CuratedTrip[] {
   return getAllTrips().filter((t) => t.region === region);
 }
 
-export function getTrip(region: string, slug: string): CuratedTrip | undefined {
-  return getAllTrips().find((t) => t.region === region && t.slug === slug);
+export function getTripDetail(region: string, slug: string): CuratedTrip | undefined {
+  const trip = getAllTrips().find((t) => t.region === region && t.slug === slug);
+  if (!trip) return undefined;
+
+  const detailPath = path.join(DETAIL_DIR, trip.region, `${trip.slug}.json`);
+  if (!fs.existsSync(detailPath)) return trip;
+
+  // 홈과 도시 목록은 원본 코스의 표시값을 그대로 사용한다.
+  const detail = JSON.parse(fs.readFileSync(detailPath, 'utf8')) as CuratedTripDetail;
+  return { ...trip, ...detail };
 }
 
 export function periodLabel(nights: number): string {
@@ -39,6 +48,6 @@ export function tripStats(trip: CuratedTrip) {
   const km = stops.reduce((sum, s) => sum + (s.move?.km ?? 0), 0);
   const cost = stops.reduce((sum, s) => sum + (s.cost ?? 0), 0);
   const hasUnknownLeg = trip.days.some((day) => day.stops.slice(1).some((stop) => !stop.move));
-  const needsReview = ['seoul', 'busan'].includes(trip.region);
+  const needsReview = !trip.verification && ['seoul', 'busan'].includes(trip.region);
   return { stopCount: stops.length, totalKm: Math.round(km), totalCost: cost, hasUnknownLeg, needsReview };
 }

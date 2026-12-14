@@ -9,7 +9,7 @@ import TripMap from '@/components/trips/TripMap';
 import StartTripButton from '@/components/trips/StartTripButton';
 import {
   getAllTrips,
-  getTrip,
+  getTripDetail,
   getTripsByRegion,
   periodLabel,
   tripStats,
@@ -39,7 +39,7 @@ function describe(trip: CuratedTrip, regionName: string): string {
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { region, slug } = await params;
-  const trip = getTrip(region, slug);
+  const trip = getTripDetail(region, slug);
   const info = getRegion(region);
   if (!trip || !info) return {};
   const title = `${trip.title} | 하루별 동선·시간·예산 - SHG trip`;
@@ -78,15 +78,15 @@ function kindIcon(kind: string) {
 
 const httpsImage = (url: string | null) => (url ? url.replace(/^http:\/\//, 'https://') : null);
 
-const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
-
 export default async function TripPage({ params }: { params: Params }) {
   const { region, slug } = await params;
-  const trip = getTrip(region, slug);
+  const trip = getTripDetail(region, slug);
   const info = getRegion(region);
   if (!trip || !info) notFound();
 
   const { stopCount, totalKm, totalCost, hasUnknownLeg, needsReview } = tripStats(trip);
+  const { verification } = trip;
+  const price = (amount: number) => `${amount.toLocaleString('ko-KR')}${verification?.currency === 'JPY' ? '엔' : '원'}`;
   const period = periodLabel(trip.nights);
   const siblings = getTripsByRegion(region).filter((t) => t.slug !== slug);
   const url = `${SITE_URL}/trips/${region}/${slug}`;
@@ -170,7 +170,7 @@ export default async function TripPage({ params }: { params: Params }) {
             hasUnknownLeg || needsReview
               ? { icon: Route, label: '방문', value: `${stopCount}곳` }
               : { icon: Route, label: '총 이동', value: `${totalKm}km · ${stopCount}곳` },
-            { icon: Wallet, label: hasUnknownLeg || needsReview ? `표시된 장소 비용 (${trip.partySize}인)` : `예상 비용 (${trip.partySize}인)`, value: won(totalCost) },
+            { icon: Wallet, label: verification || hasUnknownLeg || needsReview ? `표시된 장소 비용 (${trip.partySize}인)` : `예상 비용 (${trip.partySize}인)`, value: price(totalCost) },
           ].map(({ icon: Icon, label, value }) => (
             <div key={label} className="bg-card-bg px-4 py-3.5">
               <dt className="flex items-center gap-1.5 text-xs font-semibold text-muted">
@@ -180,6 +180,11 @@ export default async function TripPage({ params }: { params: Params }) {
             </div>
           ))}
         </dl>
+        {verification && (
+          <p className="mt-3 text-sm leading-relaxed text-muted">
+            {verification.budgetNote}{' '}<a href="#course-sources" className="underline underline-offset-4">검수 출처</a>
+          </p>
+        )}
 
         <section className="mt-6 rounded-2xl border border-card-border bg-card-bg p-5">
           <h2 className="text-sm font-extrabold text-foreground">이런 분께 추천해요</h2>
@@ -200,6 +205,7 @@ export default async function TripPage({ params }: { params: Params }) {
         <section className="mt-8">
           <h2 className="sr-only">일정 지도</h2>
           <TripMap days={trip.days} />
+          {verification && <p className="mt-2 text-xs text-muted">지도는 방문 순서를 보여줘요. 이동거리와 시간은 아래 일정에서 확인하세요.</p>}
         </section>
 
         {trip.days.map((d) => {
@@ -245,9 +251,11 @@ export default async function TripPage({ params }: { params: Params }) {
                           <p className="mt-1 max-w-[560px] text-[13px] leading-[1.55] text-text-2">{s.note}</p>
                           <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-2">
                             <span className="tabular-nums">{times[i].start} - {times[i].end}</span>
+                            {s.priceKind === 'free' && <span>무료 관람</span>}
                             {s.cost != null && s.cost > 0 && (
                               <span className="tabular-nums">
-                                예상 <b className="font-bold text-text-2">{won(s.cost)}</b>
+                                {s.priceKind === 'admission' ? '입장료' : s.priceKind === 'allowance' ? '식비 예산' : '예상'}{' '}
+                                <b className="font-bold text-text-2">{price(s.cost)}</b>
                               </span>
                             )}
                             {s.address && (
@@ -304,6 +312,20 @@ export default async function TripPage({ params }: { params: Params }) {
             ))}
           </div>
         </section>
+
+        {verification && (
+          <section id="course-sources" className="mt-12 scroll-mt-24 rounded-2xl border border-card-border bg-card-bg p-5">
+            <h2 className="text-[18px] font-extrabold text-foreground">시간·요금·동선 확인 출처</h2>
+            <p className="mt-2 text-sm text-muted">
+              {trip.reviewedAt} 기준. 지도 경로의 이동시간은 예상치이며, 주차·대기·교통 상황에 따라 달라질 수 있어요.
+            </p>
+            <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+              {verification.sources.map(({ label, href }) => (
+                <li key={href}><a href={href} className="text-accent-weak-fg underline underline-offset-4">{label}</a></li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {siblings.length > 0 && (
           <section className="mt-12">

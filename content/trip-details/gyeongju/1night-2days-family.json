@@ -1,0 +1,185 @@
+{
+  "transport": "car",
+  "summary": "첫날에는 대릉원·황리단길·첨성대를 걸은 뒤 국립경주박물관을 이른 오후에 관람해요. 둘째 날은 석굴암과 불국사를 바로 이어 보고 절 앞 식당가에서 점심을 먹으며 마무리하는 4인 가족 일정입니다.",
+  "recommendedFor": [
+    "아이와 신라 유적과 박물관을 보려는 가족",
+    "둘째 날 자동차 이동을 줄이고 싶은 분"
+  ],
+  "lodgingArea": "토함산 쪽으로 출발하기 편한 경주 시내 또는 보문권 (1박)",
+  "days": [
+    {
+      "day": 1,
+      "title": "대릉원·첨성대와 국립경주박물관",
+      "stops": [
+        {
+          "start": "10:00",
+          "end": "11:10",
+          "name": "대릉원",
+          "kind": "유적",
+          "address": "경주시 계림로 9 일대",
+          "lat": 35.8382,
+          "lng": 129.2151,
+          "imageUrl": null,
+          "note": "고분 사이 평탄한 길을 따라 걸어요. 대릉원 입장은 무료이며 천마총 내부는 선택 유료 관람이에요.",
+          "cost": 0,
+          "priceKind": "free",
+          "move": null
+        },
+        {
+          "start": "11:30",
+          "end": "12:50",
+          "name": "황리단길",
+          "kind": "식당",
+          "address": "경주시 포석로 일대",
+          "lat": 35.8359,
+          "lng": 129.2113,
+          "imageUrl": null,
+          "note": "황리단길에서 점심을 먹고 쉬어 가요. 주말에는 대기가 생길 수 있어요. 금액은 식당 메뉴를 확정하기 전 4인 예산이에요.",
+          "cost": 56000,
+          "priceKind": "allowance",
+          "move": {
+            "mode": "WALK",
+            "minutes": 13,
+            "km": 0.9
+          }
+        },
+        {
+          "start": "13:10",
+          "end": "13:55",
+          "name": "경주 첨성대",
+          "kind": "명소",
+          "address": "경상북도 경주시 첨성로 140-25",
+          "lat": 35.83433034,
+          "lng": 129.21853454,
+          "imageUrl": "https://tong.visitkorea.or.kr/cms/resource/35/4097535_image2_1.JPG",
+          "note": "첨성대 앞에서 신라 시대 천문 관측 이야기를 나눠 보세요.",
+          "cost": 0,
+          "priceKind": "free",
+          "move": {
+            "mode": "WALK",
+            "minutes": 11,
+            "km": 0.8
+          }
+        },
+        {
+          "start": "14:20",
+          "end": "16:30",
+          "name": "국립경주박물관",
+          "kind": "문화시설",
+          "address": "경상북도 경주시 일정로 186",
+          "lat": 35.8304797,
+          "lng": 129.22837038,
+          "imageUrl": "https://tong.visitkorea.or.kr/cms/resource/06/4097506_image2_1.JPG",
+          "note": "상설 전시는 무료예요. 10:00에 열고 일반 관람은 18:00 종료, 입장 마감은 17:30이에요. 정기 휴관·휴실일과 유료 특별전은 공식 안내를 확인하세요. 어린이박물관을 함께 보려면 별도 이용 방법을 확인하세요.",
+          "cost": 0,
+          "priceKind": "free",
+          "move": {
+            "mode": "WALK",
+            "minutes": 17,
+            "km": 1.3
+          }
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "title": "석굴암에서 불국사로, 토함산 한 권역",
+      "stops": [
+        {
+          "start": "09:30",
+          "end": "10:55",
+          "name": "경주 석굴암 [유네스코 세계유산]",
+          "kind": "명소",
+          "address": "경주시 진현동 973-18 (석굴암 공영주차장)",
+          "lat": 35.790975,
+          "lng": 129.34974,
+          "imageUrl": "https://tong.visitkorea.or.kr/cms/resource/69/3581269_image2_1.jpg",
+          "note": "공영주차장부터 왕복 도보를 포함한 시간이에요. 무료 관람이고 주차는 별도예요. 계단과 보행 구간을 감안해 여유 있게 둘러보세요.",
+          "cost": 0,
+          "priceKind": "free",
+          "move": null
+        },
+        {
+          "start": "11:25",
+          "end": "12:40",
+          "name": "경주 불국사 [유네스코 세계유산]",
+          "kind": "명소",
+          "address": "경주시 불국로 385 일대 (불국사 주차장 기준)",
+          "lat": 35.789617,
+          "lng": 129.331199,
+          "imageUrl": "https://tong.visitkorea.or.kr/cms/resource/70/3506170_image2_1.jpg",
+          "note": "관람은 무료이며 별도 주차비가 있어요. 입장 마감은 11~1월 17:00, 2·10월 17:30, 3~9월 18:00이에요. 표의 이동은 양쪽 주차장 기준이에요.",
+          "cost": 0,
+          "priceKind": "free",
+          "move": {
+            "mode": "CAR",
+            "minutes": 18,
+            "km": 7.8
+          }
+        },
+        {
+          "start": "13:00",
+          "end": "14:15",
+          "name": "불국사 앞 식당가",
+          "kind": "식당",
+          "address": "경주시 불국신택지7길 일대",
+          "lat": 35.78525,
+          "lng": 129.32823,
+          "imageUrl": null,
+          "note": "절 앞 식당가에서 점심을 먹고 마무리해요. 식비는 일행 기준으로 잡은 금액이며 실제 메뉴 가격은 가게마다 달라요.",
+          "cost": 56000,
+          "priceKind": "allowance",
+          "move": {
+            "mode": "WALK",
+            "minutes": 12,
+            "km": 0.8
+          }
+        }
+      ]
+    }
+  ],
+  "tips": [
+    "첫날에는 차를 한 곳에 두고 약 3km를 나눠 걸어요. 박물관에서 출발지로 돌아가는 이동은 표에 포함하지 않았어요.",
+    "석굴암 쪽은 주차장에서 걸어야 하고 계단이 있어요. 걷기 어려운 가족은 불국사부터 시작해도 점심 동선이 자연스러워요."
+  ],
+  "faq": [
+    {
+      "q": "박물관은 몇 시에 들어가나요?",
+      "a": "첫날 오후 2시 20분을 권해요. 일반 입장 마감인 오후 5시 30분보다 여유가 있고, 특별전이나 어린이박물관도 따로 계획하기 좋아요."
+    },
+    {
+      "q": "석굴암과 불국사를 보려면 입장권이 필요한가요?",
+      "a": "두 곳 모두 관람료는 무료예요. 주차료는 별도이고, 입장 가능 시간은 계절에 따라 달라져요."
+    }
+  ],
+  "reviewedAt": "2026-12-14",
+  "verification": {
+    "budgetNote": "4인 기준 표에 적힌 식비 예산이에요. 무료 상설 관람 기준이며 숙박·차량·주차·천마총·유료 특별전은 별도예요.",
+    "sources": [
+      {
+        "label": "국립경주박물관 관람 안내",
+        "href": "https://gyeongju.museum.go.kr/kor/html/sub01/0101.html"
+      },
+      {
+        "label": "경주시 대릉원 관람 안내",
+        "href": "https://search.gyeongju.go.kr/tour/page.do?cmd=2&con_uid=155&mnu_uid=4715"
+      },
+      {
+        "label": "경주시 관광지 입장료",
+        "href": "https://www.gyeongju.go.kr/tour/page.do?mnu_uid=4838"
+      },
+      {
+        "label": "경주시 석굴암 관람 안내",
+        "href": "https://www.gyeongju.go.kr/tour/page.do?area_uid=80&cmd=2&code_uid=1015&mnu_uid=4717&pageNo=1"
+      },
+      {
+        "label": "불국사 입장시간·주차 요금",
+        "href": "https://www.bulguksa.or.kr/bbs/content.php?co_id=application"
+      },
+      {
+        "label": "OpenStreetMap 길찾기",
+        "href": "https://routing.openstreetmap.de/"
+      }
+    ]
+  }
+}

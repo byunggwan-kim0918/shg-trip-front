@@ -17,6 +17,11 @@ export interface CuratedTrip {
   faq: FaqItem[];
   /** "2026-11-08". 화면의 검수일과 구조화 데이터 dateModified에 쓴다. */
   reviewedAt: string;
+  verification?: {
+    currency?: 'JPY';
+    budgetNote: string;
+    sources: { label: string; href: string }[];
+  };
 }
 
 export interface CuratedDay {
@@ -24,6 +29,10 @@ export interface CuratedDay {
   title: string;
   stops: CuratedStop[];
 }
+
+export type CuratedTripDetail = Pick<CuratedTrip,
+  'transport' | 'summary' | 'recommendedFor' | 'lodgingArea' | 'days' | 'tips' | 'faq' | 'reviewedAt' | 'verification'
+>;
 
 export interface CuratedStop {
   start: string;
@@ -38,8 +47,9 @@ export interface CuratedStop {
   lng: number | null;
   imageUrl: string | null;
   note: string;
-  /** 원. partySize명 일행 전체 기준 추정치 */
+  /** partySize명 합계. verification.currency가 없으면 원 단위 */
   cost: number | null;
+  priceKind?: 'free' | 'admission' | 'allowance';
   /** 직전 장소에서 오는 이동. 그날 첫 장소는 null */
   move: { mode: 'CAR' | 'WALK' | 'BUS' | 'SUBWAY' | 'TRAIN' | 'TAXI'; minutes: number; km: number } | null;
 }
