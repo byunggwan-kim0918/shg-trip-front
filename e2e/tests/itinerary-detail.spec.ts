@@ -34,6 +34,6 @@ test.describe('itinerary detail (read-only)', () => {
     const menu = page.locator('button[aria-label="일정 메뉴"]').first();
     await expect(menu).toBeVisible({ timeout: 6000 });
     await menu.click();
-    await expect(page.locator('div.absolute button', { hasText: '삭제' }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: '삭제', exact: true })).toBeVisible();
   });
 });

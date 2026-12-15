@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import TabUnderline from '@/components/common/TabUnderline';
 import { resolveParticles } from '@/lib/utils/text';
 import { ChevronDown, Coffee, Route, GripVertical } from 'lucide-react';
 import {
@@ -299,9 +300,7 @@ export default function TimelinePanel({
                     <>
                       <span className="font-semibold">{group.dayNumber}일차</span>
                       <span className="text-xs font-medium tabular-nums max-[480px]:hidden">{date.short} ({date.weekday})</span>
-                      {active && <svg className="absolute bottom-0 left-0 h-1.5 w-full" viewBox="0 0 120 6" preserveAspectRatio="none" aria-hidden>
-                        <path d="M2 5Q43 0 118 3Q85 3 63 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                      </svg>}
+                      {active && <TabUnderline />}
                     </>
                   ) : `${group.dayNumber}일차`}
                   {warned && !active && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-accent" />}
@@ -376,14 +375,14 @@ export default function TimelinePanel({
       </div>
 
       {accessFareLines.length > 0 && (
-        <div className={`space-y-1 text-xs text-muted-2 ${detailView ? 'px-3 pt-3 lg:px-4' : 'mb-3'}`}>
+        <div data-trip-meta="" className={`space-y-1 text-xs text-muted-2 ${detailView ? 'px-3 pt-3 lg:px-4' : 'mb-3'}`}>
           {accessFareLines.map(({ key, text }, index) => <p key={`${key}-${index}`}>{text}</p>)}
         </div>
       )}
 
       {important.length > 0 && (
-        <aside data-trip-notes aria-label="확인이 필요한 일정"
-          className={detailView ? 'mx-auto w-full max-w-[44rem] space-y-2 px-4 pt-2 lg:max-w-none lg:px-[4%]' : 'mb-4 space-y-2'}>
+        <aside data-trip-notes data-trip-meta="" aria-label="확인이 필요한 일정"
+          className={detailView ? 'w-full space-y-2 pt-2 lg:px-[4%]' : 'mb-4 space-y-2'}>
           <QualityNotices items={important} />
         </aside>
       )}

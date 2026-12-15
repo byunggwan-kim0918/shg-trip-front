@@ -37,7 +37,7 @@ test.describe('dashboard (authenticated)', () => {
       await route.continue();
     });
     await page.goto('/app/trips');
-    await expect(page.getByLabel('여행 목록을 불러오는 중')).toBeVisible();
+    await expect(page.locator('#app-sidebar')).toHaveCount(0);
     await expect(page.getByLabel('내 여행을 불러오는 중')).toBeVisible();
     await expect(page.getByText('여행이 쌓여요')).toHaveCount(0);
   });
@@ -51,7 +51,7 @@ test.describe('dashboard (authenticated)', () => {
     await page.goto('/app/trips');
 
     await expect(page.getByText('내 여행을 불러오지 못했어요')).toBeVisible();
-    await expect(page.getByText('목록을 불러오지 못했어요.')).toBeVisible();
+    await expect(page.getByRole('button', { name: '다시 시도' })).toHaveCount(1);
     await expect(page.getByText('여행이 쌓여요')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: '어디로 떠나볼까요?' })).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath('list-error.png') });
@@ -73,7 +73,8 @@ test('닉네임 저장 실패 후 다시 저장하면 로그인 전 여행으로
     if (location.pathname === '/onboarding') sessionStorage.setItem('shg_login_return_to', '/app/trips/9101');
   });
   await page.route('**/api/auth/session', route => route.fulfill({
-    json: { data: { isAuthenticated: true, user: { id: 1, guest: false, nickname: null } } },
+    // 저장 성공 후 상세에 진입하면 AuthGuard가 회원 정보를 다시 조회한다.
+    json: { data: { isAuthenticated: true, user: { id: 1, guest: false, nickname: attempts >= 2 ? '여행자' : null } } },
   }));
   await page.route('**/api/proxy/**', route => {
     if (new URL(route.request().url()).pathname !== '/api/proxy/users/profile') return route.fulfill({ json: { data: null } });
@@ -94,5 +95,6 @@ test('닉네임 저장 실패 후 다시 저장하면 로그인 전 여행으로
   await expect(page.getByRole('main').getByRole('alert')).toHaveText('저장 실패');
   await submit.click();
   await expect(page).toHaveURL(/\/app\/trips\/9101$/);
+  await expect(page.getByLabel('사용자 메뉴').first()).toBeVisible();
   expect(attempts).toBe(2);
 });

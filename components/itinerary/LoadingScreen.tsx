@@ -2,7 +2,7 @@
 
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { TripReadyContext } from '@/components/layout/TripCreationLayout';
+import { TripReadyContext } from '@/components/layout/TripLayout';
 import { withMemoLabels } from '@/components/trip-chat/questionCopy';
 import type { TripNote } from '@/components/trip-chat/ConfirmedTripNotes';
 import GenerationScene, { ReceivedItinerary, stages, type GenerationStage, type StreamStep } from './GenerationScene';

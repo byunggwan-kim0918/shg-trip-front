@@ -269,11 +269,16 @@ test.describe('quality status', () => {
     expect(infoBounds).not.toBeNull();
     expect(actionsBounds).not.toBeNull();
     expect(infoBounds!.x).toBeGreaterThanOrEqual(mapBounds!.x);
-    expect(infoBounds!.x + infoBounds!.width).toBeLessThan(actionsBounds!.x);
+    expect(infoBounds!.x + infoBounds!.width).toBeLessThanOrEqual(mapBounds!.x + mapBounds!.width);
+    expect(infoBounds!.y).toBeGreaterThan(actionsBounds!.y + actionsBounds!.height);
     expect(actionsBounds!.y).toBeGreaterThanOrEqual(mapBounds!.y);
     expect(actionsBounds!.x + actionsBounds!.width).toBeLessThanOrEqual(mapBounds!.x + mapBounds!.width);
     const fit = await map.getByRole('button', { name: '전체 경로' }).boundingBox();
-    expect(fit!.x + fit!.width).toBeLessThan(actionsBounds!.x);
+    const zoom = await map.locator('.leaflet-control-zoom').boundingBox();
+    expect(fit!.x + fit!.width).toBeCloseTo(zoom!.x, 0);
+    expect(fit!.y).toBeCloseTo(zoom!.y, 0);
+    expect(fit!.height).toEqual(zoom!.height);
+    expect(zoom!.x + zoom!.width).toBeLessThanOrEqual(mapBounds!.x + mapBounds!.width);
 
     await marker.click();
     const popup = map.getByRole('region', { name: '지도에서 선택한 장소' });
@@ -344,7 +349,10 @@ test.describe('quality status', () => {
     await mockApis(page);
     await page.addInitScript(() => localStorage.setItem('theme', 'light'));
     await page.goto(`/app/trips/${ID}`);
-    await expect(page.getByRole('banner')).toBeHidden();
+    const header = page.getByRole('banner');
+    await expect(header.getByRole('button', { name: '내 여행' })).toHaveAttribute('aria-expanded', 'false');
+    await expect(header.getByRole('heading')).toHaveCount(0);
+    await expect(page.locator('#app-sidebar')).toHaveCount(0);
     await page.getByRole('button', { name: '여행 정보 펼치기' }).click();
     const period = page.locator('[data-trip-info] p').filter({ hasText: /· \d박 \d일/ });
     await expect(period).toBeVisible();
@@ -643,7 +651,8 @@ test.describe('quality status', () => {
       await expect(day.getByText(/버스 테스트 노선/)).toHaveCount(0);
 
       const map = page.getByRole('region', { name: '여행 지도' });
-      const paths = map.locator('.leaflet-overlay-pane path');
+      // 같은 레이어 안의 방향 화살표를 제외하고 툴팁이 달린 경로선만 센다.
+      const paths = map.locator('.leaflet-overlay-pane path.leaflet-interactive');
       await expect(paths).toHaveCount(solid ? 2 : 1);
       await expect(paths.and(map.locator('[stroke-dasharray="5 7"]'))).toHaveCount(solid ? 0 : 1);
 

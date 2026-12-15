@@ -6,7 +6,7 @@ import next from 'next';
 import { ROUTES } from '../../lib/routes.ts';
 import { ACTIVE_CHAT_KEY, ACTIVE_JOB_KEY, NEW_TRIP_JOB_KEY, NEW_TRIP_SENTENCE_KEY } from '../../lib/constants/newTrip.ts';
 import { previewSession, resetPreview, resultFixture } from './results.mjs';
-import { createChat, samples } from './sample.mjs';
+import { createChat, dashboardTrips, samples } from './sample.mjs';
 
 const hostname = '127.0.0.1';
 const port = Number(process.env.PREVIEW_PORT ?? 4191);
@@ -33,7 +33,7 @@ function startPreview(res, scene, theme, { summary, notes }) {
   if (created) scene = 'wait';
   const startedAt = Date.now() - (created ? savedAt : 0);
   const destinations = {
-    home: '/', chat: ROUTES.newTrip, conversation: ROUTES.newTrip, wait: ROUTES.generating,
+    trips: ROUTES.trips, home: '/', chat: ROUTES.newTrip, conversation: ROUTES.newTrip, wait: ROUTES.generating,
     review: `${ROUTES.newTrip}?previewReview=${summary.id}`,
     planning: ROUTES.generating, hold: ROUTES.generating, result: ROUTES.trip(summary.id),
   };
@@ -173,11 +173,16 @@ createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }).end(index);
       return;
     }
-    const entry = pathname.match(/^\/preview\/(home|chat|conversation|review|wait|planning|hold|created|result)\/(light|dark)$/);
+    const entry = pathname.match(/^\/preview\/(trips|home|chat|conversation|review|wait|planning|hold|created|result)\/(light|dark)$/);
     if (entry) {
       const sample = samples.find(s => s.summary.destination === searchParams.get('city')) ?? samples[0];
       const session = previewSession(req, res);
-      resetPreview(session, sample);
+      if (entry[1] === 'trips') {
+        const trips = dashboardTrips();
+        for (const trip of trips) session.trips.set(trip.id, trip);
+        const selected = trips.find(trip => trip.destination === searchParams.get('city'));
+        if (selected) return startPreview(res, 'result', entry[2], { summary: selected });
+      } else resetPreview(session, sample);
       if (entry[1] === 'result' && searchParams.has('notes') && sample.summary.destination === '강릉') {
         session.trips.get(sample.summary.id).qualityNotices = [
           "1일차 '경포호 자전거 타기'를 일정에 넣지 못했어요.",

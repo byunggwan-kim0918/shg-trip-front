@@ -1,7 +1,7 @@
 .sheet {
   --photo-edge: 74px;
   position: absolute;
-  inset: auto 76px 30px 126px;
+  inset: auto 218px 30px clamp(16px, 100% - 440px - 218px, 218px);
   z-index: 5;
   max-width: 440px;
   margin-inline: auto;
@@ -48,6 +48,8 @@
 }
 @container trip-map (max-height: 375px) {
   .sheet { max-height: max(124px, 47cqh); bottom: 18px; --photo-edge: 56px; padding: 9px 12px 6px; }
+  .body { gap: 10px; }
+  .when { font-size: 12px; }
   .content h3 { margin-block: 0; font-size: 16px; }
   .footer { margin-top: 2px; }
 }

@@ -175,6 +175,7 @@ function DayPolylines({ steps, daySteps, isDark }: { steps: ItineraryStep[]; day
             </Polyline>
             {mid && (
               <Marker
+                pane="overlayPane"
                 position={mid.pos}
                 icon={arrowIcon(color.line, isDark ? '#171a20' : '#ffffff', mid.angle)}
                 interactive={false}
@@ -315,7 +316,7 @@ function ItineraryMapController({
     const container = map.getContainer();
     const sheet = container.closest('[data-trip-workspace]')?.querySelector<HTMLElement>('[data-map-detail]');
     if (!sheet) return;
-    // 좁은 지도에서는 확대 버튼만 장소 정보 위로 올린다.
+    // 좁은 지도에서는 지도 도구를 장소 정보 위로 올린다.
     const observer = new ResizeObserver(() => {
       const depth = container.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top;
       container.style.setProperty('--detail-depth', depth + 'px');
@@ -428,7 +429,10 @@ export default function MapPanelInner({
   useEffect(() => {
     if (!itineraryView || !infoStep) return;
     function onEscape(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !document.querySelector('dialog[open], [aria-modal="true"], [role="menu"]')) dismiss();
+      if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return;
+      // 문서까지 키가 전파될 때는 이미 닫힌 서랍이나 계정 메뉴가 DOM에 없을 수 있다.
+      if (e.target !== document.body && !(e.target instanceof Element && e.target.closest('[data-trip-workspace]'))) return;
+      if (!document.querySelector('dialog[open], [aria-modal="true"], [role="menu"]')) dismiss();
     }
     document.addEventListener('keydown', onEscape);
     return () => document.removeEventListener('keydown', onEscape);
@@ -473,27 +477,6 @@ export default function MapPanelInner({
           color: var(--foreground);
           box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
         }
-        .leaflet-touch .leaflet-bar.leaflet-control-zoom {
-          margin: 0 14px 14px 0;
-          border: none;
-          border-radius: 12px;
-          overflow: hidden;
-          box-shadow: 0 2px 10px color-mix(in srgb,var(--print-ink) 16%,transparent);
-        }
-        .leaflet-touch .leaflet-bar.leaflet-control-zoom a { width: 40px; height: 40px; line-height: 40px; }
-        .shg-step-marker[data-linked]::before {
-          content: '';
-          position: absolute;
-          top: 50%;
-          left: 50%;
-          z-index: -1;
-          width: var(--leader-length);
-          height: 2px;
-          background: var(--accent);
-          pointer-events: none;
-          transform-origin: left center;
-          transform: rotate(var(--leader-angle));
-        }
         .shg-step-marker:hover > div, .shg-step-marker:focus-visible > div { transform: scale(1.12); }
         .leaflet-popup-content-wrapper { border-radius: 10px; }
         .leaflet-popup-content { margin: 12px 14px; max-width: calc(100vw - 68px); }
@@ -509,6 +492,8 @@ export default function MapPanelInner({
         zoom={13}
         maxZoom={TILE_MAX_ZOOM}
         zoomSnap={itineraryView ? .25 : 1}
+        zoomDelta={itineraryView ? .5 : 1}
+        wheelPxPerZoomLevel={itineraryView ? 144 : 60}
         zoomControl={itineraryView == null}
         style={{ width: '100%', height: '100%' }}
         className="z-0"
@@ -516,7 +501,7 @@ export default function MapPanelInner({
         {!itineraryView && <CloseOnMapClick />}
         <MapBase isDark={isDark} itinerary
           domestic={steps.length > 0 && steps.every(step => step.place?.country === 'KR')} />
-        {itineraryView != null && <ZoomControl position="bottomright" />}
+        {itineraryView != null && <ZoomControl position="bottomright" zoomInTitle="확대" zoomOutTitle="축소" />}
         {itineraryView != null ? (
           <ItineraryMapController steps={steps} selectedStepId={selectedStepId} view={itineraryView}
             inspecting={!!infoStep} onDismiss={dismiss} />

@@ -3,7 +3,7 @@
  * 마커 라벨이 흰색 고정이라 채움을 밝히면 대비가 4.5 아래로 떨어지므로 다크에서는 테두리·경로선만 밝힌다.
  */
 export const DAY_COLORS = [
-  { bg: '#254d78', border: '#193d67', line: '#37638f', borderDark: '#a6c7ef', lineDark: '#89b3e4' }, //  1일차 딥블루
+  { bg: '#254d78', border: '#193d67', line: '#37638f', borderDark: '#a6c7ef', lineDark: '#a6cbf7' }, //  1일차 딥블루
   { bg: '#2466a9', border: '#194e87', line: '#2f73b8', borderDark: '#b0d7ff', lineDark: '#78b8fa' }, // 2일차 코발트
   { bg: '#384b87', border: '#273769', line: '#485f9f', borderDark: '#b5c6fa', lineDark: '#95acf2' }, // 3일차 남색
   { bg: '#315b83', border: '#23486a', line: '#47769d', borderDark: '#a5c9f4', lineDark: '#80abcf' },

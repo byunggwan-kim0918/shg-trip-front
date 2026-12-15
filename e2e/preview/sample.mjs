@@ -1,3 +1,8 @@
+import fukuoka from '../../content/trips/fukuoka/1night-2days-short.json' with { type: 'json' };
+import kobe from '../../content/trips/kobe/1night-2days-nightview.json' with { type: 'json' };
+import nara from '../../content/trips/nara/1night-2days-temple.json' with { type: 'json' };
+import jeonju from '../../content/trips/jeonju/1night-2days-hanok-food.json' with { type: 'json' };
+import yokohama from '../../content/trips/yokohama/1night-2days-nightview.json' with { type: 'json' };
 import { randomUUID } from 'node:crypto';
 import coast from '../../content/trips/gangneung/1night-2days-ocean-cafe.json' with { type: 'json' };
 import market from '../../content/trips/gangneung/1night-2days-ktx-food.json' with { type: 'json' };
@@ -42,9 +47,9 @@ const busanStops = [
   [2, '해운대역', '14:00', '14:30', 'Train Station', '지하철로 이동.', 'TAXI', 35, 10],
 ];
 
-const kyotoCategories = { 숙소: 'Hotel', 식당: 'Restaurant', 스시: 'Restaurant', 양식: 'Restaurant', 디저트: 'Cafe', 쇼핑: 'Market' };
-const kyotoStops = kyoto.days.flatMap(day => day.stops.map(stop => [
-  day.day, stop.name, stop.start, stop.end, kyotoCategories[stop.kind] ?? 'Landmark', stop.note,
+const categories = { 숙소: 'Hotel', 식당: 'Restaurant', 스시: 'Restaurant', 양식: 'Restaurant', 디저트: 'Cafe', 쇼핑: 'Market' };
+const courseStops = course => course.days.flatMap(day => day.stops.map(stop => [
+  day.day, stop.name, stop.start, stop.end, categories[stop.kind] ?? 'Landmark', stop.note,
   stop.move?.mode === 'CAR' ? 'TAXI' : stop.move?.mode, stop.move?.minutes, stop.move?.km,
 ]));
 const kyotoWish = '니시키시장에서 군것질하고 저녁엔 폰토초 골목을 걷고 싶어요.';
@@ -61,10 +66,10 @@ function makePrompts(city = '', company = '친구와 둘이', anchor = '일요�
   ];
 }
 
-function sample(id, city, title, anchor, sources, stops) {
+function sample(id, city, title, anchor, sources, stops, country = 'KR') {
   const example = city === '교토'
     ? { company: '친구와 둘이', photo: '/landing/shg-demo-kyoto.jpg' }
-    : CHAT_EXAMPLES.find(item => item.city === city);
+    : CHAT_EXAMPLES.find(item => item.city === city) ?? { company: '둘이', photo: null };
   const places = sources.flatMap(source => source.days.flatMap(day => day.stops));
   if (city === '부산') places.push({ ...gwangalli, address: '부산 수영구 광안해변로', imageUrl: example.photo, cost: 0 });
   const steps = stops.map(([dayNumber, name, startTime, endTime, category, notes, mode, minutes, km], index) => {
@@ -73,7 +78,7 @@ function sample(id, city, title, anchor, sources, stops) {
     return {
       id: index + 1, stepOrder: index + 1, dayNumber, startTime, endTime, notes,
       place: {
-        id: id * 100 + index, name: place.nameKo ?? name.split(' (')[0].split(' [')[0], category, region: city, country: city === '교토' ? 'JP' : 'KR', address: place.address,
+        id: id * 100 + index, name: place.nameKo ?? name.split(' (')[0].split(' [')[0], category, region: city, country, address: place.address,
         latitude: place.lat, longitude: place.lng, imageUrl: place.imageUrl,
         rating: null, priceLevel: null, openingHours: null,
       },
@@ -116,7 +121,7 @@ function sample(id, city, title, anchor, sources, stops) {
   }));
   const nearby = places.filter(p => p.lat && p.lng && !stops.some(s => s[1] === p.name)).map((p, i) => ({
     id: id * 100 + 50 + i, name: p.nameKo ?? p.name, category: p.kind, region: city,
-    country: city === '교토' ? 'JP' : 'KR', address: p.address, latitude: p.lat, longitude: p.lng, imageUrl: p.imageUrl,
+    country, address: p.address, latitude: p.lat, longitude: p.lng, imageUrl: p.imageUrl,
   }));
   if (city === '강릉') {
     const lunch = steps.find(s => s.place.name === '초당한솔순두부');
@@ -132,8 +137,32 @@ export const samples = [
   sample(9001, '강릉', '엄마랑 강릉, 바다 보고 시장 들렀다 오기', '중앙시장에서 닭강정 포장 후 일요일 18:00 강릉역 출발', [coast, market], gangneungStops),
   sample(9002, '경주', '친구랑 경주, 저녁 먹고 동궁과 월지', '토요일 17:30 저녁 예약, 식사 후 동궁과 월지 야경', [gyeongju], gyeongjuStops),
   sample(9003, '부산', '동생이랑 부산, 저녁 먹고 광안리 산책', '토요일 11:00 신해운대역 도착, 18:00 청사포 조개구이 예약', [busan], busanStops),
-  sample(9004, '교토', '교토에서 보낸 주말, 니시키시장과 폰토초', '토요일 저녁 5시 반 교토 비스트로 예약', [kyoto], kyotoStops),
+  sample(9004, '교토', '교토에서 보낸 주말, 니시키시장과 폰토초', '토요일 저녁 5시 반 교토 비스트로 예약', [kyoto], courseStops(kyoto), 'JP'),
 ];
+
+// 목록 미리보기는 오늘을 기준으로 현재·예정·완료를 모두 볼 수 있도록 공개 코스의 날짜만 옮긴다.
+export function dashboardTrips() {
+  const now = new Date();
+  const date = offset => new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + offset))
+    .toISOString().slice(0, 10);
+  const extra = [
+    ['후쿠오카', '후쿠오카 골목과 노을', fukuoka, 'JP', 1],
+    ['나라', '나라 공원과 오래된 사찰', nara, 'JP', 7],
+    ['고베', '고베 항구의 저녁', kobe, 'JP', 15],
+    ['전주', '전주 한옥마을 한 바퀴', jeonju, 'KR', -5],
+    ['요코하마', '요코하마의 밤 산책', yokohama, 'JP', -23],
+  ];
+  const trips = samples.map(({ itinerary }, i) => [structuredClone(itinerary), [11, -1, 4, -14][i]]);
+  extra.forEach(([city, title, course, country, offset], i) => {
+    const { itinerary } = sample(9050 + i, city, title, '', [course], courseStops(course), country);
+    itinerary.tags = [course.themeLabel.replace(/^1박\s*2일\s*/, '')];
+    trips.push([itinerary, offset]);
+  });
+  return trips.map(([trip, offset]) => ({
+    ...trip, startDate: date(offset), endDate: date(offset + 1),
+    status: offset < 0 || offset === 4 ? 'FINALIZED' : 'DRAFT',
+  }));
+}
 
 const plans = {
   교토: { wish: kyotoWish, stops: '예약: 교토 비스트로 17:30' },

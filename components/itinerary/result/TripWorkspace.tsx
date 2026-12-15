@@ -58,6 +58,7 @@ export default function TripWorkspace({
   const tripLabelId = useId();
   const detailsTitleId = useId();
   const detailsRef = useRef<HTMLDialogElement>(null);
+  const infoToggleRef = useRef<HTMLButtonElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
   const mapPaneRef = useRef<HTMLElement>(null);
 
@@ -119,8 +120,9 @@ export default function TripWorkspace({
     if (view === mobileView) return;
     if (view === 'map') setTripInfoOpen(false);
     onMobileViewChange(view);
-    if (view === 'itinerary' && selectedStepId != null) {
-      requestAnimationFrame(() => revealStep(selectedStepId));
+    if (view === 'itinerary') {
+      if (selectedStepId != null) requestAnimationFrame(() => revealStep(selectedStepId));
+      else timelineRef.current?.closest('main')?.scrollTo({ top: 0 });
     }
   }
 
@@ -128,45 +130,51 @@ export default function TripWorkspace({
     <div data-trip-workspace className={`${styles.workspace} relative flex min-w-0 flex-1 flex-col bg-card-bg lg:isolate lg:grid lg:min-h-72 lg:grid-rows-[minmax(0,1fr)]`}>
       <div className={styles.tools} data-view={mobileView}>
         <span hidden id={tripLabelId}>{destination} · {duration}</span>
-        <div data-trip-info className={styles.identity} data-open={tripInfoOpen}>
-          {tripInfoOpen && photo}
-          <div className={styles.title}>
-            <h1 className={tripInfoOpen ? '' : 'sr-only'}>{title}</h1>
-            <button type="button" aria-expanded={tripInfoOpen} aria-controls={tripInfoId}
-              aria-label={tripInfoOpen ? '여행 정보 접기' : '여행 정보 펼치기'}
-              aria-describedby={tripInfoOpen ? undefined : tripLabelId}
-              className={styles.fold} onClick={() => setTripInfoOpen(open => !open)}>
-              {tripInfoOpen ? <ChevronUp size={17} aria-hidden /> : compactLabel}
-            </button>
-          </div>
-          <div id={tripInfoId} hidden={!tripInfoOpen} className={styles.meta}>
-            <p className="flex items-center gap-1.5 tabular-nums">
-              <CalendarDays size={14} aria-hidden />
-              {formatTripPeriod(startDate, endDate)} · {duration}
-            </p>
-            {summary}
-            {hasDetails && (
-              <button type="button" onClick={() => detailsRef.current?.showModal()}
-                className="inline-flex min-h-8 items-center font-semibold text-accent hover:underline pointer-coarse:min-h-11">
-                여행 상세 정보
-              </button>
-            )}
-          </div>
-        </div>
-        {tripInfoOpen && mobileView === 'itinerary' ? (
-          <button type="button" aria-label="여행 정보 접기" aria-expanded="true" aria-controls={tripInfoId}
-            className={styles.mobileInfo} onClick={() => setTripInfoOpen(false)}>
-            여행 정보 <ChevronUp size={15} aria-hidden />
-          </button>
-        ) : (
-          <button type="button" aria-label="여행 정보" aria-describedby={tripLabelId}
-            onClick={() => { setShowSummary(true); detailsRef.current?.showModal(); }} aria-haspopup="dialog"
-            className={styles.mobileInfo}>
+        <div className={styles.dock} data-trip-dock onKeyDown={(event) => {
+          if (event.key === 'Escape' && tripInfoOpen && wideLayout()) {
+            setTripInfoOpen(false);
+            infoToggleRef.current?.focus();
+          }
+        }}>
+          <button type="button" ref={infoToggleRef} aria-expanded={tripInfoOpen} aria-controls={tripInfoId}
+            aria-label={tripInfoOpen ? '여행 정보 접기' : '여행 정보 펼치기'}
+            aria-describedby={tripLabelId} className={styles.fold} onClick={() => setTripInfoOpen(open => !open)}>
             {compactLabel}
           </button>
-        )}
-        <div data-trip-actions className={styles.actions}>
-          {actions}
+          <div data-trip-info className={styles.identity} data-open={tripInfoOpen}>
+            {tripInfoOpen && photo}
+            <div className={styles.title}>
+              <h1 className={tripInfoOpen ? '' : 'sr-only'}>{title}</h1>
+            </div>
+            <div id={tripInfoId} hidden={!tripInfoOpen} className={styles.meta}>
+              <p className="flex items-center gap-1.5 tabular-nums">
+                <CalendarDays size={14} aria-hidden />
+                {formatTripPeriod(startDate, endDate)} · {duration}
+              </p>
+              {summary}
+              {hasDetails && (
+                <button type="button" onClick={() => detailsRef.current?.showModal()}
+                  className="inline-flex min-h-8 items-center font-semibold text-accent hover:underline pointer-coarse:min-h-11">
+                  여행 상세 정보
+                </button>
+              )}
+            </div>
+          </div>
+          {tripInfoOpen && mobileView === 'itinerary' ? (
+            <button type="button" aria-label="여행 정보 접기" aria-expanded="true" aria-controls={tripInfoId}
+              className={styles.mobileInfo} onClick={() => setTripInfoOpen(false)}>
+              여행 정보 <ChevronUp size={15} aria-hidden />
+            </button>
+          ) : (
+            <button type="button" aria-label="여행 정보" aria-describedby={tripLabelId}
+              onClick={() => { setShowSummary(true); detailsRef.current?.showModal(); }} aria-haspopup="dialog"
+              className={styles.mobileInfo}>
+              {compactLabel}
+            </button>
+          )}
+          <div data-trip-actions className={styles.actions}>
+            {actions}
+          </div>
         </div>
       </div>
       <dialog ref={detailsRef} onClose={() => setShowSummary(false)} aria-labelledby={detailsTitleId}
