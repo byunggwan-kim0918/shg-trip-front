@@ -9,7 +9,7 @@ import AlternativeList from './AlternativeList';
 import styles from './timeline.module.css';
 import PlaceFactsLine from './PlaceFactsLine';
 import PlacePhotoButton from '@/components/common/PlacePhotoButton';
-import { formatOpeningHours } from '@/lib/utils/openingHours';
+import { openingHoursLabel } from '@/lib/utils/openingHours';
 import { stepCopy } from '@/lib/utils/placeDescription';
 import { displayName, originalName, originalNameLang } from '@/lib/utils/placeName';
 
@@ -139,7 +139,7 @@ export default function StepCard({
             {place?.openingHours?.trim() ? (
               <span className="inline-flex min-w-0 max-w-full items-center gap-1 tabular-nums [overflow-wrap:anywhere]" title={place.openingHours}>
                 <Clock size={12} className="shrink-0" aria-hidden="true" />
-                <span>{formatOpeningHours(place.openingHours)}{!place.hoursConfirmed && ' (참고)'}</span>
+                <span>{openingHoursLabel(place)}</span>
               </span>
             ) : place && isSelected && <span>운영시간 정보 없음</span>}
             <PlaceFactsLine step={step} />

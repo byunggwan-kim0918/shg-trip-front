@@ -374,6 +374,15 @@ export default function TimelinePanel({
         )}
       </div>
 
+      {!readOnly && detailView && !!savedEdit?.changes?.length && (
+        <details key={savedEdit.message} className="mx-4 mt-1 text-xs leading-relaxed text-muted [overflow-wrap:anywhere]">
+          <summary className="min-h-10 cursor-pointer py-2.5 font-semibold text-accent">최근 변경 내역 {savedEdit.changes.length}건</summary>
+          <ul className="space-y-1 pb-2 tabular-nums">
+            {savedEdit.changes.map((change, i) => <li key={i}>{change}</li>)}
+          </ul>
+        </details>
+      )}
+
       {accessFareLines.length > 0 && (
         <div data-trip-meta="" className={`space-y-1 text-xs text-muted-2 ${detailView ? 'px-3 pt-3 lg:px-4' : 'mb-3'}`}>
           {accessFareLines.map(({ key, text }, index) => <p key={`${key}-${index}`}>{text}</p>)}

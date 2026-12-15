@@ -1,4 +1,4 @@
-import { sameVisits, saveStepEdit, type SavedEdit, type StepEdit } from '@/lib/itinerary/stepEdit';
+import { editChanges, sameVisits, saveStepEdit, type SavedEdit, type StepEdit } from '@/lib/itinerary/stepEdit';
 import { create } from 'zustand';
 import type { Itinerary, ItinerarySummary, Place } from '@/lib/types/itinerary';
 import { placeDescription } from '@/lib/utils/placeDescription';
@@ -34,7 +34,7 @@ async function saveChange(id: number, edit: StepEdit, undoing = false): Promise<
     if (!active() || updated.id !== id) return false;
     const focus = updated.steps.find(step => step.id === saved.focusId);
     setState(state => ({
-      ...replaceSnapshot(state, updated), savedEdit: saved, expandedStepId: null,
+      ...replaceSnapshot(state, updated), savedEdit: { ...saved, changes: editChanges(trip, updated) }, expandedStepId: null,
       selectedStepId: focus?.id ?? null, selectedDay: focus?.dayNumber ?? state.selectedDay,
     }));
     if (partial) {
@@ -319,11 +319,15 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set,
   selectAlternativeStep: async (itineraryId, stepId, alternativeId) => {
     const state = useItineraryStore.getState();
     if (state.isSelectingAlternative || state.isEditingSteps || state.currentItinerary?.id !== itineraryId) return;
+    const before = state.currentItinerary;
     set({ isSelectingAlternative: true, alternativeError: null });
     try {
       const updated = await selectAlternative(itineraryId, stepId, alternativeId);
       set((current) => current.fillRevision === state.fillRevision && updated.id === itineraryId
-        ? { ...replaceSnapshot(current, updated), expandedStepId: null } : current);
+        ? {
+          ...replaceSnapshot(current, updated), expandedStepId: null,
+          savedEdit: { message: '대안으로 변경했어요.', undo: null, changes: editChanges(before, updated) },
+        } : current);
     } catch (e) {
       await refreshEditError(e, itineraryId, state.fillRevision, 'alternativeError');
     } finally {

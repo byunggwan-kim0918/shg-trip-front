@@ -638,6 +638,8 @@ test('이동 복구는 서버의 두 날과 원래 순서까지 되돌리고, �
   await button(page, '장소 삭제').nth(1).click();
   await button(page, '삭제').click();
   await expect(cards).toHaveCount(4);
+  await page.getByText(/최근 변경 내역/).click();
+  await expect(page.locator('details').getByText(/초당한솔순두부 삭제/)).toBeVisible();
   await button(page, '장소 다시 넣기').click();
   await expect.poll(names).toEqual(original);
   await page.reload();
@@ -662,7 +664,9 @@ test('느린 편집 중 중복 저장과 이탈을 막고 실패하면 이전 �
   await expect(page.getByLabel('다른 날로 옮기기').first()).toBeDisabled();
   await expect(button(page, '장소 삭제').first()).toBeDisabled();
   await expect(page.getByText('일정 저장 중…')).toBeVisible();
+  await expect(page.locator('header[inert]')).toHaveCount(1);
   finish();
+  await expect(page.locator('header[inert]')).toHaveCount(0);
   await expect(page.getByText('옮길 수 없는 시간이에요.')).toBeVisible();
   await expect(cards).toHaveCount(5);
   await expect(cards.first()).toContainText('강문해변');

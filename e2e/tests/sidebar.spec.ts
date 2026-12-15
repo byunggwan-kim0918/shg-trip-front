@@ -846,7 +846,13 @@ test('여행 중인 일정을 앞에 두고 다음 출발순, 최근 귀가순�
   const cards = main.getByRole('article');
   await expect(cards.getByRole('heading')).toHaveText(['지금 떠난 여행', '주말 여행', '먼저 저장한 여행', '지난가을', '지난여름']);
   await expect(cards.first()).toContainText('여행 2일차');
-  await expect(cards.first().getByText('2박 3일 · 온천', { exact: true })).toBeVisible();
+  await expect(cards.first().getByText('2박 3일 · #온천', { exact: true })).toBeVisible();
+  const search = main.getByRole('searchbox');
+  for (const query of ['온천', '#온천']) {
+    await search.fill(query);
+    await expect(cards.getByRole('heading')).toHaveText(['지금 떠난 여행']);
+  }
+  await search.clear();
   await expect(cards.nth(1)).toContainText('12.19 (토) - 12.20 (일)');
   await main.getByRole('button', { name: '예정', exact: true }).click();
   await expect(cards.getByRole('heading')).toHaveText(['주말 여행', '먼저 저장한 여행']);

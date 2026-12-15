@@ -26,6 +26,7 @@ function isSupplementary({ text, followUp }: ParsedNotice): boolean {
   if (/예약|필수|꼭 가고|피하고|휴무|출발 시각|겹쳐|도착할 수 없/.test(text)) return false;
   if (followUp && !/^(한 곳을 )?대안으로 바꿔 보세요$/.test(followUp)) return false;
   return /^(점심과 저녁이 같은 종류예요|같은 종류 식당이 |카페·디저트가 \d+곳이에요|식사·카페 말고 둘러볼 곳이 없어요)/.test(text)
+    || /^요청하신 활동 ['‘“"].+['’”"]의 방문 조건을 충족하지 못했어요$/.test(text)
     || /일정에 넣지 못했어요$/.test(text);
 }
 

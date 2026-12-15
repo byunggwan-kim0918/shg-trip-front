@@ -11,6 +11,7 @@ function to24h(token: string): string | null {
   if (!m) return null;
   const [, meridiem, hh, mm] = m;
   let h = Number(hh);
+  if (h < 1 || h > 12 || Number(mm) > 59) return null;
   if (meridiem === '오전') {
     if (h === 12) h = 0; // 오전 12시 = 자정
   } else if (h !== 12) {
@@ -45,6 +46,7 @@ export function formatOpeningHours(raw: string | null | undefined): string {
   for (const chunk of raw.split(',')) {
     const m = chunk.trim().match(/^([월화수목금토일])요일:\s*(.+)$/);
     if (!m) return raw; // 형식이 다르면 손대지 않는다
+    if (byDay.has(m[1])) return raw;
     byDay.set(m[1], m[2].trim());
   }
   if (byDay.size !== DAYS.length) return raw;
@@ -62,4 +64,14 @@ export function formatOpeningHours(raw: string | null | undefined): string {
 
   if (groups.length === 1) return `매일 ${values[0]}`;
   return groups.join(' · ');
+}
+
+/** 장소 분류로 상시 개방을 추론하지 않는다. 미확인 종일 표기는 원래 시간과 함께 표시한다. */
+export function openingHoursLabel(place: { openingHours: string | null; hoursConfirmed?: boolean }) {
+  const hours = formatOpeningHours(place.openingHours?.trim());
+  if (!hours) return null;
+  const allDay = /^(?:매일\s*)?(?:00:00\s*[~–-]\s*24:00|24시간(?:\s*영업)?|상시\s*개방)$/.test(hours);
+  if (allDay && place.hoursConfirmed) return '24시간 운영';
+  if (allDay) return hours + ' (확인 필요)';
+  return place.hoursConfirmed ? hours : hours + ' (참고)';
 }

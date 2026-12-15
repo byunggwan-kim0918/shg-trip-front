@@ -8,7 +8,49 @@ export type StepEdit =
   | { kind: 'add'; placeId: number; day: number; position?: number }
   | { kind: 'delete'; id: number };
 
-export type SavedEdit = { undo: StepEdit | null; message: string; focusId?: number };
+export type SavedEdit = { changes?: string[]; undo: StepEdit | null; message: string; focusId?: number };
+
+/** 저장 전후 서버가 반환한 값만 비교한다. 빠진 비용이나 이동 구간을 0으로 간주하지 않는다. */
+export function editChanges(before: Itinerary, after: Itinerary): string[] {
+  const changes: string[] = [];
+  const old = new Map(before.steps.map(step => [step.id, step]));
+  const amount = (n: number) => n.toLocaleString('ko-KR') + '원';
+  const a = before.costSummary;
+  const b = after.costSummary;
+  if (a?.complete && b?.complete && a.total !== b.total) {
+    changes.push(`여행 예상 비용 ${amount(a.total)} → ${amount(b.total)}`);
+  } else if (a && b && a.complete !== b.complete) {
+    changes.push(b.complete ? `여행 예상 비용 ${amount(b.total)}` : '비용을 알 수 없는 항목이 있어요.');
+  }
+  for (const step of after.steps) {
+    const prev = old.get(step.id);
+    old.delete(step.id);
+    if (!step.place) continue;
+    if (!prev) {
+      changes.push(`${step.dayNumber}일차 ${displayName(step.place)} 추가${step.startTime ? ' · ' + step.startTime : ''}`);
+      continue;
+    }
+    const fields: string[] = [];
+    if (prev.dayNumber !== step.dayNumber) fields.push(`${prev.dayNumber}일차에서 이동`);
+    if (prev.place && prev.place.id !== step.place.id) fields.push(`${displayName(prev.place)}에서 변경`);
+    if (prev.startTime && step.startTime && prev.startTime !== step.startTime) {
+      fields.push(`${prev.startTime} → ${step.startTime}`);
+    }
+    const from = prev.transportationDuration;
+    const to = step.transportationDuration;
+    if (from != null && to != null && from !== to) fields.push(`이동 ${from}분 → ${to}분`);
+    const km = prev.transportationDistance;
+    const nextKm = step.transportationDistance;
+    if (typeof km === 'number' && typeof nextKm === 'number' && km.toFixed(1) !== nextKm.toFixed(1)) {
+      fields.push(`${km.toFixed(1)} → ${nextKm.toFixed(1)}km`);
+    }
+    if (fields.length) changes.push(`${step.dayNumber}일차 ${displayName(step.place)} · ${fields.join(' · ')}`);
+  }
+  for (const step of old.values()) {
+    if (step.place) changes.push(`${step.dayNumber}일차 ${displayName(step.place)} 삭제`);
+  }
+  return changes;
+}
 
 function idsFor(trip: Itinerary, day: number) {
   return trip.steps.filter(s => s.dayNumber === day).sort((a, b) => a.stepOrder - b.stepOrder).map(s => s.id);
@@ -16,7 +58,9 @@ function idsFor(trip: Itinerary, day: number) {
 
 // 버전 필드가 없는 API라 복구 직전 다른 기기의 순서·장소·확정 변경을 한 번 더 확인한다.
 function visitKey(trip: Itinerary) {
-  return JSON.stringify([trip.status, trip.steps.map(s => [s.id, s.dayNumber, s.stepOrder, s.place?.id])]);
+  return JSON.stringify([trip.status, trip.startDate, trip.endDate, trip.steps.map(s => [
+    s.id, s.dayNumber, s.stepOrder, s.place?.id, s.startTime, s.endTime, s.fixed, s.reservation, s.userNotes,
+  ])]);
 }
 
 export function sameVisits(a: Itinerary, b: Itinerary) {

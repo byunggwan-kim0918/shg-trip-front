@@ -18,7 +18,7 @@ import { parseQualityNotices } from '@/lib/utils/qualityNotices';
 import CostSummaryLine, { costSummaryDetails } from './CostSummaryLine';
 import BudgetOptions from './BudgetOptions';
 import { clearTripChatStart } from '@/lib/hooks/useTripChat';
-import { continueItineraryChat } from '@/lib/data/tripChatService';
+import { continueItineraryChat, TripChatError } from '@/lib/data/tripChatService';
 import { ROUTES } from '@/lib/routes';
 
 const ACTION_ITEM = 'flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-semibold hover:bg-surface-hover disabled:opacity-50 pointer-coarse:min-h-11';
@@ -48,7 +48,9 @@ export default function ResultLayout() {
     applyInfoEdit, alternativeError, clearAlternativeError,
     deleteStepAction, isEditingSteps, isSelectingAlternative, stepError, clearStepError,
     patchItinerarySummary, removeItinerary, isDeleting } = useItineraryStore();
-  const saving = isEditingSteps || isSelectingAlternative;
+  const [editBusy, setEditBusy] = useState(false);
+  const [finalizing, setFinalizing] = useState(false);
+  const saving = isEditingSteps || isSelectingAlternative || editBusy || finalizing;
   useEffect(() => {
     if (!saving) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -68,7 +70,6 @@ export default function ResultLayout() {
   const actionsId = useId();
   const actionsRef = useRef<HTMLDivElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
-  const [finalizing, setFinalizing] = useState(false);
   const [finalizeError, setFinalizeError] = useState<string | null>(null);
   const [finalizeConfirmOpen, setFinalizeConfirmOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -76,6 +77,7 @@ export default function ResultLayout() {
   const [editMode, setEditMode] = useState(false);
   const [stepToDelete, setStepToDelete] = useState<ItineraryStep | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [chatConflict, setChatConflict] = useState(false);
   const [openingChat, setOpeningChat] = useState(false);
   const [shareNotice, setShareNotice] = useState<string | null>(null);
   const shareNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -121,7 +123,6 @@ export default function ResultLayout() {
   }, [pendingShare, flashShareNotice]);
 
   const [editOpen, setEditOpen] = useState(false);
-  const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
   const handleSaveEdit = useCallback(async (payload: { title: string; tags: string[]; totalBudget?: number }) => {
@@ -130,13 +131,16 @@ export default function ResultLayout() {
     setEditError(null);
     try {
       const updated = await updateItinerary(currentItinerary.id, payload);
+      if (useItineraryStore.getState().currentItinerary?.id !== currentItinerary.id) return;
+      if (updated.id !== currentItinerary.id) throw new Error('일정이 일치하지 않아요. 새로고침 후 다시 확인해 주세요.');
       applyInfoEdit(updated);
       patchItinerarySummary(updated.id, { title: updated.title, tags: updated.tags });
       setEditOpen(false);
     } catch (e) {
       setEditError(e instanceof Error ? e.message : '수정에 실패했어요. 새로고침 후 다시 시도해주세요.');
+    } finally {
+      setEditBusy(false);
     }
-    setEditBusy(false);
   }, [currentItinerary, applyInfoEdit, patchItinerarySummary]);
 
   const handleFinalize = useCallback(async () => {
@@ -145,15 +149,18 @@ export default function ResultLayout() {
     setFinalizeError(null);
     try {
       const updated = await finalizeItinerary(currentItinerary.id);
+      if (useItineraryStore.getState().currentItinerary?.id !== currentItinerary.id) return;
+      if (updated.id !== currentItinerary.id) throw new Error('일정이 일치하지 않아요. 새로고침 후 다시 확인해 주세요.');
       refreshCurrentItinerary(updated);
       patchItinerarySummary(updated.id, { status: updated.status, title: updated.title });
       setEditMode(false);
     } catch (e) {
       // 실패를 삼키면 버튼이 아무 반응 없는 것처럼 보인다.
       setFinalizeError(e instanceof Error ? e.message : '일정 확정에 실패했어요. 잠시 후 다시 시도해주세요.');
+    } finally {
+      setFinalizing(false);
+      setFinalizeConfirmOpen(false);
     }
-    setFinalizing(false);
-    setFinalizeConfirmOpen(false);
   }, [currentItinerary, refreshCurrentItinerary, patchItinerarySummary]);
 
   const handleDeleteItinerary = useCallback(async () => {
@@ -203,15 +210,23 @@ export default function ResultLayout() {
     if (pageTitle) document.title = pageTitle;
   }, [pageTitle]);
 
+  function resumeChat() {
+    clearTripChatStart();
+    router.push(ROUTES.newTrip);
+  }
+
   async function openFollowUp() {
     if (!currentItinerary || openingChat) return;
     setOpeningChat(true);
     try {
       await continueItineraryChat(currentItinerary.id);
-      clearTripChatStart();
-      router.push(ROUTES.newTrip);
+      if (useItineraryStore.getState().currentItinerary?.id === currentItinerary.id) resumeChat();
     } catch (error) {
       setOpeningChat(false);
+      if (error instanceof TripChatError && error.stale && error.code === 'PLANNING_009') {
+        setChatConflict(true);
+        return;
+      }
       flashShareNotice(error instanceof Error ? error.message : '대화를 열지 못했어요.');
     }
   }
@@ -373,7 +388,7 @@ export default function ResultLayout() {
                     </button>
                   )}
                   {editMode && currentItinerary.status === 'DRAFT' && (
-                    <button type="button" className={ACTION_ITEM} disabled={saving || finalizing || !hasSteps}
+                    <button type="button" className={ACTION_ITEM} disabled={saving || !hasSteps}
                       onClick={() => chooseAction(() => setFinalizeConfirmOpen(true))}>
                       <Check size={15} aria-hidden="true" /> 일정 확정
                     </button>
@@ -403,7 +418,7 @@ export default function ResultLayout() {
             ) : currentItinerary.status === 'DRAFT' ? (
               <button
                 type="button"
-                disabled={saving || finalizing || !hasSteps}
+                disabled={saving || !hasSteps}
                 title={hasSteps ? undefined : '장소가 없는 일정은 확정할 수 없어요'}
                 onClick={() => setFinalizeConfirmOpen(true)}
                 className="min-h-10 rounded-xl bg-accent px-4 lg:pointer-fine:min-h-9 lg:pointer-fine:px-3.5 text-[13px] font-semibold whitespace-nowrap text-accent-fg hover:bg-accent-hover disabled:opacity-50 pointer-coarse:min-h-11"
@@ -465,6 +480,17 @@ export default function ResultLayout() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={chatConflict}
+        title="작성 중인 여행이 있어요"
+        message="진행 중인 대화를 먼저 확인해 주세요. 이 일정은 그대로 남아 있어요."
+        confirmLabel="대화 이어가기"
+        cancelLabel="일정에 머물기"
+        returnFocusRef={moreButtonRef}
+        onConfirm={resumeChat}
+        onCancel={() => setChatConflict(false)}
+      />
 
       <ConfirmModal
         open={finalizeConfirmOpen}

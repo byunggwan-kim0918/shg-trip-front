@@ -32,20 +32,23 @@ export default function GenerationQuotaBadge({
 
   const blocked = !!quota.blockedUntil;
   const unbilledBlocked = isUnbilledBlocked(quota);
-  const remaining = quota.remaining ?? 0;
-  const exhausted = quota.guest && remaining <= 0;
+  const remaining = quota.remaining;
+  const exhausted = quota.guest && remaining != null && remaining <= 0;
   const warn = blocked || unbilledBlocked || exhausted;
   const unbilledUsed = quota.unbilledUsed ?? 0;
 
   let text: string;
   if (blocked) {
-    text = `입력 검증 반복 실패로 생성이 잠시 제한됐어요 · ${formatDate(quota.blockedUntil)} 이후 가능`;
+    text = `입력 검증 반복 실패로 생성이 잠시 제한됐어요 · ${formatDateTime(quota.blockedUntil)} 이후 가능`;
   } else if (exhausted) {
-    text = `무료로 만들 수 있는 ${quota.limit}회를 모두 썼어요 · 로그인하면 계속 만들 수 있어요`;
+    text = quota.limit == null ? '비회원 무료 생성 횟수를 모두 썼어요' : `무료로 만들 수 있는 ${quota.limit}회를 모두 썼어요 · 로그인하면 계속 만들 수 있어요`;
   } else if (unbilledBlocked) {
     const until = formatDateTime(quota.unbilledResetAt);
     text = `기준에 못 미친 생성이 24시간 안에 ${quota.unbilledLimit}번 나와 잠시 멈췄어요${until ? ` · ${until} 이후 가능` : ''}`;
-  } else if (quota.guest) {
+  } else if (quota.nextAllowedAt) {
+    const time = new Date(quota.nextAllowedAt).toLocaleTimeString('ko-KR', { hour12: false });
+    text = `${time}부터 다시 만들 수 있어요`;
+  } else if (quota.guest && remaining != null) {
     text = `비회원으로 ${remaining}번 더 만들 수 있어요`;
     // 기준에 못 미친 생성은 횟수를 쓰지 않지만 24시간 한도가 있어 하나라도 쌓이면 한도와 함께 알린다.
     if (unbilledUsed > 0 && quota.unbilledLimit) {
