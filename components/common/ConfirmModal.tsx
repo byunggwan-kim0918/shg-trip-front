@@ -60,7 +60,7 @@ export default function ConfirmModal({
           role="dialog"
           aria-modal="true"
           aria-label={title}
-          className="w-full max-w-sm rounded-[10px] bg-card-bg border border-card-border shadow-xl p-5"
+          className="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto [overflow-wrap:anywhere] rounded-[10px] bg-card-bg border border-card-border shadow-xl p-5"
           onClick={(e) => e.stopPropagation()}
         >
           <h2 className="text-[17px] font-semibold text-foreground">{title}</h2>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight, List, MapPin, Plus, Search, X, CircleUserRound } from 'lucide-react';
@@ -94,7 +94,7 @@ export default function Sidebar({ compact = false, onDismiss, readyTrip }: {
     void loadItineraries();
   }, [loadItineraries]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (drawer) {
       panel.current?.querySelector('button')?.focus({ preventScroll: true });
       return;
@@ -142,6 +142,7 @@ export default function Sidebar({ compact = false, onDismiss, readyTrip }: {
   const results = searchTerm ? trips.filter((trip) => matchesTripQuery(trip, searchTerm)) : [];
   // 목록 화면은 본문에 검색칸이 있다.
   const onTripList = pathname === ROUTES.trips;
+  const showNewTrip = !onTripList || listStatus === 'error' || (listStatus === 'success' && !itineraries.length);
 
   useEffect(() => {
     if (!sidebarOpen || !activeDestination) return;
@@ -261,7 +262,7 @@ export default function Sidebar({ compact = false, onDismiss, readyTrip }: {
                 ? 'text-sm font-semibold text-muted' : 'text-[23px] leading-tight font-bold tracking-[-0.035em] text-foreground'}>
                 {onTripList && !drawer ? '여행지' : '내 여행'}
               </h2>
-              {(drawer || !onTripList || !itineraries.length) && <Link
+              {(drawer || showNewTrip) && <Link
                 href={drawer ? ROUTES.trips : ROUTES.newTrip}
                 onNavigate={onSidebarNavigate}
                 className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-1 text-[13px] font-semibold text-accent-weak-fg hover:bg-surface-hover"
@@ -326,11 +327,11 @@ export default function Sidebar({ compact = false, onDismiss, readyTrip }: {
                 </button>
               </p>
             ) : listStatus !== 'success' ? (
-              <div className="flex flex-col gap-4 px-1 py-2" aria-busy="true" aria-label="여행 목록을 불러오는 중">
-                {[0, 1, 2].map((i) => (
-                  <div key={i} className="flex flex-col gap-2">
-                    <div className="h-3.5 w-4/5 rounded shg-shimmer" />
-                    <div className="h-3 w-1/2 rounded shg-shimmer" />
+              <div className="shg-wait space-y-1 px-1.5" aria-busy="true" aria-label="여행 목록을 불러오는 중">
+                {[72, 48, 60].map(width => (
+                  <div key={width} className="flex min-h-10 items-center gap-2" aria-hidden>
+                    {compact && <div className="size-[38px] rounded-[9px] bg-surface-3" />}
+                    <div className="h-3 rounded bg-skeleton" style={{ width }} />
                   </div>
                 ))}
               </div>

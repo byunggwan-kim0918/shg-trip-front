@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { CalendarDays, ChevronDown, ChevronUp, List, Map as MapIcon, X } from 'lucide-react';
 import type { Itinerary, ItineraryStep } from '@/lib/types/itinerary';
 import { normalizeText } from '@/lib/utils/text';
@@ -59,6 +59,19 @@ export default function TripWorkspace({
   const detailsTitleId = useId();
   const detailsRef = useRef<HTMLDialogElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
+  const mapPaneRef = useRef<HTMLElement>(null);
+
+  // 짧은 화면에서 지도 아래의 장소 정보가 잘리지 않도록, 전환하거나 회전할 때만 맞춘다.
+  useEffect(() => {
+    if (mobileView !== 'map') return;
+    function revealMap() {
+      if (!wideLayout()) mapPaneRef.current?.scrollIntoView({ block: 'nearest' });
+    }
+    revealMap();
+    window.addEventListener('resize', revealMap);
+    return () => window.removeEventListener('resize', revealMap);
+  }, [mobileView, selectedDay]);
+
   const { destination, startDate, endDate, tags } = itinerary;
   const title = normalizeText(itinerary.title) || destination;
   const duration = nightsLabel(startDate, endDate);
@@ -204,7 +217,7 @@ export default function TripWorkspace({
             const timeline = timelineRef.current;
             if (!timeline) return;
             const scrollArea = wideLayout() ? timeline : timeline.closest('main');
-            if (scrollArea) scrollArea.scrollTop = 0;
+            if (scrollArea && (wideLayout() || mobileView === 'itinerary')) scrollArea.scrollTop = 0;
           }}
           onStepClick={onSelectStep}
           editMode={editMode}
@@ -237,8 +250,9 @@ export default function TripWorkspace({
       <PaneDivider controls={timelineId} />
       {/* WebGL이 0×0으로 초기화되거나 리사이즈되지 않게 접힌 지도도 레이아웃 크기를 유지한다. */}
       <section
+        ref={mapPaneRef}
         aria-label="여행 지도"
-        className={`min-h-72 min-w-0 flex-1 overflow-hidden lg:visible lg:relative lg:col-start-2 lg:row-start-1 lg:h-full lg:min-h-0  ${mobileView === 'map' ? 'relative' : 'invisible absolute inset-x-0 top-0 h-72'}`}
+        className={`${styles.mapPane} min-w-0 flex-1 overflow-hidden lg:visible lg:relative lg:col-start-2 lg:row-start-1 lg:h-full lg:min-h-0  ${mobileView === 'map' ? 'relative' : 'invisible absolute inset-x-0 top-0 h-72'}`}
       >
         <div className="absolute inset-0">
           <MapPanel

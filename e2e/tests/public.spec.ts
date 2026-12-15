@@ -185,6 +185,26 @@ test.describe('public surface (anonymous)', () => {
     }
   });
 
+  test('공개 코스·약관·새 여행에서 헤더의 로고 위치와 크기가 유지된다', async ({ page }) => {
+    const mark = page.locator('header a[href="/"] > span[aria-hidden="true"]');
+    const paths = ['/', '/trips', '/trips/seoul', '/trips/gangneung/1night-2days-ocean-cafe', '/terms', '/privacy', '/app/trips/new'];
+    await page.route('**/api/auth/session', route => route.fulfill({
+      json: { data: { isAuthenticated: true, user: { id: 1, guest: true } } },
+    }));
+    await page.route('**/api/proxy/trip-chats/current', route => route.fulfill({ json: { data: null } }));
+    for (const width of [320, 768, 1440]) {
+      await page.setViewportSize({ width, height: 840 });
+      let first;
+      for (const path of paths) {
+        await page.goto(path, { waitUntil: 'domcontentloaded' });
+        await expect(mark).toBeVisible();
+        first ??= await mark.boundingBox();
+        expect(await mark.boundingBox(), path + ' ' + width).toEqual(first);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      }
+    }
+  });
+
   test('로그인 취소와 연결 실패 후에도 돌아갈 화면을 유지하고 다시 시도한다', async ({ page }) => {
     await page.route('**/api/auth/oauth-state', route => route.fulfill({ status: 503, json: {} }));
     await page.goto('/login?error=denied&returnTo=%2Fapp%2Ftrips%2Fnew');

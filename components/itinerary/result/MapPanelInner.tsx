@@ -255,6 +255,15 @@ function ItineraryMapController({
 }) {
   const map = useMap();
   useMapEvent('click', onDismiss);
+  // Leaflet이 mousedown 때 지도에 포커스를 주면 스크롤 영역이 움직여 핀을 놓칠 수 있다.
+  // 키보드 탐색은 그대로 두고 포인터로 지도를 누를 때만 먼저 포커스를 맞춘다.
+  useEffect(() => {
+    const container = map.getContainer();
+    const focusMap = () => container.focus({ preventScroll: true });
+    container.addEventListener('mousedown', focusMap, true);
+    return () => container.removeEventListener('mousedown', focusMap, true);
+  }, [map]);
+
   const camera = useRef({ view, manual: false, syncing: false, fitted: '' });
   const [reset, setReset] = useState(0);
   const bounds = useMemo(() => L.latLngBounds(steps.flatMap(({ place }): LatLngTuple[] => (

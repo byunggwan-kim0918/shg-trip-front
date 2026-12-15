@@ -35,6 +35,11 @@
   font-variant-numeric: tabular-nums;
 }
 .summary span { white-space: nowrap; }
+@media (max-width: 63.999rem) and (max-height: 500px) {
+  .navigation { position: relative; top: auto; padding-block: 4px; }
+  .tabs { flex-basis: 21.5rem; }
+  .summary { flex-basis: 10rem; }
+}
 @media (width <= 360px) {
   .summary { column-gap: 5px; }
   .navigation { padding-inline: 12px; }
@@ -81,12 +86,54 @@
   box-shadow: 0 0 0 5px var(--card-bg);
   flex: none;
 }
-.visitBody {
-  --photo-edge: clamp(56px, 17cqw, 72px);
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
+.visitBody, .editBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 10px;
   overflow-wrap: anywhere;
+}
+.visitBody { --photo-edge: clamp(56px, 17cqw, 72px); }
+.visitBody > [data-photo], .editBody > [data-photo] {
+  grid-area: 1 / 2 / 3;
+}
+.details { grid-column: 1; min-width: 0; }
+.details:empty, .facts:empty { display: none; }
+/* 설명이 있으면 사진 아래까지 한 줄로 써서 짧은 주소와 대안 버튼이 떨어지지 않게 한다. */
+@container (max-width: 30rem) {
+  .visitBody:has(p[data-clamp]) > [data-photo] { grid-row-end: 2; }
+  .visitBody:has(p[data-clamp]) > .details { grid-column: 1 / -1; }
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+.facts > * { max-width: 100%; }
+@container (max-width: 20rem) {
+  .facts { column-gap: 5px; }
+}
+.disclosure {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex: none;
+  min-height: 32px;
+  white-space: nowrap;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.disclosure:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (pointer: coarse) {
+  .disclosure, .facts > a { min-height: 44px; }
 }
 .visitBody h3 {
   font-size: 17px;
@@ -116,7 +163,7 @@
     padding-left: 58px;
   }
   .visit { min-height: 60px; }
-  .visitBody { gap: 12px; }
+  .visitBody { column-gap: 12px; }
   .time {
     position: absolute;
     left: calc(-58px - 28px - var(--rail-gap));

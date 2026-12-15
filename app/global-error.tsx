@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
-import { THEME_BOOT_SCRIPT } from '@/lib/themeBoot';
+import { useEffect, useLayoutEffect } from 'react';
+import { applyInitialTheme, THEME_BOOT_SCRIPT } from '@/lib/themeBoot';
 import './globals.css';
 
 const CHUNK_LOAD_ERROR = /ChunkLoadError|Loading (CSS )?chunk|Failed to load chunk/;
@@ -22,6 +22,8 @@ function reloadOnceForChunkError(error: Error) {
 }
 
 export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
+  // 클라이언트에서 오류 문서로 교체하면 head에 삽입된 스크립트는 실행되지 않는다.
+  useLayoutEffect(applyInitialTheme, []);
   useEffect(() => {
     reloadOnceForChunkError(error);
   }, [error]);

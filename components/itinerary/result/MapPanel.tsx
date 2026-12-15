@@ -3,16 +3,13 @@
 import { useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { MapPin } from 'lucide-react';
+import { MapPlaceholder } from './ItinerarySkeleton';
 import type { ItineraryStep } from '@/lib/types/itinerary';
 import { useAppStore } from '@/lib/stores';
 
 const MapPanelInner = dynamic(() => import('./MapPanelInner'), {
   ssr: false,
-  loading: () => (
-    <div className="w-full h-full flex items-center justify-center bg-surface-2 text-muted text-sm">
-      지도 불러오는 중...
-    </div>
-  ),
+  loading: MapPlaceholder,
 });
 
 interface MapPanelProps {

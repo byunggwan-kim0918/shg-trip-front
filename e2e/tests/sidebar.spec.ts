@@ -99,6 +99,69 @@ test('내 여행에서 사진을 불러오지 못해도 제목과 메뉴가 남�
   await expect(page).toHaveURL(/\/app\/trips\/9101$/);
 });
 
+for (const detail of [false, true]) {
+  test(`${detail ? '일정 상세' : '내 여행'} 새로고침 시 세션과 데이터 조회 사이에 골격이 다시 깜빡이지 않는다`, async ({ page }) => {
+    await mockTrips(page);
+    await page.setViewportSize({ width: detail ? 1440 : 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: detail ? 'no-preference' : 'reduce' });
+    const main = page.getByRole('main');
+    const ready = main.locator(detail ? '[data-step-id]' : 'article').first();
+    await page.goto(detail ? ROUTES.trip(9101) : ROUTES.trips);
+    await expect(ready).toBeVisible();
+
+    let releaseSession!: () => void;
+    let releaseTrips!: () => void;
+    const session = new Promise<void>(resolve => { releaseSession = resolve; });
+    const trips = new Promise<void>(resolve => { releaseTrips = resolve; });
+    await page.route('**/api/auth/session', async route => { await session; await route.fallback(); });
+    const requests: string[] = [];
+    await page.route('**/api/proxy/itineraries**', async route => {
+      requests.push(route.request().url());
+      await trips;
+      await route.fallback();
+    });
+    const loading = main.locator('[data-trip-loading]');
+    const rect = () => loading.evaluate(el => {
+      const { x, y, width } = el.getBoundingClientRect();
+      return { x, y, width };
+    });
+    const sidebar = page.locator('#app-sidebar');
+    try {
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(loading).toBeVisible();
+      await expect(main).toHaveCSS('opacity', '1');
+      await expect(ready).toHaveCount(0);
+      await expect(sidebar).toHaveCount(0);
+      expect(requests).toHaveLength(0);
+      const initial = await rect();
+      if (detail) {
+        const rows = loading.locator('[data-pending-visits] > div');
+        await expect(rows.first()).toBeVisible();
+        const heights = await rows.evaluateAll(items => items.map(item => item.clientHeight));
+        expect(Math.min(...heights)).toBeGreaterThanOrEqual(120);
+      }
+      await main.evaluate(el => el.addEventListener('animationstart', event => {
+        if (event.target === el) el.setAttribute('data-restarted', 'true');
+      }));
+      releaseSession();
+      await expect(sidebar).toHaveCount(1);
+      await expect.poll(() => requests.length).toBeGreaterThan(0);
+      if (!detail) await expect(sidebar).toBeHidden();
+      expect(await rect()).toEqual(initial);
+      await expect(main).toHaveCSS('opacity', '1');
+      await expect(main).not.toHaveAttribute('data-restarted', 'true');
+      expect(await page.evaluate(() => document.getAnimations().some(
+        animation => animation.effect?.getTiming().iterations === Infinity,
+      ))).toBe(false);
+    } finally {
+      releaseSession();
+      releaseTrips();
+    }
+    await expect(ready).toBeVisible();
+    await expect(loading).toHaveCount(0);
+  });
+}
+
 test('창을 좁히면 열린 목록이 본문을 가리지 않고 다시 넓히면 이전 상태로 돌아간다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 820 });
   await mockTrips(page);
@@ -252,6 +315,31 @@ test('라이트·다크에서 로고와 포커스를 유지하고 지도와 사�
   await page.getByRole('button', { name: '일정 더보기' }).click();
   await page.getByRole('button', { name: '일정 편집', exact: true }).click();
   await page.getByRole('button', { name: '편집 완료' }).click();
+});
+
+test('작은 화면에서도 계정 안내와 취소 버튼까지 스크롤할 수 있다', async ({ page }) => {
+  await mockTrips(page);
+  for (const [width, height] of [[568, 320], [320, 568], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(ROUTES.trips);
+    if (width < 768) await page.getByRole('button', { name: '사이드바 열기' }).click();
+    const profile = page.getByRole('button', { name: '사용자 메뉴' });
+    for (const name of ['회원 탈퇴', '닉네임 변경']) {
+      await profile.click();
+      await page.getByRole('button', { name, exact: true }).click();
+      const dialog = page.getByRole('dialog', { name, exact: true });
+      await expect(dialog).toBeVisible();
+      const box = (await dialog.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(16);
+      expect(box.y + box.height).toBeLessThanOrEqual(height - 16);
+      await dialog.getByRole('heading', { name }).scrollIntoViewIfNeeded();
+      await expect(dialog.getByRole('heading', { name })).toBeInViewport({ ratio: 1 });
+      const cancel = dialog.getByRole('button', { name: '취소' });
+      await expect(cancel).toBeInViewport({ ratio: 1 });
+      await cancel.click();
+      await expect(profile).toBeFocused();
+    }
+  }
 });
 
 test('모바일에서 메뉴를 닫고 일정을 선택한 뒤 지도와 일정으로 돌아온다', async ({ page }, info) => {

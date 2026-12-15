@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import ThemeToggle from '@/components/common/ThemeToggle';
-import Logo from '@/components/common/Logo';
+import PublicHeader from './PublicHeader';
 
 /** 개인정보 문의처. TODO: 실제로 받는 주소로 교체. */
 export const LEGAL_CONTACT_EMAIL = 'contact@myshgtrip.com';
@@ -22,14 +22,11 @@ export default function LegalPage({
   sections: LegalSection[];
 }) {
   return (
-    <div className="min-h-[100dvh] bg-surface px-5 py-5 sm:py-10">
-      <article className="mx-auto w-full max-w-[720px]">
-        <header className="flex items-center justify-between">
-          <Link href="/" aria-label="홈으로" className="grid size-11 place-items-center rounded-xl">
-            <Logo size={36} />
-          </Link>
-          <ThemeToggle />
-        </header>
+    <div className="min-h-dvh bg-surface pb-10">
+      <PublicHeader>
+        <ThemeToggle />
+      </PublicHeader>
+      <article className="mx-auto w-full max-w-[760px] px-5 sm:pt-8">
         <h1 className="mt-6 text-[26px] font-extrabold tracking-[-0.02em] text-foreground">{title}</h1>
         <p className="mt-1 text-xs text-muted-2 tabular-nums">시행일 {effectiveDate}</p>
         <p className="mt-5 text-sm leading-relaxed text-text-2">{intro}</p>

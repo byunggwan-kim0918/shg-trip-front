@@ -19,11 +19,11 @@ export default function PlaceFactsLine({ step }: { step: ItineraryStep }) {
 
   return (
     <>
-      {cost && <FactChip label={cost} icon={<Ticket size={10} className="shrink-0" aria-hidden="true" />} />}
-      {entry && <FactChip label={entry} icon={<DoorClosed size={10} className="shrink-0" aria-hidden="true" />} />}
-      {closed && <FactChip label={closed} icon={<CalendarX size={10} className="shrink-0" aria-hidden="true" />} />}
-      {meal && <FactChip label={meal} icon={<Utensils size={10} className="shrink-0" aria-hidden="true" />} />}
-      {reservation && <FactChip label={reservation} icon={<BookmarkCheck size={10} className="shrink-0" aria-hidden="true" />} />}
+      {cost && <FactChip label={cost} icon={<Ticket size={12} className="shrink-0" aria-hidden="true" />} />}
+      {entry && <FactChip label={entry} icon={<DoorClosed size={12} className="shrink-0" aria-hidden="true" />} />}
+      {closed && <FactChip label={closed} icon={<CalendarX size={12} className="shrink-0" aria-hidden="true" />} />}
+      {meal && <FactChip label={meal} icon={<Utensils size={12} className="shrink-0" aria-hidden="true" />} />}
+      {reservation && <FactChip label={reservation} icon={<BookmarkCheck size={12} className="shrink-0" aria-hidden="true" />} />}
       {website && (
         <a
           href={website}
@@ -32,7 +32,7 @@ export default function PlaceFactsLine({ step }: { step: ItineraryStep }) {
           onClick={(e) => e.stopPropagation()}
           className="inline-flex items-center gap-1 text-accent-weak-fg hover:underline"
         >
-          <Globe size={10} className="shrink-0" aria-hidden="true" />
+          <Globe size={12} className="shrink-0" aria-hidden="true" />
           홈페이지
         </a>
       )}
@@ -42,7 +42,7 @@ export default function PlaceFactsLine({ step }: { step: ItineraryStep }) {
           onClick={(e) => e.stopPropagation()}
           className="inline-flex items-center gap-1 tabular-nums text-accent-weak-fg hover:underline"
         >
-          <Phone size={10} className="shrink-0" aria-hidden="true" />
+          <Phone size={12} className="shrink-0" aria-hidden="true" />
           {place.phone}
         </a>
       )}

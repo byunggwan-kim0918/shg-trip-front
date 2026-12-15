@@ -35,11 +35,7 @@
 
   /* line */
   --card-border: #e6e9ef;          /* hairline. 구획은 긋되 무게는 싣지 않는다(레퍼런스 실측: 0.5px solid 68곳) */
-  /* 스켈레톤 바. 흰 카드 위에 얹히므로 캔버스가 아니라 카드 기준으로 대비를 잡는다.
-     이전엔 surface-2(#fbfbfd)↔surface-3(#f4f5f8)을 써서 진폭이 7/255밖에 안 돼
-     shimmer가 움직이는 게 보이지 않았다. */
   --skeleton: #e2e6ec;
-  --skeleton-sheen: #f4f6f9;
   --divider: #f0f1f4;              /* 구분선 */
 
   /* sidebar / header (surface 계열에 정렬) */
@@ -119,7 +115,6 @@
 
   --card-border: #32363f;
   --skeleton: #252932;
-  --skeleton-sheen: #343a45;
   --divider: #262a33;
 
   --sidebar-bg: #15171d;
@@ -197,6 +192,7 @@
   --color-surface-3: var(--surface-3);
   --color-surface-hover: var(--surface-hover);
   --color-field: var(--field);
+  --color-skeleton: var(--skeleton);
 
   --color-card-border: var(--card-border);
   --color-divider: var(--divider);
@@ -264,22 +260,18 @@ body {
   to { transform: rotate(360deg); }
 }
 
-/* 스켈레톤 shimmer */
-@keyframes shg-shimmer {
-  0% { background-position: -240px 0; }
-  100% { background-position: 240px 0; }
-}
-
 @keyframes shg-fade-in {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 .shg-spin { animation: shg-spin 0.7s linear infinite; }
-.shg-shimmer {
-  background: linear-gradient(90deg, var(--skeleton) 25%, var(--skeleton-sheen) 37%, var(--skeleton) 63%);
-  background-size: 400px 100%;
-  animation: shg-shimmer 1.4s linear infinite;
+/* 세션 확인에서 데이터 조회로 넘어가도 같은 main을 유지해 표시 지연을 한 번만 적용한다. */
+.shg-trip-main:has([data-trip-loading]), .shg-wait {
+  animation: shg-fade 140ms ease-out 180ms backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shg-trip-main:has([data-trip-loading]), .shg-wait { animation-duration: 0s; }
 }
 
 @keyframes shg-turn-in {

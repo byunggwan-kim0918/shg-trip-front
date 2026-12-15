@@ -342,7 +342,7 @@ export default function TimelinePanel({
           )}
           {extra.length > 0 && (
             <button type="button" data-trip-notes aria-expanded={notesOpen} aria-controls={notesId}
-              className="ml-auto inline-flex min-h-8 shrink-0 items-center gap-0.5 text-[13px] font-medium text-accent hover:underline pointer-coarse:-my-1.5 pointer-coarse:min-h-11"
+              className={`ml-auto ${styles.disclosure}`}
               onClick={() => setExpandedNotes(notesOpen ? null : notesId)}>
               참고 {extra.length}개
               <ChevronDown aria-hidden size={14} className={notesOpen ? 'rotate-180' : undefined} />
