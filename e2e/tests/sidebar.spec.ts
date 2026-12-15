@@ -317,6 +317,31 @@ test('라이트·다크에서 로고와 포커스를 유지하고 지도와 사�
   await page.getByRole('button', { name: '편집 완료' }).click();
 });
 
+test('작은 화면에서도 계정 안내와 취소 버튼까지 스크롤할 수 있다', async ({ page }) => {
+  await mockTrips(page);
+  for (const [width, height] of [[568, 320], [320, 568], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(ROUTES.trips);
+    if (width < 768) await page.getByRole('button', { name: '사이드바 열기' }).click();
+    const profile = page.getByRole('button', { name: '사용자 메뉴' });
+    for (const name of ['회원 탈퇴', '닉네임 변경']) {
+      await profile.click();
+      await page.getByRole('button', { name, exact: true }).click();
+      const dialog = page.getByRole('dialog', { name, exact: true });
+      await expect(dialog).toBeVisible();
+      const box = (await dialog.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(16);
+      expect(box.y + box.height).toBeLessThanOrEqual(height - 16);
+      await dialog.getByRole('heading', { name }).scrollIntoViewIfNeeded();
+      await expect(dialog.getByRole('heading', { name })).toBeInViewport({ ratio: 1 });
+      const cancel = dialog.getByRole('button', { name: '취소' });
+      await expect(cancel).toBeInViewport({ ratio: 1 });
+      await cancel.click();
+      await expect(profile).toBeFocused();
+    }
+  }
+});
+
 test('모바일에서 메뉴를 닫고 일정을 선택한 뒤 지도와 일정으로 돌아온다', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockTrips(page);

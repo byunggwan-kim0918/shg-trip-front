@@ -10,6 +10,8 @@ import Portal from '@/components/common/Portal';
 import { useModalA11y } from '@/lib/hooks/useModalA11y';
 import { toggleThemeWithTransition } from '@/lib/theme';
 
+const ACCOUNT_DIALOG_CLASS = 'max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-[10px] border border-card-border bg-card-bg p-5 shadow-xl';
+
 /** 사이드바 아래의 계정 메뉴. rail이면 접힌 사이드바 폭에 맞춰 아바타만 보이고 메뉴를 옆으로 연다. */
 export default function AvatarMenu({ rail = false }: { rail?: boolean }) {
   const menuId = useId();
@@ -185,7 +187,7 @@ function WithdrawModal({ open, provider, returnFocusRef, onClose }: {
   }, []);
 
   useEffect(() => {
-    if (open) inputRef.current?.focus();
+    if (open) inputRef.current?.focus({ preventScroll: true });
   }, [open]);
 
   useEffect(() => {
@@ -221,15 +223,15 @@ function WithdrawModal({ open, provider, returnFocusRef, onClose }: {
   return (
     <Portal>
       <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" onClick={cancel}>
-        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="회원 탈퇴" className="w-full max-w-sm rounded-[10px] border border-card-border bg-card-bg p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="회원 탈퇴" className={`${ACCOUNT_DIALOG_CLASS} [@media(max-height:400px)]:max-w-lg [@media(max-height:400px)]:py-3`} onClick={(e) => e.stopPropagation()}>
           <h2 className="text-[17px] font-bold text-foreground">회원 탈퇴</h2>
-          <ul className="mt-3 list-disc space-y-1 pl-4 text-sm text-text-2">
+          <ul className="mt-2 list-disc space-y-1 pl-4 text-sm text-text-2 [@media(max-height:400px)]:space-y-0.5 [@media(max-height:400px)]:leading-[18px]">
             <li>내 여행 일정이 모두 삭제되고 되돌릴 수 없어요.</li>
             <li>공유한 링크도 더 이상 열리지 않아요.</li>
             <li>같은 소셜 계정으로 다시 가입하면 새 계정으로 시작하지만, 반복된 요청으로 걸린 생성 제한은 그대로예요.</li>
             <li>본인 확인을 위해 {provider ? PROVIDER_LABEL[provider] : '소셜'} 로그인 화면으로 이동해요.</li>
           </ul>
-          <label htmlFor="withdraw-phrase" className="mt-4 block text-xs font-semibold text-muted-2">
+          <label htmlFor="withdraw-phrase" className="mt-2 block text-xs font-semibold text-muted-2">
             계속하려면 &lsquo;{WITHDRAW_PHRASE}&rsquo;를 입력해 주세요
           </label>
           <input
@@ -245,7 +247,7 @@ function WithdrawModal({ open, provider, returnFocusRef, onClose }: {
             autoComplete="off"
             aria-invalid={wrongPhrase}
             aria-describedby={wrongPhrase ? 'withdraw-phrase-hint' : undefined}
-            className={`mt-1.5 w-full rounded-[10px] border bg-surface-3 px-3.5 py-2.5 text-base text-foreground outline-none sm:text-sm ${
+            className={`mt-1.5 h-11 w-full rounded-[10px] border bg-surface-3 px-3.5 text-base text-foreground outline-none sm:pointer-fine:text-sm ${
               wrongPhrase ? 'border-danger' : 'border-card-border focus:border-accent'
             }`}
           />
@@ -253,7 +255,7 @@ function WithdrawModal({ open, provider, returnFocusRef, onClose }: {
             <p id="withdraw-phrase-hint" className="mt-1.5 text-xs font-semibold text-danger">&lsquo;{WITHDRAW_PHRASE}&rsquo;를 정확히 입력해 주세요.</p>
           )}
           {error && <p className="mt-2 text-xs font-semibold text-danger">{error}</p>}
-          <div className="mt-5 flex justify-end gap-2">
+          <div className="mt-3 flex justify-end gap-2">
             <button type="button" onClick={cancel} disabled={navigating} className="min-h-[44px] rounded-[10px] px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover disabled:opacity-50">취소</button>
             <button type="button" onClick={withdraw} disabled={!valid || busy || !provider} className="min-h-[44px] rounded-[10px] bg-danger px-4 py-2 text-sm font-bold text-accent-fg transition-colors hover:opacity-90 disabled:opacity-50">{busy ? '이동 중...' : '본인 확인 후 탈퇴'}</button>
           </div>
@@ -287,7 +289,7 @@ function NicknameModal({
   // 열 때마다 key로 새로 마운트되므로 초기값은 useState가 맡는다. 여기서 되돌리면 저장 실패 뒤
   // busy가 바뀔 때 입력값과 오류 문구가 함께 지워진다.
   useEffect(() => {
-    if (open) inputRef.current?.focus();
+    if (open) inputRef.current?.focus({ preventScroll: true });
   }, [open]);
 
   useEffect(() => {
@@ -330,7 +332,7 @@ function NicknameModal({
   return (
     <Portal>
       <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" onClick={() => { if (!busy) onClose(); }}>
-        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="닉네임 변경" className="w-full max-w-sm rounded-[10px] border border-card-border bg-card-bg p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="닉네임 변경" className={ACCOUNT_DIALOG_CLASS} onClick={(e) => e.stopPropagation()}>
           <h2 className="text-[17px] font-bold text-foreground">닉네임 변경</h2>
           <input
             ref={inputRef}
@@ -343,7 +345,7 @@ function NicknameModal({
             }}
             maxLength={20}
             placeholder="닉네임 (2~20자)"
-            className="mt-4 w-full rounded-[10px] border border-card-border bg-surface-3 px-3.5 py-2.5 text-base text-foreground outline-none focus:border-accent sm:text-sm"
+            className="mt-4 h-11 w-full rounded-[10px] border border-card-border bg-surface-3 px-3.5 text-base text-foreground outline-none focus:border-accent sm:pointer-fine:text-sm"
           />
           {error && <p className="mt-2 text-xs font-semibold text-danger">{error}</p>}
           <div className="mt-5 flex justify-end gap-2">
