@@ -72,8 +72,8 @@ export async function fetchGenerationQuota(): Promise<GenerationQuota> {
 }
 
 /** GET /api/itineraries/{id} */
-export async function fetchItinerary(id: number): Promise<Itinerary> {
-  const res = await authFetch(`/api/itineraries/${id}`);
+export async function fetchItinerary(id: number, signal?: AbortSignal): Promise<Itinerary> {
+  const res = await authFetch(`/api/itineraries/${id}`, { signal });
   if (!res.ok) throw new Error('일정을 불러오는데 실패했습니다.');
   return parseJson<Itinerary>(res);
 }
@@ -172,7 +172,7 @@ export async function moveStep(itineraryId: number, stepId: number, toDay: numbe
 }
 
 /** GET /api/places/search?keyword&lat&lng. 그날 동선 둘레에서 이름으로 찾는다. */
-export async function searchPlacesNear(keyword: string, lat: number, lng: number, radiusKm = 10): Promise<Place[]> {
+export async function searchPlacesNear(keyword: string, lat: number, lng: number, radiusKm: number): Promise<Place[]> {
   const q = new URLSearchParams({ keyword, lat: String(lat), lng: String(lng), radius: String(radiusKm), size: '10' });
   const res = await authFetch(`/api/places/search?${q.toString()}`);
   if (!res.ok) throw new Error(await errorMessage(res, '장소를 찾지 못했습니다.'));

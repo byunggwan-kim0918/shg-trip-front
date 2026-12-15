@@ -208,7 +208,7 @@ test.describe('@replay guest generation without LLM', () => {
     expect((await stepsFor(page, id)).some((s) => s.id === added!.id)).toBe(false);
     await assertDayTimes(page, await stepsFor(page, id), 1);
 
-    await page.getByRole('tab', { name: /Day 2/ }).click();
+    await page.getByRole('tab', { name: /2일차/ }).click();
     const day2 = (await stepsFor(page, id)).filter((s) => s.dayNumber === 2);
     let updated: ItineraryStep[] | undefined;
     for (let index = day2.length - 2; index >= 0; index--) {

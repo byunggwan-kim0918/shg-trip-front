@@ -50,7 +50,7 @@ export function TravelStories({ courses }: { courses: LandingCourse[] }) {
         <div className={styles.storyCaption}>
           <p>{course.city} 첫날</p>
           <h2>{course.headline}</h2>
-          <Link href={course.href} className={styles.textLink}>하루 일정 보기 <ArrowDownRight size={17} aria-hidden /></Link>
+          <Link href={course.href} className={styles.textLink}>전체 일정 보기 <ArrowDownRight size={17} aria-hidden /></Link>
         </div>
       </div>
     </section>
@@ -62,9 +62,7 @@ export function CourseExplorer({ courses }: { courses: LandingCourse[] }) {
   const [day, setDay] = useState(0);
   const course = courses[city];
   if (!course) return null;
-  const { stops, title } = course.days[day];
-  const cost = stops.reduce((total, stop) => total + (stop.cost ?? 0), 0);
-  const hasCost = stops.some(({ cost }) => cost !== null);
+  const { stops, title, price } = course.days[day];
 
   return (
     <section id="courses" className={`${styles.frame} ${styles.courses}`} aria-labelledby="courses-title">
@@ -81,7 +79,7 @@ export function CourseExplorer({ courses }: { courses: LandingCourse[] }) {
           </div>
           <Image className={styles.coursePhoto} src={course.photo.src} alt={course.photo.alt}
             width={course.photo.width} height={course.photo.height} unoptimized />
-          <p className={styles.coursePeriod}>{course.city} · {course.days.length - 1}박 {course.days.length}일</p>
+          <p className={styles.coursePeriod}>{course.overview}</p>
           <h3>{title}</h3>
           <Link href={course.href} className={styles.textLink}>{course.city} 전체 일정 보기 <ArrowUpRight size={17} aria-hidden /></Link>
         </div>
@@ -92,7 +90,7 @@ export function CourseExplorer({ courses }: { courses: LandingCourse[] }) {
                 <button key={item.title} type="button" aria-pressed={day === index} onClick={() => setDay(index)}>{index + 1}일차</button>
               ))}
             </div>
-            <span>{stops.length}곳</span>
+            <span>{day + 1}일차 {stops.length}곳</span>
           </div>
           <ol className={styles.courseTimeline} aria-label={`${course.city} ${day + 1}일차 일정`}>
             {stops.map(({ name, start, move }) => (
@@ -102,7 +100,7 @@ export function CourseExplorer({ courses }: { courses: LandingCourse[] }) {
               </li>
             ))}
           </ol>
-          {hasCost && <p className={styles.fee}><span>방문지 예상 비용 · {course.partySize}명</span><b>{cost.toLocaleString('ko-KR')}원</b></p>}
+          <p className={styles.fee}><span>{day + 1}일차 장소 비용 · {course.partySize}인</span><b>{price}</b></p>
         </div>
       </div>
     </section>

@@ -10,7 +10,7 @@ import TripCreationLayout from '@/components/layout/TripCreationLayout';
 function MainShellSkeleton({ itineraryDetail, tripList }: { itineraryDetail: boolean; tripList: boolean }) {
   return (
     <div className="flex h-[100dvh] overflow-hidden bg-surface" aria-busy="true" aria-label="불러오는 중">
-      <aside className={`hidden shrink-0 flex-col gap-5 border-r border-sidebar-border bg-sidebar-bg px-3.5 md:flex ${itineraryDetail ? 'w-52' : 'w-[264px]'}`}>
+      <aside className={`hidden shrink-0 flex-col gap-5 border-r border-sidebar-border bg-sidebar-bg px-3.5 md:flex ${itineraryDetail ? 'w-52' : tripList ? 'w-[clamp(208px,17vw,240px)]' : 'w-[264px]'}`}>
         <div className="flex h-14 items-center gap-2.5 px-0.5">
           <div className="h-7 w-7 rounded-lg shg-shimmer" />
           <div className="h-3.5 w-20 rounded shg-shimmer" />

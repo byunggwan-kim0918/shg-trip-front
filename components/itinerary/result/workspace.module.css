@@ -87,6 +87,7 @@
 .quick { display: none; }
 @media (width < 64rem) {
   .tools { flex-wrap: wrap; }
+  .workspace:has(.tools[data-view=map]) [data-trip-notes] { display: none; }
   /* 태블릿의 단일 열에서는 사진과 본문을 같은 읽기 폭에 두고 지도는 끝까지 펼친다. */
   .tools, .workspace [data-day-navigation], .workspace [role="tabpanel"] {
     width: min(100%, 44rem);

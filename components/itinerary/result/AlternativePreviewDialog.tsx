@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { AlertTriangle, ArrowRight, CheckCircle2, Info } from 'lucide-react';
+import { ArrowRight, Bookmark } from 'lucide-react';
 import Portal from '@/components/common/Portal';
 import { useModalA11y } from '@/lib/hooks/useModalA11y';
 import { previewAlternative, StepEditError } from '@/lib/data/itineraryService';
 import type { AlternativeOption, AlternativePreview, ItineraryStep, PreviewLeg } from '@/lib/types/itinerary';
 import { formatDuration } from '@/lib/utils/format';
 import { formatOpeningHours } from '@/lib/utils/openingHours';
+import { resolveParticles } from '@/lib/utils/text';
 import { placeDescription } from '@/lib/utils/placeDescription';
 import { displayName } from '@/lib/utils/placeName';
 import { MODE_LABEL } from './TransitInfo';
@@ -184,7 +185,7 @@ export default function AlternativePreviewDialog({
   else if (outsideHours) warnings.push(`머무는 시간(${timeRange})이 영업시간을 벗어나요.`);
   if (preview?.alreadyOnDay != null) warnings.push(`${preview.alreadyOnDay}일차 일정에 이미 있는 곳이에요.`);
   if ((preview?.nights ?? 1) > 1) warnings.push(`같은 숙소에 묵는 ${preview!.nights}박이 모두 바뀌어요.`);
-  if (preview?.blockedReason) warnings.push(preview.blockedReason);
+  if (preview?.blockedReason) warnings.push(resolveParticles(preview.blockedReason));
   const blocked = !!preview?.blockedReason;
 
   return (
@@ -207,7 +208,7 @@ export default function AlternativePreviewDialog({
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <h2 id="alt-preview-title" className="text-xl font-bold text-foreground">방문 장소 변경</h2>
               <span className="text-[13px] font-semibold tabular-nums text-accent">
-                {step.dayNumber}일차{timeRange && ' · ' + timeRange}
+                현재 {step.dayNumber}일차{timeRange && ' · ' + timeRange}
               </span>
             </div>
             <dl className="mt-4 grid grid-cols-[3rem_minmax(0,1fr)] items-baseline gap-x-2 gap-y-2 rounded-xl bg-accent-soft px-3 py-4 text-sm sm:px-4">
@@ -276,10 +277,10 @@ export default function AlternativePreviewDialog({
                 )}
 
                 {warnings.length > 0 && (
-                  <ul className="space-y-1 rounded-[10px] border border-warn-border bg-warn-bg px-3 py-2.5 text-xs">
+                  <ul className="space-y-1 text-[13px] leading-relaxed">
                     {warnings.map((w) => (
                       <li key={w} className="flex items-start gap-1.5 font-semibold text-text-2">
-                        <AlertTriangle size={12} className="mt-[2px] shrink-0 text-warn-fg" aria-hidden="true" />
+                        <Bookmark size={14} className="mt-[3px] shrink-0 text-accent" aria-hidden="true" />
                         <span className="min-w-0">{w}</span>
                       </li>
                     ))}
@@ -289,32 +290,19 @@ export default function AlternativePreviewDialog({
                   </ul>
                 )}
 
-                {preview.resolvedNotices.length > 0 && (
-                  <section>
-                    <h3 className="text-xs font-bold tracking-[0.03em] text-muted-2">바꾸면 해결돼요</h3>
-                    <ul className="mt-1.5 space-y-1 text-xs">
-                      {preview.resolvedNotices.map((n) => (
-                        <li key={n} className="flex items-start gap-1.5 text-text-2">
-                          <CheckCircle2 size={12} className="mt-[2px] shrink-0 text-success" aria-hidden="true" />
-                          <span className="min-w-0">{n}</span>
-                        </li>
-                      ))}
+                {[
+                  { label: '바꾸기 전에 확인해 주세요', notes: preview.newNotices, tone: 'text-accent' },
+                  { label: '미리보기에서 사라진 안내', notes: preview.resolvedNotices, tone: 'text-muted' },
+                ].map(({ label, notes, tone }) => notes.length > 0 && (
+                  <section key={label} className="space-y-1 break-keep text-[13px] leading-relaxed [overflow-wrap:anywhere]">
+                    <h3 className={`font-semibold ${tone}`}>{label}</h3>
+                    <ul className="space-y-1 text-text-2">
+                      {[...new Set(notes.map(resolveParticles))].map(note => <li key={note}>{note}</li>)}
                     </ul>
                   </section>
-                )}
-
-                {preview.newNotices.length > 0 && (
-                  <section>
-                    <h3 className="text-xs font-bold tracking-[0.03em] text-muted-2">바꾸면 새로 생기는 안내</h3>
-                    <ul className="mt-1.5 space-y-1 text-xs">
-                      {preview.newNotices.map((n) => (
-                        <li key={n} className="flex items-start gap-1.5 text-text-2">
-                          <Info size={12} className="mt-[2px] shrink-0 text-warn-fg" aria-hidden="true" />
-                          <span className="min-w-0">{n}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
+                ))}
+                {!preview.blockedReason && (
+                  <p className="text-xs leading-relaxed text-muted">장소를 바꾸면 다른 곳의 방문 시각도 달라질 수 있어요.</p>
                 )}
               </div>
             )}

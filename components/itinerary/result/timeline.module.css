@@ -23,6 +23,8 @@
   min-width: 0;
 }
 .summary {
+  flex: 1 1 auto;
+  min-height: 32px;
   display: flex;
   gap: 2px 7px;
   align-items: center;
@@ -33,6 +35,10 @@
   font-variant-numeric: tabular-nums;
 }
 .summary span { white-space: nowrap; }
+@media (width <= 360px) {
+  .summary { column-gap: 5px; }
+  .navigation { padding-inline: 12px; }
+}
 .stop {
   --rail-gap: 6px;
   display: flex;
@@ -76,6 +82,7 @@
   flex: none;
 }
 .visitBody {
+  --photo-edge: clamp(56px, 17cqw, 72px);
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -90,32 +97,10 @@
   margin-top: 6px;
   word-break: keep-all;
 }
-.visitBody > [data-photo] {
-  width: var(--photo-width, 64px);
-  height: var(--photo-height, 60px);
-}
-.visitBody > [data-photo="art"] {
-  width: 48px;
-  height: 48px;
+.visitBody > [data-photo="contain"] {
+  background: var(--surface-3);
 }
 .shortDay .transit { margin-block: 6px 8px; }
-
-/* 로딩에 실패하면 다음 장소의 사진이 대표가 된다. 원본 비율을 지켜야 하는 사진은 제외한다. */
-.shortDay > :nth-child(1 of :has(.visitBody > [data-photo="cover"])) .visitBody {
-  flex-direction: column;
-  gap: 12px;
-
-  & > :first-child { width: 100%; }
-  & > [data-photo="cover"] {
-    width: min(100%, 560px);
-    height: auto;
-    aspect-ratio: 2.36;
-    max-height: min(220px, 32svh);
-    border-radius: 8px;
-  }
-  & > [data-photo="cover"] > button { position: absolute; inset: 0; display: block; }
-  & > [data-photo="cover"] > button > img { object-position: 50% 56%; }
-}
 
 @media (min-width: 64rem) {
   .navigation { padding: 10px 4% 12px; }
@@ -131,11 +116,7 @@
     padding-left: 58px;
   }
   .visit { min-height: 60px; }
-  .visitBody {
-    gap: 12px;
-    --photo-width: clamp(76px, 21cqw, 98px);
-    --photo-height: 72px;
-  }
+  .visitBody { gap: 12px; }
   .time {
     position: absolute;
     left: calc(-58px - 28px - var(--rail-gap));

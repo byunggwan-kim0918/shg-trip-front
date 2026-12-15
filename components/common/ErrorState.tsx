@@ -1,5 +1,6 @@
 import { AlertCircle, RotateCcw } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { resolveParticles } from '@/lib/utils/text';
 
 interface Props {
   title?: string;
@@ -25,6 +26,10 @@ export default function ErrorState({
   className = '',
   children,
 }: Props) {
+  const message = resolveParticles(description);
+  const lines = errorCode === 'PLANNING_011'
+    ? message.split(/(?<=다\.|요\.)\s+|\n+/).filter(Boolean)
+    : [message];
   return (
     <div
       className={`rounded-xl border border-danger/30 bg-card-bg px-6 py-8 text-center ${className}`}
@@ -33,9 +38,13 @@ export default function ErrorState({
         <AlertCircle size={26} aria-hidden="true" />
       </div>
       <div className="text-[17px] font-extrabold tracking-[-0.02em] text-foreground">{title}</div>
-      <div className="mt-2 text-[13px] leading-relaxed text-muted">{description}</div>
+      <div role="alert" className="mt-3 space-y-2 break-keep text-sm leading-relaxed text-muted [overflow-wrap:anywhere]">
+        {lines.map((line, index) => (
+          <p key={index} className={index === 0 ? 'text-text-2' : undefined}>{line}</p>
+        ))}
+      </div>
       {children}
-      <div className="mt-5 flex justify-center gap-2.5">
+      <div className="mt-5 flex flex-wrap justify-center gap-2.5">
         {onRetry && (
           <button
             type="button"

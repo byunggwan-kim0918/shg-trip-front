@@ -46,7 +46,7 @@ export default function BudgetOptions({ comparison, budget, onEdit, onBudgetEdit
     <section className="mt-2 text-xs leading-relaxed text-muted-2">
       <h3 className="font-semibold text-foreground">{excess > 0 ? '비용 내역과 예산 조정' : '비용 내역'}</h3>
       <div className="mt-1 space-y-1">
-        <p className="font-semibold text-foreground">현재 방문 유지 · {atLeast(currentTotal, current)}</p>
+        <p className="font-semibold text-foreground">현재 일정 비용 · {atLeast(currentTotal, current)}</p>
         <p>{budgetLabel} {won(budget)}</p>
         <p>{assessmentText(assessment, current, budget)}</p>
         <CostBreakdown costs={current} />

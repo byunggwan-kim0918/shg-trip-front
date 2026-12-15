@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Coffee, Route, GripVertical } from 'lucide-react';
+import { resolveParticles } from '@/lib/utils/text';
+import { ChevronDown, Coffee, Route, GripVertical } from 'lucide-react';
 import {
   DndContext,
   closestCenter,
@@ -22,10 +23,10 @@ import {
 import type { AlternativeOption, DayGroup, Itinerary, ItineraryStep } from '@/lib/types/itinerary';
 import { groupStepsByDay } from '@/lib/types/itinerary';
 import { useItineraryStore } from '@/lib/stores/useItineraryStore';
-import { formatBudget, formatDuration, isIntercityMode } from '@/lib/utils/format';
+import { formatBudget, formatDuration, isIntercityMode, toMinutes } from '@/lib/utils/format';
 import { displayName } from '@/lib/utils/placeName';
 import { getDayColor } from '@/lib/constants/dayColors';
-import type { QualityNoticeSummary } from '@/lib/utils/qualityNotices';
+import type { ParsedNotice, QualityNoticeSummary } from '@/lib/utils/qualityNotices';
 import StepCard from './StepCard';
 import styles from './timeline.module.css';
 import SortableStepCard from './SortableStepCard';
@@ -36,7 +37,7 @@ import QualityNotices from './QualityNotices';
 import AlternativePreviewDialog from './AlternativePreviewDialog';
 
 const FREE_TIME_THRESHOLD_MIN = 90;
-const FEATURE_PHOTO_MAX_STOPS = 3;
+const SHORT_DAY_MAX_STOPS = 3;
 const TAB_FADE = 'linear-gradient(to right, #000 calc(100% - 40px), transparent)';
 
 const DRAG_INSTRUCTIONS: ScreenReaderInstructions = {
@@ -60,13 +61,6 @@ interface TimelinePanelProps {
   /** 걸린 Day 탭에는 점을, 선택된 Day에는 그날 항목을 보인다.
    *  공유 공개 뷰는 보는 사람이 고칠 수 없는 정보라 넘기지 않는다. */
   qualityNotices?: QualityNoticeSummary;
-}
-
-function toMinutes(hhmm: string | null): number | null {
-  if (!hhmm) return null;
-  const [h, m] = hhmm.split(':').map(Number);
-  if (Number.isNaN(h) || Number.isNaN(m)) return null;
-  return h * 60 + m;
 }
 
 function freeGapMinutes(prev: ItineraryStep, next: ItineraryStep): number {
@@ -109,12 +103,26 @@ export default function TimelinePanel({
   // alternativeError는 ResultLayout의 Toast에서 표시하므로 여기선 구독하지 않는다.
   const { expandedStepId, toggleExpandStep, selectAlternativeStep, isSelectingAlternative,
     clearAlternativeError, reportAlternativeError, reorderStepsAction, addStepAction, moveStepAction,
-    isEditingSteps } = useItineraryStore();
+    isEditingSteps, savedEdit, undoStepEdit } = useItineraryStore();
   const [pendingSwap, setPendingSwap] = useState<{ stepId: number; alternativeId: number } | null>(null);
   const swapStepCardRef = useRef<HTMLElement | null>(null);
   const dayPanelId = useId();
+  const [expandedNotes, setExpandedNotes] = useState<string | null>(null);
+  function selectDay(day: number) {
+    setExpandedNotes(null);
+    onDayChange(day);
+  }
   const dayGroups: DayGroup[] = groupStepsByDay(itinerary.steps);
   const currentGroup = dayGroups.find((g) => g.dayNumber === selectedDay) ?? dayGroups[0];
+
+  const editTarget = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!editMode || !savedEdit?.focusId) return;
+    const frame = requestAnimationFrame(() => {
+      editTarget.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [savedEdit, editMode]);
 
   // 모바일은 본문, 데스크톱은 일정표가 스크롤된다. 탭 바로 앞의 기준점으로 두 경우를 함께 감지한다.
   const navigationStart = useRef<HTMLDivElement>(null);
@@ -174,11 +182,11 @@ export default function TimelinePanel({
   };
   const positionOf = (id: string | number) => currentGroup.steps.findIndex((s) => s.id === Number(id)) + 1;
   const announcements: Announcements = {
-    onDragStart: ({ active }) => `${placeName(active.id)}을(를) 집었어요. 지금 ${positionOf(active.id)}번째예요.`,
+    onDragStart: ({ active }) => resolveParticles(`${placeName(active.id)}을(를) 집었어요. 지금 ${positionOf(active.id)}번째예요.`),
     onDragOver: ({ active, over }) =>
-      over ? `${placeName(active.id)}이(가) ${positionOf(over.id)}번째 자리 위에 있어요.` : undefined,
+      over ? resolveParticles(`${placeName(active.id)}이(가) ${positionOf(over.id)}번째 자리 위에 있어요.`) : undefined,
     onDragEnd: ({ active, over }) =>
-      over ? `${placeName(active.id)}을(를) ${positionOf(over.id)}번째로 옮겼어요.` : `${placeName(active.id)}을(를) 놓았어요.`,
+      over ? resolveParticles(`${placeName(active.id)}을(를) ${positionOf(over.id)}번째로 옮겼어요.`) : resolveParticles(`${placeName(active.id)}을(를) 놓았어요.`),
     onDragCancel: ({ active }) => `${placeName(active.id)} 옮기기를 취소했어요.`,
   };
 
@@ -225,8 +233,12 @@ export default function TimelinePanel({
   });
   const transitEstimated = transitLegs.some((leg) => leg.approximate);
   const totalTransitMin = transitLegs.reduce((sum, leg) => sum + leg.minutes, 0);
-  const warnDays = qualityNotices?.days ?? [];
-  const dayNotices = qualityNotices?.items.filter(({ day }) => day === currentGroup.dayNumber) ?? [];
+  const warnDays = qualityNotices?.attentionDays ?? [];
+  const forDay = (item: ParsedNotice) => item.day == null || item.day === currentGroup.dayNumber;
+  const important = qualityNotices?.important.filter(forDay) ?? [];
+  const extra = qualityNotices?.extra.filter(forDay) ?? [];
+  const notesId = dayPanelId + '-notes-' + itinerary.id + '-' + currentGroup.dayNumber;
+  const notesOpen = expandedNotes === notesId;
 
   return (
     <div className={detailView ? 'contents lg:block' : 'p-4 sm:p-5'}>
@@ -257,9 +269,10 @@ export default function TimelinePanel({
                   id={`${dayPanelId}-day-${group.dayNumber}`}
                   aria-controls={dayPanelId}
                   aria-selected={active}
-                  aria-label={date ? `Day ${group.dayNumber} · ${date.full}` : `Day ${group.dayNumber}`}
+                  aria-label={[`${group.dayNumber}일차`, date?.full, warned && '확인할 점 있음'].filter(Boolean).join(' · ')}
+                  title={warned ? '확인할 점 있음' : undefined}
                   tabIndex={active ? 0 : -1}
-                  onClick={() => onDayChange(group.dayNumber)}
+                  onClick={() => selectDay(group.dayNumber)}
                   onKeyDown={(event) => {
                     const index = dayGroups.indexOf(group);
                     let next: DayGroup | undefined;
@@ -272,7 +285,7 @@ export default function TimelinePanel({
                     }
                     if (!next) return;
                     event.preventDefault();
-                    onDayChange(next.dayNumber);
+                    selectDay(next.dayNumber);
                     tabListRef.current?.querySelector<HTMLButtonElement>(`[data-day="${next.dayNumber}"]`)?.focus();
                   }}
                   data-day={group.dayNumber}
@@ -290,13 +303,8 @@ export default function TimelinePanel({
                         <path d="M2 5Q43 0 118 3Q85 3 63 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                       </svg>}
                     </>
-                  ) : `Day ${group.dayNumber}`}
-                  {warned && (
-                    <span
-                      className={`h-[5px] w-[5px] shrink-0 rounded-full ${detailView ? 'absolute top-0 right-0 bg-warn-fg' : active ? 'bg-accent-fg/70' : 'bg-warn-fg'}`}
-                      aria-label="확인할 점 있음"
-                    />
-                  )}
+                  ) : `${group.dayNumber}일차`}
+                  {warned && !active && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-accent" />}
                 </button>
               );
             })}
@@ -309,9 +317,11 @@ export default function TimelinePanel({
           : 'mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-semibold text-muted'}>
           {detailView && (
             <>
-              <h2 className="font-bold text-foreground min-[481px]:sr-only">{dayDate?.full ?? (currentGroup.dayNumber + '일차')}</h2>
+              <h2 className="whitespace-nowrap font-semibold text-foreground min-[481px]:sr-only">
+                {dayDate ? dayDate.short + ' (' + dayDate.weekday + ')' : currentGroup.dayNumber + '일차'}
+              </h2>
               <span className="inline-flex items-center gap-1.5">
-                <Route size={15} className="text-accent" aria-hidden />{currentGroup.steps.length}곳
+                <Route size={15} className="text-accent max-[360px]:hidden" aria-hidden />{currentGroup.steps.length}곳
               </span>
             </>
           )}
@@ -330,19 +340,40 @@ export default function TimelinePanel({
               <span>{dayDate.short} ({dayDate.weekday})</span>
             </>
           )}
+          {extra.length > 0 && (
+            <button type="button" data-trip-notes aria-expanded={notesOpen} aria-controls={notesId}
+              className="ml-auto inline-flex min-h-8 shrink-0 items-center gap-0.5 text-[13px] font-medium text-accent hover:underline pointer-coarse:-my-1.5 pointer-coarse:min-h-11"
+              onClick={() => setExpandedNotes(notesOpen ? null : notesId)}>
+              참고 {extra.length}개
+              <ChevronDown aria-hidden size={14} className={notesOpen ? 'rotate-180' : undefined} />
+            </button>
+          )}
           {editMode && !readOnly && !detailView && (
             <span className="ml-auto inline-flex items-center gap-1.5 text-xs font-semibold text-accent-weak-fg">
               <GripVertical size={13} aria-hidden="true" /> 끌어서 순서 변경 · 다른 날로 옮기기 · 휴지통으로 삭제 · 숙소·공항은 자리 고정
             </span>
           )}
         </div>
+        {extra.length > 0 && (
+          <aside id={notesId} data-trip-notes aria-label="일정 참고 사항" hidden={!notesOpen}
+            className="max-h-[28svh] min-w-0 basis-full space-y-2 overflow-y-auto pb-2">
+            <QualityNotices items={extra} />
+          </aside>
+        )}
+        {editMode && !readOnly && detailView && (
+          <div className="flex min-h-10 min-w-0 basis-full items-center justify-between gap-2 text-[13px] text-muted">
+            <span role="status" className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
+              {isEditingSteps ? '일정 저장 중…' : savedEdit?.message ?? '변경할 때마다 자동으로 저장돼요.'}
+            </span>
+            {savedEdit?.undo && (
+              <button type="button" onClick={undoStepEdit} disabled={isEditingSteps}
+                className="min-h-10 shrink-0 font-semibold text-accent hover:underline disabled:opacity-50 pointer-coarse:min-h-11">
+                {savedEdit.undo.kind === 'add' ? '장소 다시 넣기' : '되돌리기'}
+              </button>
+            )}
+          </div>
+        )}
       </div>
-
-      {detailView === 'itinerary' && editMode && !readOnly && (
-        <p className="px-4 pt-3 text-[13px] leading-relaxed text-muted lg:px-[4%]">
-          장소를 추가하거나 옮기면 이동 시간과 방문 시각을 다시 계산합니다. 숙소와 공항은 이동할 수 없습니다.
-        </p>
-      )}
 
       {accessFareLines.length > 0 && (
         <div className={`space-y-1 text-xs text-muted-2 ${detailView ? 'px-3 pt-3 lg:px-4' : 'mb-3'}`}>
@@ -350,15 +381,18 @@ export default function TimelinePanel({
         </div>
       )}
 
-      {dayNotices.length > 0 && (
-        <div className={detailView ? 'px-3 pt-3 lg:px-4' : undefined}><QualityNotices items={dayNotices} /></div>
+      {important.length > 0 && (
+        <aside data-trip-notes aria-label="확인이 필요한 일정"
+          className={detailView ? 'mx-auto w-full max-w-[44rem] space-y-2 px-4 pt-2 lg:max-w-none lg:px-[4%]' : 'mb-4 space-y-2'}>
+          <QualityNotices items={important} />
+        </aside>
       )}
 
       <div
         id={dayPanelId}
         role="tabpanel"
         aria-labelledby={`${dayPanelId}-day-${currentGroup.dayNumber}`}
-        className={detailView ? `[container-type:inline-size] px-3 pt-5 pb-2 lg:px-[4%] ${detailView === 'map' ? 'hidden lg:block' : ''}` : undefined}
+        className={detailView ? `[container-type:inline-size] px-3 pt-3 pb-2 lg:px-[4%] ${detailView === 'map' ? 'hidden lg:block' : ''}` : undefined}
       >
         {editMode && !readOnly ? (
           <DndContext
@@ -371,18 +405,36 @@ export default function TimelinePanel({
               items={currentGroup.steps.map((s) => s.id)}
               strategy={verticalListSortingStrategy}
             >
-              {currentGroup.steps.map((step) => (
-                <SortableStepCard
-                  key={step.id}
-                  step={step}
-                  compact={detailView != null}
-                  disabled={isEditingSteps}
-                  deletable={currentGroup.steps.length > 1}
-                  onRequestDelete={() => onRequestDeleteStep?.(step)}
-                  moveDays={currentGroup.steps.length > 1
-                    ? dayGroups.map((g) => g.dayNumber).filter((d) => d !== currentGroup.dayNumber) : []}
-                  onMove={(toDay) => moveStepAction(itinerary.id, step.id, toDay)}
-                />
+              {currentGroup.steps.map((step, index) => (
+                <div key={step.id} ref={step.id === savedEdit?.focusId ? editTarget : null}
+                  className="scroll-mt-48 scroll-mb-4 rounded-lg data-[changed=true]:bg-accent-soft"
+                  data-changed={step.id === savedEdit?.focusId}>
+                  {step.transportationMode && (
+                    <div className="pl-7">
+                      <TransitInfo
+                        origin={index === 0 ? origin : undefined}
+                        mode={step.transportationMode}
+                        duration={step.transportationDuration}
+                        distance={step.transportationDistance}
+                        cost={step.transportationCost}
+                        estimated={step.travelEstimated}
+                        route={step.transportationRoute}
+                        intercity={isIntercityMode(step.transportationMode)}
+                      />
+                    </div>
+                  )}
+                  <SortableStepCard
+                    step={step}
+                    compact={detailView != null}
+                    changed={step.id === savedEdit?.focusId}
+                    disabled={isEditingSteps}
+                    deletable={currentGroup.steps.length > 1}
+                    onRequestDelete={() => onRequestDeleteStep?.(step)}
+                    moveDays={currentGroup.steps.length > 1
+                      ? dayGroups.map((g) => g.dayNumber).filter((d) => d !== currentGroup.dayNumber) : []}
+                    onMove={(toDay) => moveStepAction(itinerary.id, step.id, toDay)}
+                  />
+                </div>
               ))}
             </SortableContext>
             <AddPlacePanel
@@ -395,7 +447,7 @@ export default function TimelinePanel({
             />
           </DndContext>
         ) : (
-        <div className={detailView && currentGroup.steps.length <= FEATURE_PHOTO_MAX_STOPS ? styles.shortDay : undefined}>
+        <div className={detailView && currentGroup.steps.length <= SHORT_DAY_MAX_STOPS ? styles.shortDay : undefined}>
           {currentGroup.steps.map((step, idx) => {
             const isLast = idx === currentGroup.steps.length - 1;
             const next = isLast ? null : currentGroup.steps[idx + 1];

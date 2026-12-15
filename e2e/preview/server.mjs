@@ -9,7 +9,7 @@ import { previewSession, resetPreview, resultFixture } from './results.mjs';
 import { createChat, samples } from './sample.mjs';
 
 const hostname = '127.0.0.1';
-const port = 4191;
+const port = Number(process.env.PREVIEW_PORT ?? 4191);
 const origin = `http://${hostname}:${port}`;
 // 공유 페이지의 서버 조회도 아래의 로컬 대역으로만 보낸다. 모든 /api 요청은 Next보다 먼저 처리한다.
 process.env.BACKEND_URL = origin;
@@ -176,7 +176,14 @@ createServer(async (req, res) => {
     const entry = pathname.match(/^\/preview\/(home|chat|conversation|review|wait|planning|hold|created|result)\/(light|dark)$/);
     if (entry) {
       const sample = samples.find(s => s.summary.destination === searchParams.get('city')) ?? samples[0];
-      resetPreview(previewSession(req, res), sample);
+      const session = previewSession(req, res);
+      resetPreview(session, sample);
+      if (entry[1] === 'result' && searchParams.has('notes') && sample.summary.destination === '강릉') {
+        session.trips.get(sample.summary.id).qualityNotices = [
+          "1일차 '경포호 자전거 타기'를 일정에 넣지 못했어요.",
+          "여행 전체 · '야경 보기'을(를) 일정에 넣지 못했어요.",
+        ];
+      }
       return startPreview(res, entry[1], entry[2], sample);
     }
     if (pathname.startsWith('/api/')) return await fixture(req, res, pathname);

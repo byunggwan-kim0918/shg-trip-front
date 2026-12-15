@@ -147,7 +147,7 @@ test.describe('alternative preview', () => {
     await expect(page.getByText('해변 · 널리 알려진 곳')).toHaveCount(0);
 
     // 이름을 따라 쓴 한자와 해외 장소의 한자는 깨진 글자로 보지 않고, 이야기가 있으면 소개보다 앞선다.
-    await page.getByRole('tab', { name: /Day 2/ }).click();
+    await page.getByRole('tab', { name: /2일차/ }).click();
     await expect(page.getByText(TEMPLE_INTRO)).toBeVisible();
     await expect(page.getByText(KINKAKU_INTRO)).toBeVisible();
     await expect(page.getByText(LODGING_INTRO)).toHaveCount(0);

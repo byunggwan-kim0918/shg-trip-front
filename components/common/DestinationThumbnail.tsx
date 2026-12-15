@@ -6,24 +6,31 @@ import type { ItinerarySummary } from '@/lib/types/itinerary';
 import { proxyImageUrl } from '@/lib/utils/imageUrl';
 import { destinationPhoto } from '@/components/trip-chat/travelIdeas';
 import ImageCredit from './ImageCredit';
-import PlaceFallbackArt from './PlaceFallbackArt';
+import DestinationLandscape from './DestinationLandscape';
+
+type Cover = Pick<ItinerarySummary, 'coverImage' | 'coverImageLicense' | 'coverImageCredit' | 'coverImageSourceUrl'>;
 
 interface Props {
   city: string;
-  trip?: Pick<ItinerarySummary, 'coverImage' | 'coverImageLicense' | 'coverImageCredit' | 'coverImageSourceUrl'>;
-  fallback?: React.ReactNode;
+  trip?: Cover;
+  regionalCovers?: Cover[];
 }
 
-export default function DestinationThumbnail({ city, trip, fallback }: Props) {
+export default function DestinationThumbnail({ city, trip, regionalCovers = [] }: Props) {
   const [failed, setFailed] = useState<string[]>([]);
-  const url = proxyImageUrl(trip?.coverImage);
-  const src = [url, destinationPhoto(city)].find(s => s && !failed.includes(s));
-  if (!src) return fallback ?? <PlaceFallbackArt className="size-full" />;
+  const candidates = [
+    { src: proxyImageUrl(trip?.coverImage), owner: trip },
+    { src: destinationPhoto(city), owner: undefined },
+    ...regionalCovers.map(owner => ({ src: proxyImageUrl(owner.coverImage), owner })),
+  ];
+  const chosen = candidates.find(({ src }) => src && !failed.includes(src));
+  if (!chosen?.src) return <DestinationLandscape city={city} />;
+  const { src, owner } = chosen;
 
   return <>
     <Image width={320} height={200} unoptimized src={src} alt="" referrerPolicy="no-referrer" onError={() => setFailed(prev => [...prev, src])}
-      className={src === url && trip?.coverImageLicense === '공공누리 제3유형' ? 'size-full object-contain' : 'size-full object-cover'} />
-    {trip && src === url && <ImageCredit credit={trip.coverImageCredit} license={trip.coverImageLicense}
-      sourceUrl={trip.coverImageSourceUrl} className="bottom-1.5 right-1.5" />}
+      className={owner?.coverImageLicense === '공공누리 제3유형' ? 'size-full object-contain' : 'size-full object-cover'} />
+    {owner && <ImageCredit credit={owner.coverImageCredit} license={owner.coverImageLicense}
+      sourceUrl={owner.coverImageSourceUrl} className="bottom-1.5 right-1.5" />}
   </>;
 }

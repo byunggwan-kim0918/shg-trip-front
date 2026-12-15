@@ -1,3 +1,4 @@
+import { sameVisits, saveStepEdit, type SavedEdit, type StepEdit } from '@/lib/itinerary/stepEdit';
 import { create } from 'zustand';
 import type { Itinerary, ItinerarySummary, Place } from '@/lib/types/itinerary';
 import { placeDescription } from '@/lib/utils/placeDescription';
@@ -6,46 +7,66 @@ import {
   fetchItinerary,
   selectAlternative,
   deleteItinerary,
-  reorderSteps,
-  deleteStep,
-  addStep,
-  moveStep,
   StepEditError,
   type PageResponse,
 } from '@/lib/data/itineraryService';
 
 const STALE_EDIT_MESSAGE = '다른 곳에서 일정이 바뀌었어요. 최신 내용으로 다시 불러왔어요.';
 
-/** 낡은 화면에서 고른 편집이면 최신 일정을 다시 불러온다. 그대로 두면 이미 없는 스텝·대안을 계속 보여 준다. */
-async function refreshIfStale(e: unknown, itineraryId: number, fallback: string): Promise<string> {
-  if (!(e instanceof StepEditError) || !e.stale) return e instanceof Error ? e.message : fallback;
+// 편집 시작 당시의 화면에만 응답을 적용한다. 같은 일정을 다시 연 경우도 다른 화면이다.
+async function saveChange(id: number, edit: StepEdit, undoing = false): Promise<boolean> {
+  const { getState, setState } = useItineraryStore;
+  const { currentItinerary: trip, isEditingSteps, isSelectingAlternative, fillRevision } = getState();
+  if (!trip || trip.id !== id || isEditingSteps || isSelectingAlternative) return false;
+  const active = () => getState().currentItinerary?.id === id && getState().fillRevision === fillRevision;
+  setState({ isEditingSteps: true, stepError: null });
   try {
-    const fresh = await fetchItinerary(itineraryId);
-    if (useItineraryStore.getState().currentItinerary?.id === itineraryId) {
-      useItineraryStore.setState((state) => ({ ...replaceSnapshot(state, fresh), expandedStepId: null }));
+    if (undoing) {
+      const fresh = await fetchItinerary(id);
+      if (!active()) return false;
+      if (fresh.id !== id) return false;
+      if (!sameVisits(trip, fresh)) {
+        setState(state => ({ ...replaceSnapshot(state, fresh), stepError: STALE_EDIT_MESSAGE }));
+        return false;
+      }
     }
-    return STALE_EDIT_MESSAGE;
-  } catch {
-    return e.message;
+    const { updated, saved, partial } = await saveStepEdit(trip, edit, undoing, active);
+    if (!active() || updated.id !== id) return false;
+    const focus = updated.steps.find(step => step.id === saved.focusId);
+    setState(state => ({
+      ...replaceSnapshot(state, updated), savedEdit: saved, expandedStepId: null,
+      selectedStepId: focus?.id ?? null, selectedDay: focus?.dayNumber ?? state.selectedDay,
+    }));
+    if (partial) {
+      await refreshEditError(new StepEditError(saved.message, true), id, getState().fillRevision, 'stepError', saved.message);
+    }
+    return true;
+  } catch (error) {
+    await refreshEditError(error, id, fillRevision, 'stepError');
+    return false;
+  } finally {
+    setState({ isEditingSteps: false });
   }
 }
 
-/** 응답 전까지 순서만 바꿔 보인다. 서버가 새 순서로 이동과 그날 시각을 다시 재 응답으로 덮는다. */
-function reorderStepsLocally(
-  itinerary: Itinerary,
-  dayNumber: number,
-  orderedStepIds: number[],
-): Itinerary {
-  const daySteps = itinerary.steps
-    .filter((s) => s.dayNumber === dayNumber)
-    .sort((a, b) => a.stepOrder - b.stepOrder);
-  const slots = daySteps.map((s) => s.stepOrder);
-  const newSlotById = new Map<number, number>();
-  orderedStepIds.forEach((id, i) => newSlotById.set(id, slots[i]));
-  return {
-    ...itinerary,
-    steps: itinerary.steps.map((s) => (newSlotById.has(s.id) ? { ...s, stepOrder: newSlotById.get(s.id)! } : s)),
-  };
+async function refreshEditError(error: unknown, id: number, revision: number,
+  key: 'stepError' | 'alternativeError', partial?: string) {
+  const { getState, setState } = useItineraryStore;
+  const active = () => getState().currentItinerary?.id === id && getState().fillRevision === revision;
+  if (!active()) return;
+  const message = error instanceof StepEditError ? error.message : '저장 여부를 확인하지 못했어요. 다시 불러와 확인해 주세요.';
+  // 응답을 받기 전에 연결이 끊기면 서버에 이미 저장됐을 수 있다.
+  if (!(error instanceof StepEditError) || error.stale) {
+    try {
+      const fresh = await fetchItinerary(id);
+      if (active() && fresh.id === id) {
+        setState(state => ({ ...replaceSnapshot(state, fresh), expandedStepId: null, selectedStepId: null,
+          [key]: partial ?? (error instanceof StepEditError ? STALE_EDIT_MESSAGE : '연결이 끊겨 최신 일정을 다시 불러왔어요.') }));
+      }
+      return;
+    } catch { /* 재조회 실패 시 마지막으로 확인한 일정을 유지한다. */ }
+  }
+  if (active()) setState({ [key]: message });
 }
 
 /**
@@ -84,6 +105,7 @@ interface ItineraryState {
   /** 편집 진행 중. 중복 요청 가드. */
   isEditingSteps: boolean;
   stepError: string | null;
+  savedEdit: SavedEdit | null;
   loadingProgress: number; // 0-100
   /** story가 비동기로 채워지는 중인지. 상세 페이지 폴링이 제어한다. */
   storyPending: boolean;
@@ -116,6 +138,7 @@ interface ItineraryActions {
   /** @returns 넣었으면 true. 실패 사유는 stepError로 알린다. */
   addStepAction: (itineraryId: number, dayNumber: number, placeId: number) => Promise<boolean>;
   moveStepAction: (itineraryId: number, stepId: number, toDay: number) => Promise<void>;
+  undoStepEdit: () => Promise<void>;
   clearStepError: () => void;
   setLoading: (loading: boolean) => void;
   setLoadingProgress: (progress: number) => void;
@@ -130,7 +153,7 @@ interface ItineraryActions {
 
 // story 저장은 일정 버전을 올리지 않으므로 조회 시작 시점과 로컬 편집 완료를 직접 대조한다.
 function replaceSnapshot(state: ItineraryState, currentItinerary: Itinerary) {
-  return { currentItinerary, fillRevision: state.fillRevision + 1 };
+  return { currentItinerary, savedEdit: null, stepError: null, alternativeError: null, fillRevision: state.fillRevision + 1 };
 }
 
 function patchListSummary(state: ItineraryState, id: number, patch: Partial<ItinerarySummary>) {
@@ -195,6 +218,7 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set,
   alternativeError: null,
   isEditingSteps: false,
   stepError: null,
+  savedEdit: null,
   loadingProgress: 0,
   storyPending: false,
   titleEdited: false,
@@ -298,80 +322,22 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set,
     set({ isSelectingAlternative: true, alternativeError: null });
     try {
       const updated = await selectAlternative(itineraryId, stepId, alternativeId);
-      set((current) => current.currentItinerary?.id === itineraryId
+      set((current) => current.fillRevision === state.fillRevision && updated.id === itineraryId
         ? { ...replaceSnapshot(current, updated), expandedStepId: null } : current);
     } catch (e) {
-      set({ alternativeError: await refreshIfStale(e, itineraryId, '대안 선택에 실패했습니다.') });
+      await refreshEditError(e, itineraryId, state.fillRevision, 'alternativeError');
     } finally {
       set({ isSelectingAlternative: false });
     }
   },
 
-  reorderStepsAction: async (itineraryId, dayNumber, orderedStepIds) => {
-    const state = useItineraryStore.getState();
-    if (state.isEditingSteps || state.isSelectingAlternative || state.currentItinerary?.id !== itineraryId) return;
-    const snapshot = state.currentItinerary;
-    // 교통정보는 서버 응답이 채운다.
-    set({
-      isEditingSteps: true,
-      stepError: null,
-      currentItinerary: reorderStepsLocally(snapshot, dayNumber, orderedStepIds),
-    });
-    try {
-      const updated = await reorderSteps(itineraryId, dayNumber, orderedStepIds);
-      set((current) => current.currentItinerary?.id === itineraryId ? replaceSnapshot(current, updated) : current);
-    } catch (e) {
-      set((current) => current.currentItinerary?.id === itineraryId ? replaceSnapshot(current, snapshot) : current);
-      set({ stepError: await refreshIfStale(e, itineraryId, '순서 변경에 실패했습니다.') });
-    } finally {
-      set({ isEditingSteps: false });
-    }
-  },
-
-  deleteStepAction: async (itineraryId, stepId) => {
-    const state = useItineraryStore.getState();
-    if (state.isEditingSteps || state.isSelectingAlternative || state.currentItinerary?.id !== itineraryId) return;
-    set({ isEditingSteps: true, stepError: null });
-    try {
-      const updated = await deleteStep(itineraryId, stepId);
-      set((current) => current.currentItinerary?.id === itineraryId
-        ? { ...replaceSnapshot(current, updated), expandedStepId: null } : current);
-    } catch (e) {
-      set({ stepError: await refreshIfStale(e, itineraryId, '일정 삭제에 실패했습니다.') });
-    } finally {
-      set({ isEditingSteps: false });
-    }
-  },
-
-  addStepAction: async (itineraryId, dayNumber, placeId) => {
-    const state = useItineraryStore.getState();
-    if (state.isEditingSteps || state.isSelectingAlternative || state.currentItinerary?.id !== itineraryId) return false;
-    set({ isEditingSteps: true, stepError: null });
-    try {
-      const updated = await addStep(itineraryId, dayNumber, placeId);
-      set((current) => current.currentItinerary?.id === itineraryId ? replaceSnapshot(current, updated) : current);
-      return true;
-    } catch (e) {
-      set({ stepError: await refreshIfStale(e, itineraryId, '장소를 넣지 못했습니다.') });
-      return false;
-    } finally {
-      set({ isEditingSteps: false });
-    }
-  },
-
-  moveStepAction: async (itineraryId, stepId, toDay) => {
-    const state = useItineraryStore.getState();
-    if (state.isEditingSteps || state.isSelectingAlternative || state.currentItinerary?.id !== itineraryId) return;
-    set({ isEditingSteps: true, stepError: null });
-    try {
-      const updated = await moveStep(itineraryId, stepId, toDay);
-      set((current) => current.currentItinerary?.id === itineraryId
-        ? { ...replaceSnapshot(current, updated), expandedStepId: null } : current);
-    } catch (e) {
-      set({ stepError: await refreshIfStale(e, itineraryId, '다른 날로 옮기지 못했습니다.') });
-    } finally {
-      set({ isEditingSteps: false });
-    }
+  reorderStepsAction: async (id, day, ids) => { await saveChange(id, { kind: 'reorder', day, ids }); },
+  deleteStepAction: async (id, stepId) => { await saveChange(id, { kind: 'delete', id: stepId }); },
+  addStepAction: (id, day, placeId) => saveChange(id, { kind: 'add', day, placeId }),
+  moveStepAction: async (id, stepId, day) => { await saveChange(id, { kind: 'move', id: stepId, day }); },
+  undoStepEdit: async () => {
+    const { savedEdit, currentItinerary } = get();
+    if (savedEdit?.undo && currentItinerary) await saveChange(currentItinerary.id, savedEdit.undo, true);
   },
 
   clearStepError: () => set({ stepError: null }),
@@ -381,7 +347,7 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set,
   clearAlternativeError: () => set({ alternativeError: null }),
 
   reportAlternativeError: async (e, itineraryId) => {
-    set({ alternativeError: await refreshIfStale(e, itineraryId, '대안 정보를 불러오지 못했습니다.') });
+    await refreshEditError(e, itineraryId, get().fillRevision, 'alternativeError');
   },
 
   setLoadingProgress: (progress) => set({ loadingProgress: Math.max(0, Math.min(100, progress)) }),

@@ -30,10 +30,25 @@ test.describe('public surface (anonymous)', () => {
     await expect(guide.locator('svg')).toHaveCount(1);
     const opacity = () => guide.evaluate(el => Number(getComputedStyle(el).opacity));
     await progress(.08);
-    await expect.poll(opacity).toBeGreaterThan(.2);
-    expect(await opacity()).toBeLessThan(.5);
+    await expect(guide).toHaveAttribute('aria-hidden', 'true');
+    await expect.poll(opacity).toBe(0);
     await progress(.145);
-    await expect.poll(opacity).toBeGreaterThan(.68);
+    await expect(guide).toHaveAttribute('aria-hidden', 'false');
+    await expect.poll(opacity).toBe(1);
+    const changes = await page.locator('#chat').evaluate(async section => {
+      const y = scrollY + section.getBoundingClientRect().top;
+      const range = section.clientHeight - section.firstElementChild!.clientHeight;
+      let count = 0;
+      const observer = new MutationObserver(entries => { count += entries.length; });
+      observer.observe(section, { subtree: true, attributes: true, attributeFilter: ['style', 'data-scene'] });
+      for (const value of [.16, .22, .31, .24, .15]) {
+        window.scrollTo({ top: y + range * value, behavior: 'instant' });
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }
+      observer.disconnect();
+      return count;
+    });
+    expect(changes).toBe(0);
     await progress(.04);
     await expect.poll(opacity).toBeLessThan(.12);
     await progress(.65);
@@ -57,9 +72,9 @@ test.describe('public surface (anonymous)', () => {
     await previous.focus();
     await previous.press('Enter');
     await expect(previous).toBeFocused();
-    await expect(stories.getByRole('link', { name: '하루 일정 보기' })).toHaveAttribute('href', /gangneung/);
+    await expect(stories.getByRole('link', { name: '전체 일정 보기' })).toHaveAttribute('href', /gangneung/);
     await stories.getByRole('button', { name: '다음 여행 사례' }).click();
-    await expect(stories.getByRole('link', { name: '하루 일정 보기' })).toHaveAttribute('href', /gyeongju/);
+    await expect(stories.getByRole('link', { name: '전체 일정 보기' })).toHaveAttribute('href', /gyeongju/);
   });
 
   test('도시를 바꾸면 첫날부터 한글로 읽고 상세에서 현지 이름도 찾을 수 있다', async ({ page }) => {
@@ -75,8 +90,8 @@ test.describe('public surface (anonymous)', () => {
       await expect(itinerary).not.toContainText(/[ぁ-んァ-ヶ一-龠a-zA-Z]/u);
     }
     await courses.getByRole('link', { name: '교토 전체 일정 보기' }).click();
-    const sushi = page.getByRole('article').filter({ has: page.getByRole('heading', { name: '스시 미키' }) });
-    await expect(sushi).toContainText('鮨 味輝');
+    const market = page.getByRole('article').filter({ has: page.getByRole('heading', { name: '니시키시장' }) });
+    await expect(market).toContainText('錦市場');
   });
 
   test('모션 줄이기에서는 첫 화면에서 비회원 여행을 시작할 수 있다', async ({ page }) => {
@@ -89,6 +104,15 @@ test.describe('public surface (anonymous)', () => {
     await expect(start).toContainText('다음엔 어디로 갈까요?');
     await expect(start.locator('img')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+    const messages = page.locator('#chat [data-speaker][aria-hidden="false"]');
+    await expect(messages).toHaveCount(5);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(messages).toHaveCount(1);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(messages).toHaveCount(5);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(messages).toHaveCount(1);
   });
 
   test('여행 코스와 자주 묻는 질문 사이에서 새 여행을 시작할 수 있다', async ({ page }) => {
@@ -144,6 +168,21 @@ test.describe('public surface (anonymous)', () => {
     await page.getByRole('link', { name: '홈으로', exact: true }).first().click();
     await expect(nav.getByRole('link', { name: '내 여행' })).toHaveAttribute('href', '/app/trips');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  });
+
+  test('메인과 로그인에서 로고 크기와 위치를 맞춘다', async ({ page }) => {
+    for (const width of [320, 381, 490, 491, 740, 741, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      const mark = page.locator('header a[href="/"] > span[aria-hidden="true"]');
+      const home = await mark.boundingBox();
+      expect(home?.width).toBe(32);
+      await page.getByRole('navigation', { name: '메인 메뉴' }).getByRole('link', { name: '로그인' }).click();
+      await expect(page).toHaveURL(/\/login$/);
+      await expect(page.getByRole('link', { name: 'SHG trip 홈으로 이동' })).toBeVisible();
+      expect(await mark.boundingBox()).toEqual(home);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
   });
 
   test('로그인 취소와 연결 실패 후에도 돌아갈 화면을 유지하고 다시 시도한다', async ({ page }) => {

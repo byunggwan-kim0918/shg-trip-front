@@ -10,7 +10,7 @@ import styles from './timeline.module.css';
 import PlaceFactsLine from './PlaceFactsLine';
 import PlacePhotoButton from '@/components/common/PlacePhotoButton';
 import { formatOpeningHours } from '@/lib/utils/openingHours';
-import { placeDescription } from '@/lib/utils/placeDescription';
+import { stepCopy } from '@/lib/utils/placeDescription';
 import { displayName, originalName, originalNameLang } from '@/lib/utils/placeName';
 
 interface StepCardProps {
@@ -44,12 +44,10 @@ export default function StepCard({
   // 공유 뷰(readOnly)는 store에 의존하지 않아 storyPending을 항상 false로 본다.
   const storyPendingFromStore = useItineraryStore((s) => s.storyPending);
   const storyPending = readOnly ? false : storyPendingFromStore;
-  const hasStory = !!step.notes && step.notes.trim().length > 0;
-  // 서버가 한 줄 설명을 주지 않는 숙소·교통 거점은 소개가 홍보 문구이거나 국제선 기준이라 보이지 않게 한다.
-  const placeIntro = step.placeNote ? (placeDescription(place) ?? step.placeNote) : null;
+  const { story, intro: placeIntro, enriched } = stepCopy(step);
   const enrichingIds = useItineraryStore((s) => s.currentItinerary?.enrichingPlaceIds);
   // 보강 전 장소의 한 줄 설명은 종류 이름뿐이라, 소개가 곧 채워질 동안 그것으로 대신하지 않는다.
-  const introPending = !readOnly && !!place && !!step.placeNote && !placeDescription(place)
+  const introPending = !readOnly && !!place && !!step.placeNote && !enriched
     && !!enrichingIds?.includes(place.id);
   const missingCoords = !!place && (place.latitude == null || place.longitude == null
     || (place.latitude === 0 && place.longitude === 0));
@@ -70,7 +68,7 @@ export default function StepCard({
          이동 정보가 어느 스톱에 속하는지 읽히지 않는다. */
       className={`relative rounded-[10px] transition-colors ${editMode ? '' : 'cursor-pointer'} ${
         showRange ? styles.visit : compact ? 'px-2.5 py-2.5' : 'px-3.5 py-3'
-      } ${isExpanded ? 'bg-accent-soft' : isSelected && showRange ? 'bg-accent-soft' : 'bg-card-bg hover:bg-surface-hover'}`}
+      } ${isExpanded ? 'bg-accent-soft' : isSelected && (showRange || editMode) ? 'bg-accent-soft' : 'bg-card-bg hover:bg-surface-hover'}`}
       data-step-id={step.id}
       onClick={editMode ? undefined : onClick}
       role={editMode || compact ? undefined : 'button'}
@@ -116,8 +114,8 @@ export default function StepCard({
             <p lang={originalNameLang(place)} className="truncate text-xs text-muted-2">{original}</p>
           )}
 
-          {hasStory ? (
-            <p className="mt-1 max-w-[560px] text-sm leading-relaxed text-text-2 [overflow-wrap:anywhere] data-[clamp=true]:line-clamp-2" data-clamp={compact && !isSelected && !editMode}>{step.notes}</p>
+          {story ? (
+            <p className="mt-1 max-w-[560px] text-sm leading-relaxed text-text-2 [overflow-wrap:anywhere] data-[clamp=true]:line-clamp-2" data-clamp={compact && !isSelected && !editMode}>{story}</p>
           ) : storyPending ? (
             <p className="mt-1 text-[13px] text-muted">
               여행 메모 불러오는 중
@@ -137,13 +135,12 @@ export default function StepCard({
                 {latest && latest !== earliest ? `예약 시작 가능 ${earliest}–${latest}` : `고정 예약 ${earliest}`}
               </span>
             )}
-            {place?.openingHours && (
-              <span className="inline-flex items-center gap-1 tabular-nums" title={place.openingHours}>
+            {place?.openingHours?.trim() ? (
+              <span className="inline-flex min-w-0 max-w-full items-center gap-1 tabular-nums [overflow-wrap:anywhere]" title={place.openingHours}>
                 <Clock size={13} className="shrink-0" aria-hidden="true" />
-                {formatOpeningHours(place.openingHours)}
-                {!place.hoursConfirmed && ' (참고)'}
+                <span>{formatOpeningHours(place.openingHours)}{!place.hoursConfirmed && ' (참고)'}</span>
               </span>
-            )}
+            ) : place && isSelected && <span className="text-xs">운영시간 정보 없음</span>}
             <PlaceFactsLine step={step} />
             {place?.address && (!compact || isSelected || editMode || !secondaryAddress) && (
               <span className="inline-flex min-w-0 max-w-full items-center gap-1 text-xs" title={place.address}>
@@ -181,8 +178,8 @@ export default function StepCard({
           )}
 
           {missingCoords && (
-            <span className="mt-1.5 inline-flex items-center gap-1 text-xs text-warn-fg">
-              <MapPinOff size={11} aria-hidden="true" /> 지도 표시 불가 (위치 정보 없음)
+            <span className="mt-1.5 inline-flex items-center gap-1 text-xs text-muted">
+              <MapPinOff size={11} aria-hidden="true" /> 좌표가 없어 지도에 표시되지 않아요
             </span>
           )}
         </div>
