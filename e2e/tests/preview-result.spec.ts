@@ -60,6 +60,9 @@ test('장소별 일정 선택, 핀, 팝업, 사진, 지도 확대와 복귀', as
   await button(page, '전체 경로').click();
   await page.getByRole('tab').first().click();
   await expect(pins).toHaveCount(5);
+  // 밀집된 구간에서도 경로 화살표는 방문 순서 핀보다 뒤에 표시한다.
+  await expect(page.locator('.leaflet-overlay-pane .shg-route-arrow').first()).toBeVisible();
+  await expect(page.locator('.leaflet-marker-pane .shg-route-arrow')).toHaveCount(0);
 });
 
 test('제목·태그·예산 수정과 공유, 확정, 삭제는 로컬 사본에만 반영된다', async ({ page }) => {
@@ -195,6 +198,28 @@ test('점심 대안 확인·취소와 교체, 좁은 화면에서도 전체 장�
   await expect(button(page, '그옛날 초당순두부')).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('태블릿에서 지도 폭에 맞게 상단 양끝을 정렬하고 보기 전환 시 유지한다', async ({ page }) => {
+  const info = button(page, '여행 정보');
+  const actions = page.locator('[data-trip-actions]');
+  const views = page.getByRole('group', { name: '일정·지도 보기' });
+  const days = page.getByRole('tablist', { name: '여행 날짜' });
+  const map = page.getByRole('region', { name: '여행 지도' });
+  for (const width of [744, 768, 820, 995, 1023]) {
+    await page.setViewportSize({ width, height: 812 });
+    const before = await Promise.all([info.boundingBox(), actions.boundingBox(), views.boundingBox()]);
+    await button(page, '지도').click();
+    await expect(map).toBeVisible();
+    const [city, menu, toggle, tabs, frame] = await Promise.all([info, actions, views, days, map].map(async el => (await el.boundingBox())!));
+    expect(city.x - frame.x).toBeLessThanOrEqual(24);
+    expect(Math.abs(city.x - tabs.x)).toBeLessThanOrEqual(2);
+    expect(frame.x + frame.width - menu.x - menu.width).toBeLessThanOrEqual(24);
+    expect(toggle.x + toggle.width).toBeCloseTo(menu.x + menu.width, 0);
+    expect(toggle.y + toggle.height).toBeLessThanOrEqual(frame.y);
+    expect([city.x, menu.x, toggle.x]).toEqual(before.map(rect => rect!.x));
+    await button(page, '일정').click();
+  }
+});
+
 test('좁은 화면에서 부산 일정과 지도 전환, 가까운 핀도 각각 선택', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/preview/result/dark?city=부산');
@@ -213,6 +238,42 @@ test('좁은 화면에서 부산 일정과 지도 전환, 가까운 핀도 각�
   }
   await button(page, '일정').click();
   await expect(page.locator('.leaflet-tooltip-pane span:visible')).toHaveCount(0);
+});
+
+test('연속 확대·축소 중에도 장소명이 핀을 따라가고 멈춘 뒤 선택할 수 있다', async ({ page }) => {
+  await page.goto('/preview/result/light?city=경주');
+  const pin = page.getByTitle('3번 용문각', { exact: true });
+  const label = page.locator('.leaflet-tooltip-pane').getByText('용문각', { exact: true });
+  await expect(label).toBeVisible();
+  const start = await pin.boundingBox();
+  for (const direction of ['out', 'in', 'out', 'in']) {
+    const observations = await page.evaluate(async direction => {
+      const map = document.querySelector('.leaflet-container')!;
+      const target = map.querySelector<HTMLElement>('.shg-step-marker[title="3번 용문각"]')!;
+      const name = Array.from(map.querySelectorAll<HTMLElement>('.leaflet-tooltip-pane span'))
+        .find(el => el.textContent === '용문각')!;
+      const frames = [];
+      map.querySelector<HTMLElement>('.leaflet-control-zoom-' + direction)!.click();
+      do {
+        await new Promise(requestAnimationFrame);
+        const a = target.getBoundingClientRect();
+        const b = name.getBoundingClientRect();
+        const style = getComputedStyle(name);
+        frames.push({
+          visible: style.visibility === 'visible' && Number(style.opacity) > 0,
+          distance: Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2),
+        });
+      } while (map.querySelector('.leaflet-zoom-anim'));
+      return frames;
+    }, direction);
+    expect(observations.length).toBeGreaterThan(1);
+    expect(observations.every(frame => frame.visible)).toBe(true);
+    const distances = observations.map(frame => frame.distance);
+    expect(Math.max(...distances) - Math.min(...distances)).toBeLessThan(2);
+  }
+  expect(await pin.boundingBox()).toEqual(start);
+  await label.click();
+  await expect(page.getByRole('region', { name: '지도에서 선택한 장소' })).toContainText('용문각');
 });
 
 test('지도 지명과 번호로 선택·해제, 빈 곳과 전체 경로로 닫기', async ({ page }) => {
@@ -240,10 +301,16 @@ test('지도 지명과 번호로 선택·해제, 빈 곳과 전체 경로로 닫
 test.describe('모바일 편집', () => {
   test.use({ hasTouch: true });
 
-  for (const [width, height] of [[844, 390], [667, 375], [568, 320]]) {
+  for (const [width, height] of [[844, 390], [667, 375], [568, 320], [480, 336]]) {
     test(`가로 화면에서 처음 누른 핀의 상세 정보가 열린다 ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await button(page, '지도').tap();
+      await expect(button(page, '일정')).toBeInViewport({ ratio: 1 });
+      await expect.poll(async () => {
+        const actions = await page.locator('[data-trip-actions]').boundingBox();
+        const header = await page.getByRole('banner').boundingBox();
+        return !!actions && !!header && (actions.y >= header.height || actions.y + actions.height <= header.height);
+      }).toBe(true);
       const pin = page.locator('.shg-step-marker[title^="2번 "]');
       await expect(pin).toBeInViewport();
       await pin.tap();
@@ -372,9 +439,14 @@ for (const width of [320, 1024, 1504]) {
 }
 
 test('일정 폭을 마우스와 키보드로 바꾸고 초기화한 뒤 비회원 로그인으로 이동', async ({ page }) => {
-  await button(page, '사이드바 접기').click();
+  await expect(page.getByRole('banner').getByRole('button', { name: '내 여행' })).toBeVisible();
   const resize = page.getByRole('separator', { name: '일정과 지도 너비 조절' });
+  await expect(resize).toHaveAttribute('aria-valuenow', '35');
+  await expect(page.locator('[data-trip-workspace] [aria-label="여행 일정"]')).toHaveCSS('width', '560px');
+  await page.setViewportSize({ width: 1440, height: 900 });
   await expect(resize).toHaveAttribute('aria-valuenow', '36');
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await expect(resize).toHaveAttribute('aria-valuenow', '35');
   const before = (await resize.boundingBox())!;
   await page.mouse.move(before.x + 9, before.y + 43);
   await page.mouse.down();
@@ -425,6 +497,10 @@ test('여행 정보, 장소 카드, 편집과 공유를 열고 닫아도 지도�
   await expect.poll(positions).not.toEqual(initial);
   await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0);
   const zoomed = await positions();
+  await button(page, '내 여행').click();
+  await button(page, '내 여행 닫기').click();
+  expect(await positions()).toEqual(zoomed);
+  await expect(page.getByRole('tab').nth(1)).toHaveAttribute('aria-selected', 'true');
   await button(page, '여행 정보 접기').click();
   expect(await positions()).toEqual(zoomed);
   await button(page, '전체 경로').click();

@@ -147,7 +147,7 @@ interface ItineraryActions {
   loadOlderItineraries: () => Promise<void>;
   /** 중복 클릭은 isDeleting으로 무시한다. */
   removeItinerary: (id: number) => Promise<void>;
-  /** 상세에서 바꾼 제목·태그·상태를 사이드바·목록용 요약에도 반영 */
+  /** 상세에서 바꾼 제목·태그·상태를 목록용 요약에도 반영 */
   patchItinerarySummary: (id: number, patch: Partial<ItinerarySummary>) => void;
 }
 
@@ -355,7 +355,7 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set,
   setStoryPending: (pending) => set({ storyPending: pending }),
 
   loadItineraries: (): Promise<void> => {
-    // 사이드바와 대시보드가 동시에 열리면 같은 최신 목록을 공유한다.
+    // 목록 조회가 겹치면 같은 최신 목록을 공유한다.
     if (listRequest) return listRequest;
     if (olderListRequest) return olderListRequest.then(() => get().loadItineraries());
     const hadList = get().listStatus === 'success';

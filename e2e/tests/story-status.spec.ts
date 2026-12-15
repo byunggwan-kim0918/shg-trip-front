@@ -89,7 +89,12 @@ async function mockApis(page: Page, initial: State, onUpdate?: (body: Json) => J
 }
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
-const sidebarTitle = (page: Page, title: string) => page.locator('aside').getByText(title);
+async function expectCurrentTitle(page: Page, title: string) {
+  await page.getByRole('button', { name: '내 여행', exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: '내 여행' });
+  await expect(drawer.locator('[aria-current="page"]')).toContainText(title);
+  await drawer.getByRole('button', { name: '내 여행 닫기' }).click();
+}
 
 /** 재조회 간격(2.5초)의 두 배를 기다려도 조회가 늘지 않으면 재조회가 끝난 것이다. */
 async function expectPollingStopped(page: Page, server: Server) {
@@ -120,7 +125,7 @@ test.describe('story status', () => {
     await expect(page.getByText('오스칸논 관음당에서 하루를 연다')).toBeVisible();
     await expect(page.getByText(REASON)).toHaveCount(0);
     await expect(page.getByText(WRITING)).toHaveCount(0);
-    await expect(sidebarTitle(page, STORY_TITLE)).toBeVisible();
+    await expectCurrentTitle(page, STORY_TITLE);
     await expectPollingStopped(page, server);
   });
 
@@ -228,7 +233,7 @@ test.describe('story status', () => {
 
     server.state = { storyStatus: 'DONE', stories: true, title: STORY_TITLE };
     await expect(heading(page)).toHaveText(STORY_TITLE, { timeout: 8000 });
-    await expect(sidebarTitle(page, STORY_TITLE)).toBeVisible();
+    await expectCurrentTitle(page, STORY_TITLE);
   });
 
   test('제목 저장 전에 읽은 이야기 완료 응답이 저장 응답보다 늦게 와도 고친 제목을 되돌리지 않는다', async ({ page }) => {
@@ -273,7 +278,7 @@ test.describe('story status', () => {
     await expect(page.getByText('장어 덮밥 이야기')).toBeVisible();
     await page.waitForTimeout(500);
     await expect(heading(page)).toHaveText(MY_TITLE);
-    await expect(sidebarTitle(page, STORY_TITLE)).toHaveCount(0);
+    await expectCurrentTitle(page, MY_TITLE);
     expect(server.gets).toBeGreaterThan(0);
   });
 });

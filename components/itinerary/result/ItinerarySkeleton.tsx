@@ -14,9 +14,9 @@ export default function ItinerarySkeleton() {
   return (
     <div className={`${styles.workspace} h-full overflow-hidden bg-card-bg lg:grid lg:grid-rows-[minmax(0,1fr)]`}
       data-trip-loading="" aria-busy="true" aria-label="일정 불러오는 중">
-      <div className="mx-auto w-full max-w-[44rem] [container-type:inline-size] lg:max-w-none">
+      <div className="min-w-0 [container-type:inline-size]">
         <div className="h-[52px] lg:hidden" />
-        <div className={timeline.navigation}>
+        <div data-day-navigation="" className={timeline.navigation}>
           <div className={`${timeline.tabs} h-12 text-sm text-muted`} role="status">
             <Route size={16} className="text-accent" aria-hidden />
             일정 불러오는 중…

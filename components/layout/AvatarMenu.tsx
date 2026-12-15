@@ -12,8 +12,7 @@ import { toggleThemeWithTransition } from '@/lib/theme';
 
 const ACCOUNT_DIALOG_CLASS = 'max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-[10px] border border-card-border bg-card-bg p-5 shadow-xl';
 
-/** 사이드바 아래의 계정 메뉴. rail이면 접힌 사이드바 폭에 맞춰 아바타만 보이고 메뉴를 옆으로 연다. */
-export default function AvatarMenu({ rail = false }: { rail?: boolean }) {
+export default function AvatarMenu({ header = false }: { header?: boolean }) {
   const menuId = useId();
   const theme = useAppStore((s) => s.theme);
   const user = useAuthStore((s) => s.user);
@@ -25,18 +24,20 @@ export default function AvatarMenu({ rail = false }: { rail?: boolean }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    function onClick(e: PointerEvent) {
+    function dismissOutside(e: Event) {
       if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
     }
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') { setOpen(false); triggerRef.current?.focus(); }
     }
     if (open) {
-      document.addEventListener('pointerdown', onClick);
+      document.addEventListener('pointerdown', dismissOutside);
+      document.addEventListener('focusin', dismissOutside);
       document.addEventListener('keydown', onKey);
     }
     return () => {
-      document.removeEventListener('pointerdown', onClick);
+      document.removeEventListener('pointerdown', dismissOutside);
+      document.removeEventListener('focusin', dismissOutside);
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
@@ -56,7 +57,7 @@ export default function AvatarMenu({ rail = false }: { rail?: boolean }) {
         aria-controls={open ? menuId : undefined}
         aria-expanded={open}
         title={user?.nickname ?? undefined}
-        className={rail
+        className={header
           ? 'flex size-11 items-center justify-center rounded-lg hover:bg-surface-hover aria-expanded:bg-surface-hover'
           : 'flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] font-semibold text-foreground hover:bg-surface-hover aria-expanded:bg-surface-hover'}
       >
@@ -74,7 +75,7 @@ export default function AvatarMenu({ rail = false }: { rail?: boolean }) {
             {initial}
           </span>
         )}
-        {!rail && (
+        {!header && (
           <>
             <span className="min-w-0 flex-1 truncate">{user?.nickname ?? '사용자'}</span>
             <ChevronDown size={15} aria-hidden="true" className={open ? 'shrink-0 rotate-180 text-muted' : 'shrink-0 text-muted'} />
@@ -83,7 +84,7 @@ export default function AvatarMenu({ rail = false }: { rail?: boolean }) {
       </button>
 
       {open && (
-        <div id={menuId} className={`absolute z-50 overflow-hidden rounded-[10px] border border-card-border bg-card-bg shadow-lg ${rail ? 'bottom-0 left-full ml-3 w-56' : 'inset-x-0 bottom-full mb-2'}`}>
+        <div id={menuId} className={`absolute z-50 overflow-hidden rounded-[10px] border border-card-border bg-card-bg shadow-lg ${header ? 'right-0 top-full mt-1 max-h-[calc(100dvh-76px)] w-56 overflow-y-auto' : 'inset-x-0 bottom-full mb-2 max-h-[calc(100dvh-76px)] overflow-y-auto'}`}>
           <div className="border-b border-divider px-4 py-3">
             <p className="truncate text-sm font-bold text-foreground" title={user?.nickname ?? undefined}>{user?.nickname ?? '사용자'}</p>
             <p className="truncate text-xs text-muted-2">{user?.email ?? ''}</p>

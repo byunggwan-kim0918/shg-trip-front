@@ -8,7 +8,7 @@ import { destinationPhoto } from '@/components/trip-chat/travelIdeas';
 import ImageCredit from './ImageCredit';
 import DestinationLandscape from './DestinationLandscape';
 
-type Cover = Pick<ItinerarySummary, 'coverImage' | 'coverImageLicense' | 'coverImageCredit' | 'coverImageSourceUrl'>;
+type Cover = Pick<ItinerarySummary, 'id' | 'coverImage' | 'coverImageLicense' | 'coverImageCredit' | 'coverImageSourceUrl'>;
 
 interface Props {
   city: string;
@@ -24,7 +24,7 @@ export default function DestinationThumbnail({ city, trip, regionalCovers = [] }
     ...regionalCovers.map(owner => ({ src: proxyImageUrl(owner.coverImage), owner })),
   ];
   const chosen = candidates.find(({ src }) => src && !failed.includes(src));
-  if (!chosen?.src) return <DestinationLandscape city={city} />;
+  if (!chosen?.src) return <DestinationLandscape city={city} variant={trip?.id} />;
   const { src, owner } = chosen;
 
   return <>

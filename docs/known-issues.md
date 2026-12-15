@@ -2,12 +2,7 @@
 
 ## Task 3 검증 후 발견된 이슈
 
-### [Minor] Sidebar role 부적절
-- 파일: `components/layout/Sidebar.tsx`
-- `role="complementary"` → `role="navigation"`으로 변경 필요
-- 내 일정함 네비게이션 용도이므로 navigation이 더 적절
-
 ### [Info] app/layout.tsx가 'use client'
 - 파일: `app/app/layout.tsx`
-- Sidebar/Header가 클라이언트 컴포넌트라 불가피
+- 현재 경로에 따라 레이아웃을 구분하는 useSelectedLayoutSegments 사용
 - 로그인 영역에 별도 metadata 필요 시 layout 분리 검토
