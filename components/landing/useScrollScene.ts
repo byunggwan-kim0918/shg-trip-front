@@ -4,9 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 const STATIC_SCENE = '(prefers-reduced-motion: reduce), (max-height: 540px)';
 
-type Motion = (pin: HTMLDivElement, progress: number) => void;
-
-export default function useScrollScene(stops: readonly number[], paint?: Motion) {
+export default function useScrollScene(stops: readonly number[]) {
   const sectionRef = useRef<HTMLElement>(null);
   const pinRef = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState(0);
@@ -15,62 +13,56 @@ export default function useScrollScene(stops: readonly number[], paint?: Motion)
     const section = sectionRef.current;
     const pin = pinRef.current;
     if (!section || !pin) return;
+
     const staticScene = matchMedia(STATIC_SCENE);
     let frame = 0;
-    let dirty = true;
-    let target = 0;
-    let filtered = 0;
-    let progress = 0;
-    let previousTime = 0;
+    let distance = 1;
     let lastScene = -1;
+    let visible = false;
 
-    const update = (time: number) => {
+    const update = () => {
       frame = 0;
-      if (dirty) {
-        dirty = false;
-        const distance = Math.max(1, section.offsetHeight - pin.offsetHeight);
-        const top = section.getBoundingClientRect().top;
-        target = staticScene.matches ? 1 : Math.min(1, Math.max(0, -top / distance));
-        if (!paint || staticScene.matches || lastScene < 0 || top > pin.offsetHeight || top < -section.offsetHeight) {
-          filtered = progress = target;
-        }
-      }
-      // 휠 입력과 화면 위치를 두 번에 나눠 보간하면 시작과 끝이 모두 부드럽다.
-      if (Math.abs(target - progress) + Math.abs(target - filtered) > .0002) {
-        const dt = previousTime ? Math.min(24, time - previousTime) : 1000 / 60;
-        const weight = 1 - Math.exp(-dt / 48);
-        filtered += (target - filtered) * weight;
-        progress += (filtered - progress) * weight;
-        previousTime = time;
-        frame = requestAnimationFrame(update);
-      } else {
-        previousTime = 0;
-        filtered = progress = target;
-      }
-      paint?.(pin, progress);
-      const nextScene = stops.reduce((index, start) => (progress >= start ? index + 1 : index), 0);
-      if (lastScene !== nextScene) {
-        lastScene = nextScene;
-        setScene(nextScene);
+      const progress = staticScene.matches ? 1 : -section.getBoundingClientRect().top / distance;
+      const next = stops.reduce((n, stop) => progress >= stop ? n + 1 : n, 0);
+      if (lastScene !== next) {
+        lastScene = next;
+        setScene(next);
       }
     };
 
-    const scheduleUpdate = () => {
-      dirty = true;
+    const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
     };
-
-    scheduleUpdate();
-    window.addEventListener('scroll', scheduleUpdate, { passive: true });
-    window.addEventListener('resize', scheduleUpdate);
-    staticScene.addEventListener('change', scheduleUpdate);
+    const measure = () => {
+      distance = Math.max(1, section.offsetHeight - pin.offsetHeight);
+      schedule();
+    };
+    const sync = () => {
+      const active = visible && !staticScene.matches;
+      pin.toggleAttribute('data-in-view', active);
+      if (active) window.addEventListener('scroll', schedule, { passive: true });
+      else window.removeEventListener('scroll', schedule);
+      // 앵커 이동으로 한 구간을 건너뛸 때도 마지막 위치를 반영한다.
+      schedule();
+    };
+    const viewport = new IntersectionObserver(entries => {
+      visible = entries[entries.length - 1].isIntersecting;
+      sync();
+    });
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(section);
+    sizes.observe(pin);
+    viewport.observe(section);
+    staticScene.addEventListener('change', sync);
+    measure();
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', scheduleUpdate);
-      window.removeEventListener('resize', scheduleUpdate);
-      staticScene.removeEventListener('change', scheduleUpdate);
+      viewport.disconnect();
+      sizes.disconnect();
+      window.removeEventListener('scroll', schedule);
+      staticScene.removeEventListener('change', sync);
     };
-  }, [stops, paint]);
+  }, [stops]);
 
   return { sectionRef, pinRef, scene };
 }

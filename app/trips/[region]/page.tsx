@@ -131,7 +131,7 @@ export default async function RegionPage({ params }: { params: Params }) {
             <ul className="mt-3 list-disc space-y-2 pl-5 text-[14px] leading-relaxed text-text-2">
               {guide.tips.map((tip) => (
                 <li key={tip.slug}>
-                  <Link href={`/trips/${region}/${tip.slug}`} className="font-bold text-accent-weak-fg underline underline-offset-4">{tip.label}</Link>
+                  <Link prefetch={false} href={`/trips/${region}/${tip.slug}`} className="font-bold text-accent-weak-fg underline underline-offset-4">{tip.label}</Link>
                   {' · '}{tip.detail}
                 </li>
               ))}
@@ -148,6 +148,7 @@ export default async function RegionPage({ params }: { params: Params }) {
               return (
                 <li key={t.slug}>
                   <Link
+                    prefetch={false}
                     href={`/trips/${region}/${t.slug}`}
                     className="flex h-full flex-col rounded-2xl border border-card-border bg-card-bg p-5 transition-colors hover:bg-surface-hover"
                   >
@@ -197,9 +198,9 @@ export default async function RegionPage({ params }: { params: Params }) {
 
         <section id="create-trip" className="mt-12 rounded-2xl bg-accent-soft p-6">
           <h2 className="text-[18px] font-extrabold tracking-[-0.02em] text-foreground">원하는 코스가 없나요?</h2>
-          <p className="mt-1.5 text-[14px] text-text-2">날짜와 취향을 문장으로 적으면 {info.name} 일정을 새로 짜드려요.</p>
+          <p className="mt-1.5 text-[14px] text-text-2">여행 날짜와 가고 싶은 곳을 적어 {info.name} 일정을 만들어 보세요.</p>
           <div className="mt-4 max-w-[560px]">
-            <SentenceStart placeholder={guide?.placeholder ?? `${info.name} 2박3일 맛집 위주로`} />
+            <SentenceStart placeholder={guide?.placeholder ?? `${info.name} 2박 3일 맛집 위주로`} />
           </div>
         </section>
 
@@ -222,6 +223,7 @@ export default async function RegionPage({ params }: { params: Params }) {
               {neighbors.map((n) => (
                 <Link
                   key={n.slug}
+                  prefetch={false}
                   href={`/trips/${n.slug}`}
                   className="rounded-full border border-card-border bg-card-bg px-4 py-2 text-sm font-bold text-foreground transition-colors hover:bg-surface-hover"
                 >

@@ -50,3 +50,14 @@ npx playwright test --ui   # 인터랙티브 UI 모드
 - `full-flow`는 실제 Claude 호출로 일정을 생성한다(비용 + 30일 쿼터 5회 소모). 기본 `e2e`에서는
   `--grep-invert @generation`으로 제외된다.
 - 시크릿은 런타임에 파일/환경변수에서 읽으며 저장소에 커밋되지 않는다.
+
+### 일정 메모와 편집 복구
+
+로컬 예시에서 [강릉 일정 메모](http://127.0.0.1:4191/preview/result/light?city=강릉&notes=1)를 열고 하루 합계 옆의 ‘참고 2개’를 누르면 일차별 메모와 여행 전체 메모가 펼쳐진다. 이 주소는 해당 브라우저의 강릉 예시만 초기화한다. 일반 결과 링크에는 메모를 넣지 않는다. 다른 로컬 예시가 실행 중이면 양쪽 명령에서 같은 대체 포트를 사용한다.
+
+```sh
+PREVIEW_PORT=4193 npm run preview:trip
+E2E_BASE_URL=http://127.0.0.1:4193 npx playwright test e2e/tests/course-consistency.spec.ts e2e/tests/preview-result.spec.ts --workers=1
+```
+
+공개 코스 검사는 모든 원본과 같은 경로의 검수본을 대조한다. 예시 서버에는 실제 경로 계산과 버전 관리 기능이 없다. 저장 후의 배치와 경고 판정은 격리된 백엔드에서 별도로 검증한다.

@@ -13,6 +13,7 @@ import {
   getTripsByRegion,
   periodLabel,
   tripStats,
+  tripPrice,
   SITE_URL,
   TRANSPORT_LABEL,
 } from '@/lib/trips/content';
@@ -86,7 +87,7 @@ export default async function TripPage({ params }: { params: Params }) {
 
   const { stopCount, totalKm, totalCost, hasUnknownLeg, needsReview } = tripStats(trip);
   const { verification } = trip;
-  const price = (amount: number) => `${amount.toLocaleString('ko-KR')}${verification?.currency === 'JPY' ? '엔' : '원'}`;
+  const price = (amount: number | null) => tripPrice(trip, amount);
   const period = periodLabel(trip.nights);
   const siblings = getTripsByRegion(region).filter((t) => t.slug !== slug);
   const url = `${SITE_URL}/trips/${region}/${slug}`;
@@ -142,7 +143,7 @@ export default async function TripPage({ params }: { params: Params }) {
   return (
     <div className="min-h-[100dvh] bg-surface">
       <JsonLd data={jsonLd} />
-      <PublicHeader />
+      <PublicHeader compact />
 
       <main className="mx-auto max-w-3xl px-5 pt-6 sm:px-8 sm:pt-10">
         <nav aria-label="breadcrumb" className="flex flex-wrap items-center gap-1 text-xs font-semibold text-muted">
@@ -153,7 +154,7 @@ export default async function TripPage({ params }: { params: Params }) {
           <span className="text-muted-2">{period}</span>
         </nav>
 
-        <h1 className="mt-3 text-balance text-[28px] font-extrabold leading-tight tracking-[-0.03em] text-foreground sm:text-[36px]">
+        <h1 className="mt-3 break-keep text-balance text-[26px] [overflow-wrap:anywhere] font-extrabold leading-tight tracking-[-0.03em] text-foreground sm:text-[36px]">
           {trip.title}
         </h1>
         <p className="mt-4 text-[15px] leading-relaxed text-text-2">{trip.summary}</p>
@@ -197,14 +198,14 @@ export default async function TripPage({ params }: { params: Params }) {
             ))}
           </ul>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <StartTripButton sentence={sentence} label="이 일정으로 내 여행 만들기" />
-            <StartTripButton sentence={`${info.name} ${period} 여행`} label="내 조건으로 다시 짜기" variant="secondary" />
+            <StartTripButton sentence={sentence} label="이 코스 조건으로 일정 만들기" />
+            <StartTripButton sentence={`${info.name} ${period} 여행`} label="지역과 기간만 가져오기" variant="secondary" />
           </div>
         </section>
 
         <section className="mt-8">
           <h2 className="sr-only">일정 지도</h2>
-          <TripMap days={trip.days} />
+          <TripMap days={trip.days} country={info.country} />
           {verification && <p className="mt-2 text-xs text-muted">지도는 방문 순서를 보여줘요. 이동거리와 시간은 아래 일정에서 확인하세요.</p>}
         </section>
 
@@ -348,9 +349,9 @@ export default async function TripPage({ params }: { params: Params }) {
 
         <section className="mt-12 rounded-2xl bg-accent-soft p-6 text-center">
           <h2 className="text-[18px] font-extrabold tracking-[-0.02em] text-foreground">날짜와 취향만 바꿔서 내 일정으로</h2>
-          <p className="mt-1.5 text-[14px] text-text-2">문장 하나면 동선·시간·예산까지 다시 짜드려요.</p>
+          <p className="mt-1.5 text-[14px] text-text-2">여행 날짜와 예산에 맞춰 나만의 코스를 만들어 보세요.</p>
           <div className="mt-4 flex justify-center">
-            <StartTripButton sentence={sentence} label="이 일정으로 내 여행 만들기" />
+            <StartTripButton sentence={sentence} label="이 코스 조건으로 일정 만들기" />
           </div>
           <p className="mt-4 text-xs text-muted">
             <Link href={`/trips/${region}`} className="underline hover:text-foreground">{info.name} 여행 코스 전체 보기</Link>

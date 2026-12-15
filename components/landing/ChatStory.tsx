@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useId, useState, type CSSProperties } from 'react';
+import { useId, useState } from 'react';
 import { BedDouble, Landmark, LockKeyhole, MapPin, Moon, ShoppingBag, TrainFront, Users, Utensils, Waves } from 'lucide-react';
 import { TripAvatar } from '@/components/common/TripMascot';
 import { CHAT_EXAMPLES, visitsForScene, type ChatExample } from './chatExamples';
@@ -99,14 +99,16 @@ export default function ChatStory() {
               <ol className={styles.messages} ref={messagesRef} key={city}>
                 {conversation.map((message, index) => (
                   <li key={message} data-speaker={index % 2 ? 'guide' : 'traveler'}
-                    aria-hidden={index > scene} style={{ '--index': index } as CSSProperties}>
+                    aria-hidden={index > scene} data-past={index < scene - 1}>
                     {index % 2 === 1 && <TripAvatar />}
                     <p><span className="sr-only">{index % 2 ? 'SHG trip ' : '여행자 '}</span>{message}</p>
                   </li>
                 ))}
               </ol>
             </div>
-            <div className={styles.sceneMeter} aria-hidden />
+            <div className={styles.sceneMeter} aria-hidden>
+              <span style={{ transform: `scaleX(${(scene + 1) / conversation.length})` }} />
+            </div>
           </div>
           <Ticket example={example} scene={scene} />
         </div>

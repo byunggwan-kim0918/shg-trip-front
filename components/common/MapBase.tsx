@@ -42,7 +42,13 @@ function hasWebGL(): boolean {
 }
 
 /** maplibre `setStyle`은 스타일 로드가 비동기라 전환 중 한 프레임이 비므로 테마가 바뀌면 레이어째 갈아끼운다. */
-function VectorBasemap({ isDark, itinerary }: { isDark: boolean; itinerary: boolean }) {
+interface MapStyle {
+  isDark: boolean;
+  itinerary?: boolean;
+  domestic?: boolean;
+}
+
+function VectorBasemap({ isDark, itinerary, domestic }: MapStyle) {
   const map = useMap();
 
   useEffect(() => {
@@ -56,12 +62,28 @@ function VectorBasemap({ isDark, itinerary }: { isDark: boolean; itinerary: bool
     const vector = layer.getMaplibreMap();
     function styleItinerary() {
       const tokens = getComputedStyle(map.getContainer());
+      const color = (key: string) => tokens.getPropertyValue('--route-' + key).trim();
       for (const item of vector.getStyle().layers) {
-        if (item.type !== 'fill') continue;
+        if (!('source-layer' in item)) continue;
         const source = item['source-layer'];
-        if (source === 'water' || source === 'park') {
-          const color = tokens.getPropertyValue('--route-' + source).trim();
-          if (color) vector.setPaintProperty(item.id, 'fill-color', color);
+        if (item.type === 'fill' && (source === 'water' || source === 'park')) {
+          vector.setPaintProperty(item.id, 'fill-color', color(source));
+        } else if (item.type === 'line' && source === 'transportation'
+          && /^highway_(minor|path|major_inner|motorway(_bridge)?_inner)$/.test(item.id)) {
+          // 도로 외곽선과 철도·터널은 기본 스타일을 유지한다.
+          vector.setPaintProperty(item.id, 'line-color', color(item.id.endsWith('inner') ? 'main-road' : 'road'));
+        } else if (item.type === 'symbol' && item.layout?.['text-field']
+          && (source === 'place' || source === 'transportation_name' || source === 'water_name')
+          && !item.id.includes('shield')) {
+          // 국내는 현지 이름이 한글이므로 로마자 병기를 생략한다. 해외는 번역이 없으면 원래 표기를 유지한다.
+          const original = item.layout['text-field'];
+          if (Array.isArray(original)) {
+            vector.setLayoutProperty(item.id, 'text-field', ['coalesce', ['get', 'name:ko'], ['get', 'name_ko'],
+              domestic ? ['coalesce', ['get', 'name'], original] : original]);
+          }
+          vector.setPaintProperty(item.id, 'text-color', color('label'));
+          vector.setPaintProperty(item.id, 'text-halo-color', color('halo'));
+          vector.setPaintProperty(item.id, 'text-halo-width', 1.25);
         }
       }
     }
@@ -70,7 +92,7 @@ function VectorBasemap({ isDark, itinerary }: { isDark: boolean; itinerary: bool
       if (itinerary) vector.off('load', styleItinerary);
       map.removeLayer(layer);
     };
-  }, [map, isDark, itinerary]);
+  }, [map, isDark, itinerary, domestic]);
 
   return null;
 }
@@ -102,12 +124,12 @@ export function ResizeSync() {
   return null;
 }
 
-export default function MapBase({ isDark, itinerary = false }: { isDark: boolean; itinerary?: boolean }) {
+export default function MapBase({ isDark, itinerary, domestic }: MapStyle) {
   const [webgl] = useState(hasWebGL);
   return (
     <>
       {webgl ? (
-        <VectorBasemap isDark={isDark} itinerary={itinerary} />
+        <VectorBasemap isDark={isDark} itinerary={itinerary} domestic={domestic} />
       ) : (
         <TileLayer url={RASTER_FALLBACK} attribution={RASTER_ATTRIBUTION} maxZoom={TILE_MAX_ZOOM} />
       )}

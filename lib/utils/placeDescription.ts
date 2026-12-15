@@ -1,4 +1,6 @@
-import { normalizeText } from './text';
+import type { ItineraryStep } from '@/lib/types/itinerary';
+import { formatDuration, toMinutes } from './format';
+import { normalizeText, resolveParticles } from './text';
 
 interface DescribedPlace {
   name: string;
@@ -27,4 +29,37 @@ export function placeDescription(place: DescribedPlace | null | undefined): stri
   const text = normalizeText(place?.description);
   if (!place || !text || mixesForeignScript(text, place)) return null;
   return text;
+}
+
+const CATEGORY_ONLY = /^(식당|음식점|맛집|카페|베이커리|빵집|쇼핑|시장|관광지|명소|박물관|미술관|산책|공원|restaurant|cafe|shopping mall)[.!]?$/i;
+
+function activityFor(label: string, start: number | null) {
+  if (/식당|음식점|맛집|restaurant/i.test(label)) {
+    if (start == null || start < 300 || start >= 1320) return '식사';
+    if (start < 660) return '아침 식사';
+    return start < 1020 ? '점심 식사' : '저녁 식사';
+  }
+  if (/카페|cafe/i.test(label)) return '카페에서 쉬어 가기';
+  if (/시장|쇼핑|shopping mall/i.test(label)) return '둘러보기';
+  if (/박물관|미술관/i.test(label)) return '전시 관람';
+  if (/산책|공원/.test(label)) return '산책';
+  return '머무는 시간';
+}
+
+/** 상세 설명이 늦게 올 때는 실제로 배정된 시간만 사용한다. */
+export function stepCopy(step: ItineraryStep) {
+  const note = step.notes?.trim();
+  const story = note && !CATEGORY_ONLY.test(note) ? resolveParticles(note) : null;
+  // 숙소·교통 거점에는 장소 소개가 일정과 관련 없을 수 있어 서버가 placeNote를 생략한다.
+  const label = step.placeNote?.trim();
+  const description = label || (note && !story) ? placeDescription(step.place) : null;
+  const intro = [description, label].find(s => s && !CATEGORY_ONLY.test(s));
+  if (intro || story) return { story, intro: intro && resolveParticles(intro), enriched: !!description };
+
+  const category = label || note;
+  const start = toMinutes(step.startTime);
+  const end = toMinutes(step.endTime);
+  const duration = start != null && end != null && end > start ? formatDuration(end - start) : null;
+  const activity = category && activityFor(category, start);
+  return { story, intro: activity && duration ? activity + ' · ' + duration : null, enriched: false };
 }

@@ -40,7 +40,6 @@ interface Props {
   summary?: ReactNode;
   details?: ReactNode;
   actions: ReactNode;
-  notices?: ReactNode;
   readOnly?: boolean;
   editMode?: boolean;
   onRequestDeleteStep?: (step: ItineraryStep) => void;
@@ -50,7 +49,7 @@ interface Props {
 /** 일정 상세와 공유 화면이 함께 쓰는 일정·지도 작업 영역. */
 export default function TripWorkspace({
   itinerary, initialInfoOpen = false, selectedDay, selectedStepId, onDayChange, onSelectStep, mobileView, onMobileViewChange,
-  summary, details, actions, notices, readOnly, editMode, onRequestDeleteStep, qualityNotices,
+  summary, details, actions, readOnly, editMode, onRequestDeleteStep, qualityNotices,
 }: Props) {
   const [showSummary, setShowSummary] = useState(false);
   const [tripInfoOpen, setTripInfoOpen] = useState(initialInfoOpen);
@@ -196,7 +195,6 @@ export default function TripWorkspace({
         tabIndex={0}
         className="contents lg:col-start-1 lg:row-start-1 lg:block lg:min-w-0 lg:overflow-y-auto lg:overscroll-y-contain lg:[container-type:inline-size] lg:[scrollbar-width:thin] lg:[scrollbar-color:color-mix(in_srgb,var(--muted-2)_45%,transparent)_transparent]"
       >
-        {notices && <div className="px-3 pt-3 lg:px-4">{notices}</div>}
         <TimelinePanel
           itinerary={itinerary}
           selectedDay={selectedDay}

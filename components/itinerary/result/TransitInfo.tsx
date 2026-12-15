@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useId, useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
+import { MapPin, ChevronDown, ChevronUp } from 'lucide-react';
 import { getTransportIcon } from '@/lib/constants/placeIcons';
 import { formatBudget, formatDuration, isUnrealisticLeg } from '@/lib/utils/format';
 import { clockOf, fareLabel, hasConfirmedSchedule, isApproximateLeg, legLabel, needsScheduleCheck } from '@/lib/itinerary/factLabels';
@@ -72,10 +72,10 @@ export default function TransitInfo({ onRail, mode, duration, distance, cost, or
       </span>
       {isUnrealistic && (
         <span
-          className="inline-flex items-center gap-1 text-warn-fg"
-          title="이동 거리가 비정상적으로 큽니다. 장소 위치 정보가 정확하지 않을 수 있어요."
+          className="inline-flex items-center gap-1 font-semibold text-accent"
+          title="이동 거리가 길어요. 지도에서 위치를 확인해 주세요."
         >
-          <AlertTriangle size={12} aria-hidden="true" />
+          <MapPin size={13} aria-hidden="true" />
           위치 확인 필요
         </span>
       )}

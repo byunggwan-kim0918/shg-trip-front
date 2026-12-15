@@ -1,27 +1,46 @@
 import { Coffee, Croissant, IceCreamCone, Martini, TrainFront, Waves } from 'lucide-react';
 import type { PlaceArt } from '@/lib/constants/placeIcons';
 
-const navy = 'color-mix(in srgb, var(--accent) 70%, var(--text-2))';
-const blue = 'color-mix(in srgb, var(--accent) 48%, var(--card-bg))';
-const sky = 'color-mix(in srgb, var(--accent) 16%, var(--card-bg))';
-const mist = 'color-mix(in srgb, var(--accent) 7%, var(--card-bg))';
-const white = 'var(--card-bg)';
-const cream = 'color-mix(in srgb, var(--print-cream) 35%, var(--card-bg))';
+const navy = 'var(--print-navy)';
+const blue = 'color-mix(in srgb, var(--print-blue) 66%, var(--print-navy))';
+const sky = 'var(--print-sky)';
+const mist = 'color-mix(in srgb, var(--print-mist) 50%, var(--print-paper))';
+const white = 'var(--print-paper)';
+const cream = 'var(--print-cream)';
+const wheat = 'color-mix(in srgb, var(--print-wheat) 45%, var(--print-paper))';
 
 function Table({ icon }: PlaceArt) {
   const bakery = icon === Croissant;
+  const drink = icon === Martini;
+  const dessert = icon === IceCreamCone;
   const coffee = icon === Coffee;
   return <>
     <path fill={mist} d="M0 0h80v80H0z" />
-    <path fill={sky} opacity=".55" d="M0 71L80 43v37H0z" />
+    <path fill={cream} d="M0 48Q31 55 80 38v42H0z" />
+    <path fill={wheat} d="m0 63 80-15v4L0 67zm0 11 80-16v2L0 77z" opacity=".6" />
     <ellipse cx="42" cy="55" rx="26" ry="4.5" fill={blue} opacity=".28" />
-    <g stroke={navy} strokeWidth="1.35">
+    <g stroke={navy} strokeWidth="2">
       {bakery ? (
         <g transform="rotate(-14 40 41)">
-          <path fill={white} d="M11 46q0-13 11-18c15-10 39-6 45 11q6 16-14 18H26q-15-1-15-11Z" />
+          <path fill={wheat} d="M11 46q0-13 11-18c15-10 39-6 45 11q6 16-14 18H26q-15-1-15-11Z" />
           <path d="M12 48c11 5 47 4 55-3m-41-19c0 5 8 11 12 11-4-5-3-9-2-13m7 0c-1 6 6 12 10 12q-4-6-1-10M18 33q2 6 8 7-4-4-2-11" />
           <path d="m18 49 7 6m-1-5 7 6m-1-5 6 5m-1-5 6 5m-1-5 6 5m-1-5 6 5m-1-6 6 5m-1-6 6 5m-1-6 5 4m-48-9h1m17-1h1m6-4h1m13 4h1" stroke={blue} strokeWidth="1" />
           <path d="m7 55 6 1m-4 3 2 1m48 0h3" />
+        </g>
+      ) : drink ? (
+        <>
+          <path d="M38 40v17m-12 1q10-3 25 0" />
+          <path fill={white} d="M14 21h49L39 43z" />
+          <path fill={wheat} stroke="none" d="M26 28h26L39 40z" />
+          <path d="m53 14-17 19" />
+          <circle cx="47" cy="20" r="5" fill={sky} />
+        </>
+      ) : dessert ? (
+        <g transform="rotate(12 40 40)">
+          <path fill={wheat} d="m24 33 15 31 16-31z" />
+          <path d="m31 39 12 12m-2-14 7 6m-13 6 12-12" stroke={blue} strokeWidth="1.5" />
+          <path fill={white} d="M25 37q-9-7 0-12-2-8 7-10l7-6q10 3 11 9 7 0 6 7 10 14-9 11-6-1-8 4-4 8-7-1-2-4-7-2Z" />
+          <path d="M30 26q11-5 18-5m-11-4 5-2" stroke={sky} />
         </g>
       ) : coffee ? (
         <>
@@ -29,14 +48,15 @@ function Table({ icon }: PlaceArt) {
           <path d="M53 33c19-7 13 13-2 13m3-10c12-5 8 6-2 7" />
           <path fill={white} d="M20 32q0 23 17 23 18 0 18-23" />
           <ellipse cx="37.5" cy="32" rx="17.5" ry="5.2" fill={white} />
-          <ellipse cx="37.5" cy="33.4" rx="14" ry="3.3" stroke="none" fill={blue} />
+          <ellipse cx="37.5" cy="33.4" rx="14" ry="3.3" stroke="none" fill={wheat} />
           <path stroke={blue} d="M31 24c-5-5 5-7 1-12m9 11c-3-4 4-6 1-9M24 39q3 9 9 12m-5-11q3 8 8 11m-4-10q2 7 7 10" />
         </>
       ) : (
         <>
           <path d="M32 54v4q8 3 16 0v-4" fill={sky} />
           <path fill={white} d="M14 34q4 23 26 23t26-23" />
-          <ellipse cx="40" cy="34" rx="26" ry="7.5" fill={white} />
+          <path fill={white} d="M14 34c0-10 53-11 52 0s-53 10-52 0Z"/>
+          <path fill={wheat} stroke="none" d="M18 35q25-8 44 0-20 9-44 0Z"/>
           <path d="M20 37c7-6 27-7 40-1m-36 1 8-5 7 2-4 5m3-2 8-5 6 4-2 2" stroke={blue} />
           <path d="M48 35 64 13M52 36l16-20M17 42q22 9 46 0" />
           <path stroke={blue} strokeWidth="1" d="M26 24c-4-4 4-5 0-10m10 9c-6-4 5-7 0-13m9 14c-4-4 3-5 0-9M22 45l8 8m-3-7 9 10m-4-9 9 9m-4-9 9 9m-4-9 8 8m-3-9 7 7m-2-8 6 5" />
@@ -48,7 +68,6 @@ function Table({ icon }: PlaceArt) {
 
 function Scenery({ group, icon }: PlaceArt) {
   const coast = icon === Waves;
-  const Icon = icon;
   return <>
     <path fill={sky} d="M0 0h80v80H0z" />
     <circle fill={cream} cx="58" cy="21" r="11" />
@@ -75,14 +94,14 @@ function Scenery({ group, icon }: PlaceArt) {
         <path stroke={cream} strokeWidth="4" d="M29 55h3m16 0h3" />
       </g>
     ) : group === 'stay' ? (
-      <g stroke={navy} strokeWidth="1.2">
+      <g stroke={navy} strokeWidth="2.2">
         <path d="M10 66V32l12-7 13 7v34zm25 0V17l13-5 19 6v48Z" fill={white} />
         <path d="M22 27v39m26-53v53M7 66h65M34 19l14-5 20 6M10 35l12-6 13 6m1 22 13-2 18 2m-27 9v-7h6v7m6 0v-8" />
         <path d="M12 37v20l7-2V34zm13-3v21l7 2V37zm12-12v32l8-2V19zm15-1v31l12 1V24Z" fill={sky} stroke="none" />
         <path d="M16 37v3m0 6v3m11-12v3m0 6v3m13-25v4m0 5v4m0 5v5m14-22v4m6-3v4m-6 4v4m6-3v4m-6 4v4m6-3v4" strokeWidth="2.2" />
       </g>
     ) : group === 'shopping' ? (
-      <g stroke={navy} strokeWidth="1.5">
+      <g stroke={navy} strokeWidth="2.3">
         <path fill={white} d="M13 65V27h54v38z" />
         <path fill={sky} d="M18 43h23v16H18zm30 0h13v22H48z" />
         <path d="M10 66h60m-41-7V43" />
@@ -95,16 +114,19 @@ function Scenery({ group, icon }: PlaceArt) {
       <path stroke={navy} strokeWidth="5" d="M18 36v28m14 0V36m16 0v28m14 0V36" />
       <circle cx="40" cy="27" r="3" fill={cream} />
     </> : (
-      <g transform="translate(17 22)">
-        <circle cx="23" cy="23" r="23" fill={cream} />
-        <Icon size={28} x="9" y="9" stroke={navy} />
+      <g stroke={navy} strokeWidth="2.5" transform="rotate(-7 40 40)">
+        <path d="M33 28v-6q0-5 5-5h7q4 0 4 5v6" fill={cream} />
+        <rect x="15" y="26" width="51" height="36" rx="7" fill={cream}/>
+        <path fill={wheat} d="M23 26h6v36h-6zm29 0h6v36h-6z"/>
+        <path d="M36 41h10v8H36z" fill={sky}/>
+        <path d="m24 64 3 1m26 0 3-1" strokeWidth="4" />
       </g>
     )}
   </>;
 }
 
 export default function PlaceIllustration({ art, className }: { art: PlaceArt; className: string }) {
-  const table = art.group === 'food' && art.icon !== Martini && art.icon !== IceCreamCone;
+  const table = art.group === 'food';
   return (
     <svg aria-hidden="true" className={className} viewBox="0 0 80 80" fill="none"
       strokeLinecap="round" strokeLinejoin="round" preserveAspectRatio="xMidYMid slice">

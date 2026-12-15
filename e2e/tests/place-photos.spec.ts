@@ -62,10 +62,14 @@ for (const width of [390, 1280]) {
     const failed = page.locator('[data-step-id="3"] button[aria-label*="사진"]');
     await failed.scrollIntoViewIfNeeded();
     await expect(failed.locator('svg')).toBeVisible();
-    await expect(empty).toHaveCSS('width', '48px');
-    await expect(failed).toHaveCSS('width', '48px');
-    const featured = card.locator('[data-photo="cover"]');
-    expect(await featured.evaluate(el => el.clientWidth)).toBeGreaterThan(210);
+    const frame = (el: Element) => {
+      const { x, width, height } = el.getBoundingClientRect();
+      return { x, width, height };
+    };
+    const reference = await card.locator('[data-photo="cover"] button').evaluate(frame);
+    expect(reference.width).toBe(reference.height);
+    expect(await empty.evaluate(frame)).toEqual(reference);
+    expect(await failed.evaluate(frame)).toEqual(reference);
     await failed.click();
     await expect(page.getByRole('dialog')).toContainText('사진을 불러오지 못했어요.');
     recover = true;
@@ -74,7 +78,7 @@ for (const width of [390, 1280]) {
     await decoded(page.getByRole('dialog').locator('img'));
     await page.getByLabel('사진 닫기').click();
     await decoded(failed.locator('img'));
-    expect(await failed.evaluate(el => el.offsetWidth)).toBeLessThanOrEqual(98);
+    expect(await failed.evaluate(frame)).toEqual(reference);
     await card.getByLabel('경복궁 사진 보기').click();
     const gallery = page.getByRole('dialog', { name: '경복궁 사진' });
     await expect(gallery).toContainText('한국관광공사');

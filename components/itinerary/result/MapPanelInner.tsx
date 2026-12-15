@@ -505,7 +505,8 @@ export default function MapPanelInner({
         className="z-0"
       >
         {!itineraryView && <CloseOnMapClick />}
-        <MapBase isDark={isDark} itinerary={!!itineraryView} />
+        <MapBase isDark={isDark} itinerary
+          domestic={steps.length > 0 && steps.every(step => step.place?.country === 'KR')} />
         {itineraryView != null && <ZoomControl position="bottomright" />}
         {itineraryView != null ? (
           <ItineraryMapController steps={steps} selectedStepId={selectedStepId} view={itineraryView}

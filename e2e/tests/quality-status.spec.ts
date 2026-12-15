@@ -10,6 +10,7 @@ type Json = Record<string, unknown>;
 const ID = 9001;
 const DAY2_NOTICE = '2일차 점심과 저녁이 같은 종류예요(할매국밥·돼지국밥 본점). 한 곳을 대안으로 바꿔 보세요.';
 const TRIP_NOTICE = "꼭 가고 싶다고 한 '광안리해수욕장'을(를) 일정에 넣지 못했어요.";
+const TRIP_NOTICE_TEXT = "꼭 가고 싶다고 한 '광안리해수욕장'을 일정에 넣지 못했어요";
 const NEW_DAY_NOTICE = '1일차는 예정된 출발 시각에 맞추기 어려워요.';
 const KOREAN = 'Dining and Drinking > Restaurant > Korean Restaurant';
 const BEACH = 'Landmarks and Outdoors > Beach';
@@ -351,7 +352,7 @@ test.describe('quality status', () => {
     const expand = page.getByRole('button', { name: '여행 정보 펼치기' });
     await expect(expand).toHaveAttribute('aria-expanded', 'false');
     await expect(period).toBeHidden();
-    await page.getByRole('tab', { name: /Day 2/ }).click();
+    await page.getByRole('tab', { name: /2일차/ }).click();
     await expect(expand).toBeVisible();
     await page.getByRole('button', { name: '사용자 메뉴' }).click();
     const theme = page.getByRole('switch', { name: '다크 모드' });
@@ -376,7 +377,7 @@ test.describe('quality status', () => {
     const forked = page.waitForRequest(req => req.method() === 'POST'
       && req.url().endsWith(`/trip-chats/from-itinerary/${ID}`));
     await page.getByRole('button', { name: '일정 더보기' }).click();
-    await page.getByRole('button', { name: '대화로 일정 다시 짜기' }).click();
+    await page.getByRole('button', { name: '대화로 새 일정 만들기' }).click();
     await forked;
     await expect(page).toHaveURL(/\/trips?\/new/);
     expect(await page.evaluate(() => sessionStorage.getItem('shg.newTripSentence'))).toBeNull();
@@ -398,6 +399,41 @@ test.describe('quality status', () => {
     const params = new URL((await queried).url()).searchParams;
     expect(params.get('lat')).toBe('0');
     expect(Math.abs(Number(params.get('lng')))).toBeCloseTo(180);
+  });
+
+  test('검색 결과가 없을 때만 반경을 넓히고 늦은 이전 요청은 무시한다', async ({ page }) => {
+    await mockApis(page);
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/proxy/places/search?**', async route => {
+      const params = new URL(route.request().url()).searchParams;
+      if (params.get('keyword') === '시장') {
+        await pending;
+        return route.fulfill(ok({ content: [{ ...GALBI, name: '늦게 도착한 시장' }] }));
+      }
+      return route.fulfill(ok({ content: params.get('radius') === '30' ? [GALBI] : [] }));
+    });
+    await page.goto('/app/trips/' + ID);
+    await page.getByRole('button', { name: '일정 더보기' }).click();
+    await page.getByRole('button', { name: '일정 편집', exact: true }).click();
+    const input = page.getByLabel('넣을 장소 이름');
+    await input.fill('시장');
+    const slow = page.waitForRequest(r => r.url().includes('/places/search?'));
+    await input.press('Enter');
+    await slow;
+    await input.fill('갈비');
+    await input.press('Enter');
+    await expect(page.getByText(/10km 안에 검색 결과/)).toBeVisible();
+    const expand = page.getByRole('button', { name: '30km까지 넓혀 찾기' });
+    await expand.click();
+    const panel = page.getByRole('region', { name: '1일차에 장소 넣기' });
+    await expect(panel.getByText(GALBI.name as string)).toBeVisible();
+    const deferred = page.waitForResponse(r => new URL(r.url()).searchParams.get('keyword') === '시장');
+    release();
+    await deferred;
+    await expect(panel.getByText('늦게 도착한 시장')).toHaveCount(0);
+    await expect(panel.getByText(GALBI.name as string)).toBeVisible();
+    await expect(expand).toHaveCount(0);
   });
 
   test('시설 왕복권은 성인 추정액만 보이고 요금을 모르는 왕복권은 적지 않는다', async ({ page }) => {
@@ -444,7 +480,7 @@ test.describe('quality status', () => {
 
     await page.getByRole('button', { name: '여행 정보 펼치기' }).click();
     await page.getByRole('button', { name: '여행 상세 정보' }).click();
-    await expect(page.getByText('현재 방문 유지 · 353,800원 이상')).toBeVisible();
+    await expect(page.getByText('현재 일정 비용 · 353,800원 이상')).toBeVisible();
     await expect(page.getByText('선택 방문을 줄인 안 · 299,800원 이상 예상')).toBeVisible();
     await expect(page.getByText('53,800원 이상 초과')).toBeVisible();
     await expect(page.getByText('금액을 모르는 항목이 있어 예산 안에 드는지는 알 수 없어요.')).toBeVisible();
@@ -456,7 +492,21 @@ test.describe('quality status', () => {
     await page.getByRole('button', { name: '선택 방문 편집' }).click();
     await expect(page.getByRole('dialog', { name: '여행 상세 정보' })).toBeHidden();
     await expect(page.getByRole('button', { name: '편집 완료' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Day 2' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: '2일차' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('안내 조사를 정리하고 식당 분류보다 실제 소개와 배정 시간을 우선한다', async ({ page }) => {
+    const warnings = ["여행 전체 · '카페 라카이'은(는) 예약 확인, ‘강문가’이(가) 휴무, ‘중앙시장’을(를) 확인해 주세요."];
+    await mockApis(page, { detail: { ...itinerary(warnings, PORK), steps: [
+      { ...step(1, 1, 1, '12:00', '13:00', PORK), notes: null, placeNote: '식당' },
+      { ...step(2, 1, 2, '17:00', '18:00', { ...GALBI, description: '생갈비와 감자 사리' }), notes: '식당' },
+    ] } });
+    await page.goto(`/app/trips/${ID}`);
+    await expect(page.getByRole('region', { name: '여행 전체 확인 사항' })).toContainText(
+      "'카페 라카이'는 예약 확인, ‘강문가’가 휴무, ‘중앙시장’을 확인해 주세요",
+    );
+    await expect(page.getByRole('tabpanel')).toContainText('점심 식사 · 1시간');
+    await expect(page.getByRole('tabpanel')).toContainText('생갈비와 감자 사리');
   });
 
   test('간식 방문과 식사 메뉴가 있는 장소를 구분해 표시한다', async ({ page }) => {
@@ -498,25 +548,29 @@ test.describe('quality status', () => {
 
     const tripNotice = page.getByRole('region', { name: '여행 전체 확인 사항' });
     const timeline = page.getByRole('region', { name: '여행 일정' });
-    await expect(tripNotice.getByText(TRIP_NOTICE.replace(/\.$/, ''))).toBeVisible();
+    await expect(tripNotice.getByText(TRIP_NOTICE_TEXT)).toBeVisible();
     await expect(timeline).not.toContainText('점심과 저녁이 같은 종류예요');
-    await page.getByRole('tab', { name: /Day 2/ }).click();
-    await expect(timeline.getByRole('tabpanel')).not.toContainText(TRIP_NOTICE.replace(/\.$/, ''));
-    await expect(page.getByText(TRIP_NOTICE.replace(/\.$/, ''), { exact: true })).toHaveCount(1);
-    // 할 일 문장은 그 항목 바로 뒤에 붙는다.
+    await page.getByRole('tab', { name: /2일차/ }).click();
+    await expect(timeline.getByRole('tabpanel')).not.toContainText(TRIP_NOTICE_TEXT);
+    await expect(page.getByText(TRIP_NOTICE_TEXT, { exact: true })).toHaveCount(1);
+    const extra = page.getByRole('button', { name: '참고 1개' });
+    await expect(extra).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByText(/점심과 저녁이 같은 종류예요/)).toBeHidden();
+    await extra.click();
     await expect(page.getByText('점심과 저녁이 같은 종류예요(할매국밥·돼지국밥 본점) · 한 곳을 대안으로 바꿔 보세요')).toBeVisible();
-    await expect(page.getByText(TRIP_NOTICE.replace(/\.$/, ''))).toBeVisible();
+    await expect(page.getByText(TRIP_NOTICE_TEXT)).toBeVisible();
 
     await page.locator('button', { hasText: /대안 1개/ }).click();
     await page.locator('button', { hasText: '해운대 암소갈비' }).click();
     const dialog = page.getByRole('dialog', { name: '방문 장소 변경' });
-    await expect(dialog.getByText('바꾸면 해결돼요')).toBeVisible();
+    await expect(dialog.getByText('미리보기에서 사라진 안내')).toBeVisible();
     await dialog.getByRole('button', { name: '바꾸기' }).click();
 
     await expect(timeline).not.toContainText('점심과 저녁이 같은 종류예요');
-    await expect(tripNotice.getByText(TRIP_NOTICE.replace(/\.$/, ''))).toHaveCount(1);
+    await expect(extra).toHaveCount(0);
+    await expect(tripNotice.getByText(TRIP_NOTICE_TEXT)).toHaveCount(1);
     await expect(timeline).not.toContainText('예정된 출발 시각');
-    await page.getByRole('tab', { name: /Day 1/ }).click();
+    await page.getByRole('tab', { name: /1일차/ }).click();
     await expect(timeline.getByText(/예정된 출발 시각에 맞추기 어려워요/)).toBeVisible();
   });
 
@@ -642,7 +696,7 @@ test.describe('quality status', () => {
     await expect(day.getByText(/버스 테스트 노선/)).toBeVisible();
     await expect(day.getByText(/08:17/)).toHaveCount(0);
 
-    await page.getByRole('tab', { name: /Day 2/ }).click();
+    await page.getByRole('tab', { name: /2일차/ }).click();
     await expect(day.getByText(/열차 12분/)).toBeVisible();
     await day.getByRole('button', { name: '열차 경로 자세히 보기' }).click();
     await expect(day.getByText(/15:13.*확인 노선/)).toBeVisible();

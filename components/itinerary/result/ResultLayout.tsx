@@ -2,12 +2,12 @@
 
 import { useState, useRef, useEffect, useCallback, useId } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, Check, Ellipsis, MessageCircle, Pencil, Share2, Tags, Trash2, X } from 'lucide-react';
+import { Check, Ellipsis, MessageCircle, Pencil, Share2, Tags, Trash2, X } from 'lucide-react';
 import styles from './workspace.module.css';
 import { normalizeText } from '@/lib/utils/text';
 import { useItineraryStore } from '@/lib/stores/useItineraryStore';
-import type { ItineraryStep } from '@/lib/types/itinerary';
-import { formatBudget, isUnrealisticLeg } from '@/lib/utils/format';
+import { groupStepsByDay, type ItineraryStep } from '@/lib/types/itinerary';
+import { formatBudget, toMinutes } from '@/lib/utils/format';
 import { displayName } from '@/lib/utils/placeName';
 import { finalizeItinerary, shareItinerary, updateItinerary } from '@/lib/data/itineraryService';
 import Toast from '@/components/common/Toast';
@@ -15,7 +15,6 @@ import ConfirmModal from '@/components/common/ConfirmModal';
 import EditItineraryModal from './EditItineraryModal';
 import TripWorkspace, { type WorkspaceView } from './TripWorkspace';
 import { parseQualityNotices } from '@/lib/utils/qualityNotices';
-import QualityNotices from './QualityNotices';
 import CostSummaryLine, { costSummaryDetails } from './CostSummaryLine';
 import BudgetOptions from './BudgetOptions';
 import { clearTripChatStart } from '@/lib/hooks/useTripChat';
@@ -29,38 +28,36 @@ function daysUntilExpiry(iso: string): number {
   return Math.max(0, Math.ceil(diff / 86400000));
 }
 
-function toMinutes(time: string | null): number | null {
-  if (!time) return null;
-  const [h, m] = time.split(':').map(Number);
-  return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
-}
-
-function hasTimeAnomaly(steps: ItineraryStep[]): boolean {
-  const byDay = new Map<number, ItineraryStep[]>();
-  for (const s of steps) {
-    const list = byDay.get(s.dayNumber) ?? [];
-    list.push(s);
-    byDay.set(s.dayNumber, list);
-  }
-  for (const daySteps of byDay.values()) {
-    const ordered = [...daySteps].sort((a, b) => a.stepOrder - b.stepOrder);
-    let prevEnd: number | null = null;
-    for (const s of ordered) {
-      const start = toMinutes(s.startTime);
-      if (start != null && prevEnd != null && start < prevEnd) return true;
-      const end = toMinutes(s.endTime);
-      if (end != null) prevEnd = end;
+function overlappingVisits(steps: ItineraryStep[]) {
+  return groupStepsByDay(steps).flatMap(({ dayNumber, steps: visits }) => {
+    for (let i = 1; i < visits.length; i++) {
+      const start = toMinutes(visits[i].startTime);
+      const end = toMinutes(visits[i - 1].endTime);
+      if (start == null || end == null || start >= end) continue;
+      const place = visits[i].place;
+      const label = place ? displayName(place) : (i + 1) + '번째 장소';
+      return [`${dayNumber}일차 ${label} 방문 시간이 앞 일정과 겹쳐요.`];
     }
-  }
-  return false;
+    return [];
+  });
 }
 
 export default function ResultLayout() {
   const router = useRouter();
   const { currentItinerary, newResultId, markResultSeen, selectedDay, selectedStepId, setSelectedDay, setSelectedStep, refreshCurrentItinerary,
     applyInfoEdit, alternativeError, clearAlternativeError,
-    deleteStepAction, isEditingSteps, stepError, clearStepError,
+    deleteStepAction, isEditingSteps, isSelectingAlternative, stepError, clearStepError,
     patchItinerarySummary, removeItinerary, isDeleting } = useItineraryStore();
+  const saving = isEditingSteps || isSelectingAlternative;
+  useEffect(() => {
+    if (!saving) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [saving]);
   const showIntro = newResultId != null && currentItinerary?.id === newResultId;
   useEffect(() => {
     if (showIntro) markResultSeen(newResultId);
@@ -236,8 +233,10 @@ export default function ResultLayout() {
   const costSummary = currentItinerary.costSummary ?? null;
   const hasSteps = currentItinerary.steps.length > 0;
   // 과거 데이터에는 없는 필드다.
-  const qualityNotices = parseQualityNotices(currentItinerary.qualityNotices ?? []);
-  const tripNotices = qualityNotices.items.filter(({ day }) => day === null);
+  const qualityNotices = parseQualityNotices([
+    ...overlappingVisits(currentItinerary.steps),
+    ...currentItinerary.qualityNotices ?? [],
+  ]);
 
   // 이동비를 빼면 렌터카/택시 여행 지출이 과소 표시된다.
   // 대안 선택이 바로 반영되게 steps에서 합산한다.
@@ -250,10 +249,6 @@ export default function ResultLayout() {
     : null;
   const overBudget = budgetPct != null && budgetPct > 100;
 
-  const timeAnomaly = hasTimeAnomaly(currentItinerary.steps);
-  const unrealisticLeg = currentItinerary.steps.some(
-    (s) => isUnrealisticLeg(s.transportationMode, s.transportationDistance),
-  );
   const shownPendingShare = pendingShare?.itineraryId === currentItinerary.id ? pendingShare : null;
 
   return (
@@ -290,18 +285,6 @@ export default function ResultLayout() {
         </div>
       )}
 
-      {(timeAnomaly || unrealisticLeg) && (
-        <div className="px-4 py-2 bg-warn-bg border-b border-warn-border flex items-start gap-2 text-xs text-warn-fg">
-          <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
-          <span>
-            일부 장소의 위치·시간 정보가 정확하지 않을 수 있어요.
-            {timeAnomaly && ' 일정 시간 순서를 확인해 주세요.'}
-            {unrealisticLeg && ' 이동 거리가 비정상적으로 큰 구간이 있어요.'}
-            {' '}대안 선택으로 다른 장소로 바꿀 수 있어요.
-          </span>
-        </div>
-      )}
-
       <TripWorkspace
         key={currentItinerary.id}
         itinerary={currentItinerary}
@@ -315,11 +298,6 @@ export default function ResultLayout() {
         editMode={editMode}
         onRequestDeleteStep={setStepToDelete}
         qualityNotices={qualityNotices}
-        notices={tripNotices.length > 0 && (
-          <section aria-label="여행 전체 확인 사항">
-            <QualityNotices items={tripNotices} title="여행 전체 확인 사항" />
-          </section>
-        )}
         summary={(
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 empty:hidden">
             {costSummary && <CostSummaryLine summary={costSummary} budget={totalBudget} />}
@@ -359,7 +337,7 @@ export default function ResultLayout() {
                 <Pencil size={16} aria-hidden /> 일정 편집
               </button>
             )}
-            <button type="button" disabled={sharing} className={styles.quick} onClick={() => chooseAction(handleShare)}>
+            <button type="button" disabled={sharing || saving} className={styles.quick} onClick={() => chooseAction(handleShare)}>
               <Share2 size={16} aria-hidden /> {sharing ? '생성 중…' : '공유'}
             </button>
             <div
@@ -379,6 +357,7 @@ export default function ResultLayout() {
                 ref={moreButtonRef}
                 type="button"
                 aria-label="일정 더보기"
+                disabled={saving}
                 aria-expanded={actionsOpen}
                 aria-controls={actionsOpen ? actionsId : undefined}
                 className="grid size-10 place-items-center rounded-full text-text-2 hover:bg-surface-hover hover:text-foreground pointer-coarse:size-11 lg:pointer-fine:size-9"
@@ -394,21 +373,21 @@ export default function ResultLayout() {
                     </button>
                   )}
                   {editMode && currentItinerary.status === 'DRAFT' && (
-                    <button type="button" className={ACTION_ITEM} disabled={finalizing || !hasSteps}
+                    <button type="button" className={ACTION_ITEM} disabled={saving || finalizing || !hasSteps}
                       onClick={() => chooseAction(() => setFinalizeConfirmOpen(true))}>
                       <Check size={15} aria-hidden="true" /> 일정 확정
                     </button>
                   )}
-                  <button type="button" className={styles.menuOnly + ' ' + ACTION_ITEM} disabled={sharing} onClick={() => chooseAction(handleShare)}>
+                  <button type="button" className={styles.menuOnly + ' ' + ACTION_ITEM} disabled={sharing || saving} onClick={() => chooseAction(handleShare)}>
                     <Share2 size={15} aria-hidden="true" /> {sharing ? '생성 중…' : '공유'}
                   </button>
                   {hasSteps && (
                     <button type="button" className={ACTION_ITEM} disabled={openingChat} onClick={() => chooseAction(openFollowUp)}>
-                      <MessageCircle size={15} aria-hidden="true" /> {openingChat ? '대화 여는 중…' : '대화로 일정 다시 짜기'}
+                      <MessageCircle size={15} aria-hidden="true" /> {openingChat ? '대화 여는 중…' : '대화로 새 일정 만들기'}
                     </button>
                   )}
-                  <button type="button" aria-label="제목·태그 편집 및 예산 변경" className={ACTION_ITEM} onClick={() => chooseAction(() => setEditOpen(true))}>
-                    <Tags size={15} aria-hidden="true" /> 제목·태그·예산 편집
+                  <button type="button" className={ACTION_ITEM} onClick={() => chooseAction(() => setEditOpen(true))}>
+                    <Tags size={15} aria-hidden="true" /> 제목·태그 편집 및 예산 변경
                   </button>
                   <button type="button" className={`${ACTION_ITEM} text-danger`} onClick={() => chooseAction(() => setDeleteConfirmOpen(true))}>
                     <Trash2 size={15} aria-hidden="true" /> 일정 삭제
@@ -417,14 +396,14 @@ export default function ResultLayout() {
               )}
             </div>
             {editMode ? (
-              <button type="button" aria-pressed="true" onClick={() => setEditMode(false)}
+              <button type="button" disabled={saving} aria-pressed="true" onClick={() => setEditMode(false)}
                 className="min-h-10 rounded-xl bg-accent px-4 lg:pointer-fine:min-h-9 lg:pointer-fine:px-3.5 text-[13px] font-semibold whitespace-nowrap text-accent-fg hover:bg-accent-hover pointer-coarse:min-h-11">
                 편집 완료
               </button>
             ) : currentItinerary.status === 'DRAFT' ? (
               <button
                 type="button"
-                disabled={finalizing || !hasSteps}
+                disabled={saving || finalizing || !hasSteps}
                 title={hasSteps ? undefined : '장소가 없는 일정은 확정할 수 없어요'}
                 onClick={() => setFinalizeConfirmOpen(true)}
                 className="min-h-10 rounded-xl bg-accent px-4 lg:pointer-fine:min-h-9 lg:pointer-fine:px-3.5 text-[13px] font-semibold whitespace-nowrap text-accent-fg hover:bg-accent-hover disabled:opacity-50 pointer-coarse:min-h-11"
@@ -490,7 +469,7 @@ export default function ResultLayout() {
       <ConfirmModal
         open={finalizeConfirmOpen}
         title="일정 확정"
-        message="확정 후에도 장소와 순서를 바꿀 수 있어요. 공유 링크에는 저장한 최신 일정이 표시돼요."
+        message="확정은 취소할 수 없습니다. 확정 후에도 장소와 순서는 바꿀 수 있고, 공유 링크에는 최신 일정이 표시됩니다."
         confirmLabel="확정"
         busy={finalizing}
         onConfirm={handleFinalize}
@@ -512,9 +491,9 @@ export default function ResultLayout() {
       <ConfirmModal
         open={stepToDelete != null}
         title="일정에서 이 장소를 뺄까요?"
-        message={stepToDelete?.place
-          ? `‘${displayName(stepToDelete.place)}’ 일정을 빼고 남은 구간의 이동 시간을 다시 계산합니다.`
-          : '남은 장소 사이의 이동 시간을 다시 계산합니다.'}
+        message={stepToDelete?.place && !stepToDelete.fixed
+          ? `‘${displayName(stepToDelete.place)}’ 방문을 삭제하면 바로 저장돼요. 장소를 다시 넣어도 메모와 대안은 복원되지 않아요.`
+          : '삭제하면 바로 저장되며 되돌릴 수 없습니다. 남은 구간의 이동 시간을 다시 계산합니다.'}
         confirmLabel="삭제"
         danger
         busy={isEditingSteps}

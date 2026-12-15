@@ -86,6 +86,10 @@
   --journey-sea: #247ea2;
   --route-water: #afd4ec;
   --route-park: #dce5ec;
+  --route-road: #c3cbd4;
+  --route-main-road: #aab6c3;
+  --route-label: #384961;
+  --route-halo: #ffffff;
   --journey-sun: #fff6cf;
   --journey-cheek: #fd939b;
 }
@@ -154,6 +158,10 @@
   --journey-sea: #1b3558;
   --route-water: #183656;
   --route-park: #202b3b;
+  --route-road: #343f50;
+  --route-main-road: #485a72;
+  --route-label: #bfccdc;
+  --route-halo: #101821;
   --journey-sun: #fff2af;
 }
 

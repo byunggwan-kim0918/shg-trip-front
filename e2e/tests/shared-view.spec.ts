@@ -56,7 +56,7 @@ test('공유 화면은 상단 막대 없이 일정 상세와 같은 작업 영�
   await expect(page.locator('.leaflet-bottom.leaflet-right .leaflet-control-zoom')).toBeVisible();
   await expect(page.locator('.leaflet-top.leaflet-left .leaflet-control-zoom')).toHaveCount(0);
 
-  await page.getByRole('tab', { name: /Day 2/ }).click();
+  await page.getByRole('tab', { name: /2일차/ }).click();
   await expect(page.getByRole('heading', { name: '송도 센트럴파크' })).toBeVisible();
 });
 

@@ -9,12 +9,22 @@ export const destinationIdeas = [
   },
   {
     city: '강릉', photo: '/landing/coast.jpg',
-    caption: '안목해변과 중앙시장', text: '강릉 안목해변 쪽에서 커피 마시고 돌아오는 길에 중앙시장도 들르려고요.',
+    caption: '안목해변과 강릉중앙시장', text: '강릉 안목해변 쪽에서 커피 마시고 돌아오는 길에 강릉중앙시장도 들르려고요.',
   },
 ];
 
+export function destinationKey(city: string) {
+  return city.normalize('NFC').trim().toLowerCase()
+    .replace(/^일본[\s,·]+(?=(?:교토|삿포로|오사카|후쿠오카|도쿄)시?$)/, '')
+    .replace(/^(?:대한민국|한국)[\s,·]+(?=(?:강릉|부산|경주|당진|서산)(?:시|광역시)?$)/, '')
+    .replace(/^강원(?:특별자치도|도)[\s,·]+(?=강릉시?$)/, '')
+    .replace(/^경상북도[\s,·]+(?=경주시?$)/, '')
+    .replace(/(특별자치시|광역시|특별시)$/, '')
+    .replace(/^(강릉|부산|경주|교토|삿포로|오사카|후쿠오카|도쿄|당진|서산)시$/, '$1');
+}
+
 export function destinationPhoto(city: string) {
-  const name = city.split(' (')[0];
+  const name = destinationKey(city);
   if (name === '교토') return '/landing/shg-demo-kyoto.jpg';
   return destinationIdeas.find((idea) => idea.city === name)?.photo;
 }

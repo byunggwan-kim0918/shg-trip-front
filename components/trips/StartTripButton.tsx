@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { NEW_TRIP_SENTENCE_KEY } from '@/lib/constants/newTrip';
 import { ROUTES } from '@/lib/routes';
 
@@ -33,7 +33,6 @@ export default function StartTripButton({ sentence, label, variant = 'primary' }
           : 'inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-card-border bg-card-bg px-5 py-3 text-sm font-bold text-foreground transition-colors hover:bg-surface-hover'
       }
     >
-      {primary && <Sparkles size={14} aria-hidden="true" />}
       {label}
       {!primary && <ArrowRight size={14} aria-hidden="true" />}
     </button>

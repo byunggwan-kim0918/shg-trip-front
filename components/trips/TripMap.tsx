@@ -7,7 +7,7 @@ import type { CuratedDay } from '@/lib/trips/types';
 import { getDayColor } from '@/lib/constants/dayColors';
 
 /** MapPanel은 ItineraryStep을 받으므로 지도에 필요한 필드만 채워 넘긴다. */
-function toMapSteps(days: CuratedDay[]): ItineraryStep[] {
+function toMapSteps(days: CuratedDay[], country: string): ItineraryStep[] {
   let id = 0;
   return days.flatMap((d) =>
     d.stops.map((s) => {
@@ -29,7 +29,7 @@ function toMapSteps(days: CuratedDay[]): ItineraryStep[] {
                 longitude: s.lng,
                 category: s.kind,
                 region: null,
-                country: null,
+                country,
                 rating: null,
                 priceLevel: null,
                 openingHours: null,
@@ -49,8 +49,8 @@ function toMapSteps(days: CuratedDay[]): ItineraryStep[] {
   );
 }
 
-export default function TripMap({ days }: { days: CuratedDay[] }) {
-  const steps = useMemo(() => toMapSteps(days), [days]);
+export default function TripMap({ days, country }: { days: CuratedDay[]; country: string }) {
+  const steps = useMemo(() => toMapSteps(days, country), [days, country]);
   const [day, setDay] = useState<number | undefined>(undefined);
   const [selected, setSelected] = useState<number | null>(null);
 

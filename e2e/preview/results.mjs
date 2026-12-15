@@ -94,8 +94,11 @@ export function resultFixture(session, route, method, query, body, reply) {
   }
   if (method === 'GET' && route === 'places/search') {
     const name = query.get('keyword')?.trim();
+    const lat = Number(query.get('lat'));
+    const lng = Number(query.get('lng'));
+    const radius = Number(query.get('radius') ?? 10);
     const content = places.filter(p => name && p.name.includes(name)
-      && Math.abs(p.latitude - Number(query.get('lat'))) < 0.15 && Math.abs(p.longitude - Number(query.get('lng'))) < 0.18);
+      && Math.hypot(p.latitude - lat, (p.longitude - lng) * Math.cos(lat * Math.PI / 180)) * 111 <= radius);
     return reply({ content: [...new Map(content.map(p => [p.name, p])).values()].slice(0, 10) });
   }
   if (method === 'GET' && route.startsWith('places/')) return reply(places.find(p => route === 'places/' + p.id) ?? null);

@@ -6,4 +6,5 @@ export const ROUTES = {
   newTrip: `${APP_ROOT}/trips/new`,
   generating: `${APP_ROOT}/trips/generating`,
   trip: (id: number | string) => `${APP_ROOT}/trips/${id}`,
+  tripDay: (id: number, day: number) => `${APP_ROOT}/trips/${id}?day=${day}`,
 } as const;

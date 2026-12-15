@@ -3,6 +3,8 @@
  * 파싱이 안 되면 화면이 비지 않게 원문을 그대로 통과시킨다.
  */
 
+import { resolveParticles } from './text';
+
 export interface ParsedNotice {
   /** 몇 일차인지. 문장에서 못 읽으면 null(원문 그대로 표시). */
   day: number | null;
@@ -13,9 +15,18 @@ export interface ParsedNotice {
 }
 
 export interface QualityNoticeSummary {
-  items: ParsedNotice[];
-  /** 영향받은 일차(오름차순, 중복 제거). */
-  days: number[];
+  important: ParsedNotice[];
+  extra: ParsedNotice[];
+  /** 바로 확인해야 할 일정이 있는 날 */
+  attentionDays: number[];
+}
+
+// 심각도 필드가 없어, 확인한 부가 안내만 접는다. 새 문구나 예약·필수 요청은 바로 보인다.
+function isSupplementary({ text, followUp }: ParsedNotice): boolean {
+  if (/예약|필수|꼭 가고|피하고|휴무|출발 시각|겹쳐|도착할 수 없/.test(text)) return false;
+  if (followUp && !/^(한 곳을 )?대안으로 바꿔 보세요$/.test(followUp)) return false;
+  return /^(점심과 저녁이 같은 종류예요|같은 종류 식당이 |카페·디저트가 \d+곳이에요|식사·카페 말고 둘러볼 곳이 없어요)/.test(text)
+    || /일정에 넣지 못했어요$/.test(text);
 }
 
 /** 끝의 마침표만 떼어낸다. 물음표·느낌표는 의미가 있으므로 남긴다. */
@@ -27,7 +38,7 @@ export function parseQualityNotices(notices: string[]): QualityNoticeSummary {
   const items: ParsedNotice[] = [];
 
   for (const raw of notices) {
-    const source = raw.trim();
+    const source = resolveParticles(raw.trim());
     if (!source) continue;
 
     const m = source.match(/^([1-9]\d*)일차(?:에|는)?\s*(.+)$/);
@@ -46,8 +57,17 @@ export function parseQualityNotices(notices: string[]): QualityNoticeSummary {
     items.push({ day, text: trimPeriod(text), followUp: followUp || null });
   }
 
-  const days = [...new Set(items.map((i) => i.day).filter((d): d is number => d != null))]
-    .sort((a, b) => a - b);
-
-  return { items, days };
+  const unique = [...new Map(items.map(item => [JSON.stringify(item), item])).values()];
+  const important: ParsedNotice[] = [];
+  const extra: ParsedNotice[] = [];
+  const attentionDays = new Set<number>();
+  for (const item of unique) {
+    if (isSupplementary(item)) {
+      extra.push(item);
+    } else {
+      important.push(item);
+      if (item.day != null) attentionDays.add(item.day);
+    }
+  }
+  return { important, extra, attentionDays: [...attentionDays] };
 }

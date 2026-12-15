@@ -4,7 +4,7 @@ import { ArrowDownRight } from 'lucide-react';
 import AuthNavLink from '@/components/trips/AuthNavLink';
 import ThemeToggle from '@/components/common/ThemeToggle';
 import { ROUTES } from '@/lib/routes';
-import Logo from '@/components/common/Logo';
+import PublicHeader from '@/components/common/PublicHeader';
 import { LandingFooter, LandingHelp, LandingInvitation } from '@/components/landing/LandingFooter';
 import WithdrawnNotice from '@/components/auth/WithdrawnNotice';
 import JsonLd from '@/components/trips/JsonLd';
@@ -29,8 +29,7 @@ export default function Home() {
     <div id="top" className="min-h-[100dvh] bg-surface">
       <JsonLd data={WEBSITE_JSON_LD} />
       <a href="#chat" className={styles.skip}>대화 예시로 건너뛰기</a>
-      <header className={styles.mast}>
-        <Link href="/" className={styles.brand}><Logo size={32} /><span>SHG trip</span></Link>
+      <PublicHeader className={styles.mast}>
         <nav aria-label="메인 메뉴">
           <a href="#chat">대화 보기</a>
           <a href={courses.length ? '#courses' : '/trips'}>여행 코스 <ArrowDownRight size={16} aria-hidden /></a>
@@ -38,7 +37,7 @@ export default function Home() {
           <AuthNavLink className="font-medium" />
           <ThemeToggle className={styles.mastTheme} />
         </nav>
-      </header>
+      </PublicHeader>
       <div className={styles.mastNotice}><Suspense fallback={null}><WithdrawnNotice /></Suspense></div>
       <main>
         <PhotoIntro />

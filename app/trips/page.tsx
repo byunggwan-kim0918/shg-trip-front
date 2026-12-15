@@ -30,7 +30,7 @@ export default function TripsHubPage() {
           도시별 여행 일정을 살펴보고, 마음에 드는 코스를 날짜와 취향에 맞춰 바꿔보세요.
         </p>
         <div className="mt-6 max-w-[560px]">
-          <SentenceStart placeholder="제주 2박3일 맛집 위주로" />
+          <SentenceStart placeholder="제주 2박 3일 맛집 위주로" />
         </div>
 
         {(['KR', 'JP'] as const).map((country) => {
@@ -43,6 +43,7 @@ export default function TripsHubPage() {
                 {list.map((r) => (
                   <li key={r.slug}>
                     <Link
+                      prefetch={false}
                       href={`/trips/${r.slug}`}
                       className="block h-full rounded-2xl border border-card-border bg-card-bg p-5 transition-colors hover:bg-surface-hover"
                     >

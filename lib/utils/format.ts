@@ -1,5 +1,12 @@
 import type { TransportType } from '@/lib/types/itinerary';
 
+export function toMinutes(hhmm: string | null): number | null {
+  if (!hhmm) return null;
+  const [h, m] = hhmm.split(':').map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return null;
+  return h * 60 + m;
+}
+
 export function formatBudget(value: number): string {
   return Math.floor(value).toLocaleString('ko-KR');
 }

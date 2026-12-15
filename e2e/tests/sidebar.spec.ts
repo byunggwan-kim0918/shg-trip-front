@@ -134,7 +134,7 @@ test('여행지 펼침과 검색으로 일정을 고르고 새 여행과 목록�
   await expect(main.getByRole('button', { name: '일정 메뉴', exact: true })).toHaveCount(1);
   await main.getByRole('searchbox').press('Escape');
   await expect(main.getByRole('searchbox')).toHaveValue('');
-  await sidebar.getByRole('link', { name: '새 여행', exact: true }).click();
+  await page.getByRole('main').getByRole('button', { name: '새 여행', exact: true }).click();
   await expect(page).toHaveURL(ROUTES.newTrip);
   await openTripsDrawer(page);
   await sidebar.getByRole('button', { name: '후쿠오카', exact: true }).click();
@@ -361,7 +361,7 @@ test('새 여행에서는 첫 저장 여행지가 자동으로 펼쳐지지 않�
   const osaka = sidebar.getByRole('button', { name: '오사카', exact: true });
   await expect(osaka).toHaveAttribute('aria-expanded', 'true');
   await expect(sidebar.getByRole('list', { name: '오사카 일정' }).getByRole('link')).toHaveCount(1);
-  await sidebar.getByRole('link', { name: '새 여행', exact: true }).click();
+  await page.getByRole('main').getByRole('button', { name: '새 여행', exact: true }).click();
   await expect(page).toHaveURL(ROUTES.newTrip);
   await expect(page.getByRole('main').getByRole('textbox', { name: '답변', exact: true })).toBeVisible();
   await openTripsDrawer(page);
@@ -386,7 +386,7 @@ test('긴 제목과 긴 목록을 표시하고 두 번째 페이지 실패 뒤�
   await expect(navigation.getByRole('button', { name: '여행지 21', exact: true })).toHaveCount(0);
   await expect(navigation.getByRole('button', { name: '여행 더 보기' })).toBeVisible();
 
-  await sidebar.getByRole('link', { name: '새 여행', exact: true }).click();
+  await page.getByRole('main').getByRole('button', { name: '새 여행', exact: true }).click();
   await expect(page).toHaveURL(ROUTES.newTrip);
   await openTripsDrawer(page);
   const search = sidebar.getByRole('searchbox');
@@ -409,7 +409,7 @@ test('긴 제목과 긴 목록을 표시하고 두 번째 페이지 실패 뒤�
   await sidebar.getByRole('link', { name: 'SHG trip 홈으로 이동' }).click();
   await expect(page).toHaveURL(ROUTES.trips);
   await expect(navigation.getByRole('button', { name: '여행지 45', exact: true })).toBeVisible();
-  await expect(page.getByRole('main').getByText('20개', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByText(`${manyTrips.length}개`, { exact: true })).toBeVisible();
 });
 
 test('첫 페이지에 없는 일정도 직접 열면 현재 여행지와 일정이 표시된다', async ({ page }) => {
@@ -522,4 +522,225 @@ test('목록을 읽은 뒤 바뀐 제목은 상세를 열면 여행함에 반영
   await sidebar.getByRole('link', { name: /삿포로 맛집/ }).click();
   await expect(page).toHaveURL(ROUTES.trip(9101));
   await expect(sidebar.locator('[aria-current="page"]')).toContainText('보강 완료된 여행');
+});
+
+test('여행 중인 일정을 앞에 두고 다음 출발순, 최근 귀가순으로 구분한다', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 14, 12));
+  const items = [
+    { ...trips[0], title: '먼저 저장한 여행', startDate: '2027-01-02', endDate: '2027-01-05' },
+    { ...trips[1], title: '지난여름', startDate: '2026-07-12', endDate: '2026-07-14' },
+    { ...trips[2], title: '주말 여행', startDate: '2026-12-19', endDate: '2026-12-20' },
+    { ...trips[1], id: 9104, title: '지금 떠난 여행', startDate: '2026-12-13', endDate: '2026-12-15',
+      tags: ['2박 3일', '온천', '온천'] },
+    { ...trips[0], id: 9105, title: '지난가을', startDate: '2026-10-02', endDate: '2026-10-03' },
+  ];
+  await mockTrips(page, { items });
+  await page.goto(ROUTES.trips);
+  const main = page.getByRole('main');
+  const cards = main.getByRole('article');
+  await expect(cards.getByRole('heading')).toHaveText(['지금 떠난 여행', '주말 여행', '먼저 저장한 여행', '지난가을', '지난여름']);
+  await expect(cards.first()).toContainText('여행 2일차');
+  await expect(cards.first().getByText('2박 3일 · 온천', { exact: true })).toBeVisible();
+  await expect(cards.nth(1)).toContainText('12.19 (토) - 12.20 (일)');
+  await main.getByRole('button', { name: '예정', exact: true }).click();
+  await expect(cards.getByRole('heading')).toHaveText(['주말 여행', '먼저 저장한 여행']);
+  await main.getByRole('button', { name: '여행 중', exact: true }).click();
+  await expect(cards.getByRole('heading')).toHaveText(['지금 떠난 여행']);
+});
+
+test('대표 여행에서 오늘의 장소를 보고 해당 날짜로 들어간 다음 다른 날을 고를 수 있다', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 6, 16, 12));
+  let requests = 0;
+  await mockTrips(page, {
+    items: [{ ...trips[0], endDate: '2027-07-17' }],
+    detailResponse: detail => {
+      requests++;
+      return {
+        ...detail,
+        steps: [1, 2, 3].map(day => ({
+          ...detail.steps[0], id: 100 + day, dayNumber: day,
+          place: { ...shrine, id: 91 + day, name: '北海道', nameKo: ['오타루', '삿포로', '후라노'][day - 1] },
+        })),
+      };
+    },
+  });
+  await page.goto(ROUTES.trips);
+  const main = page.getByRole('main');
+  const preview = main.getByRole('navigation', { name: '날짜별 일정' });
+  const today = preview.getByRole('link', { name: /2일차 오늘/ });
+  await expect(today).toContainText('삿포로');
+  await expect(preview.getByRole('link')).toHaveCount(2);
+  await preview.getByRole('button', { name: '전체 3일 펼치기' }).click();
+  await expect(preview.getByRole('link')).toHaveCount(3);
+  await preview.getByRole('button', { name: '접기' }).click();
+  await main.getByRole('button', { name: '여행 중', exact: true }).click();
+  await main.getByRole('button', { name: '전체', exact: true }).click();
+  await expect(today).toBeVisible();
+  expect(requests).toBe(1);
+  await today.click();
+  await expect(page).toHaveURL(ROUTES.tripDay(9101, 2));
+  await expect(main.getByRole('tab', { name: /^2일차/ })).toHaveAttribute('aria-selected', 'true');
+  const first = main.getByRole('tab', { name: /^1일차/ });
+  await first.click();
+  await expect(first).toHaveAttribute('aria-selected', 'true');
+});
+
+test('작은 화면에서 새 여행은 한 줄로, 긴 동선은 첫 장소와 남은 수로 보인다', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await mockTrips(page, {
+    detailResponse: detail => ({
+      ...detail,
+      steps: ['홋카이도 신궁', '오타루 운하', '삿포로역'].map((name, index) => ({
+        ...detail.steps[0], id: 100 + index, stepOrder: index + 1, place: { ...shrine, name },
+      })),
+    }),
+  });
+  await page.goto(ROUTES.trips);
+  const main = page.getByRole('main');
+  const add = main.getByRole('button', { name: '새 여행' });
+  await expect(add).toHaveCSS('height', '44px');
+  const day = main.getByRole('link', { name: /^1일차/ });
+  await expect(day.getByText('홋카이도 신궁')).toBeVisible();
+  await expect(day.getByText('오타루 운하')).toBeHidden();
+  await expect(day.getByText('외 2곳')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(day.getByText('오타루 운하')).toBeVisible();
+  await expect(day.getByText('외 1곳')).toBeVisible();
+});
+
+test('지난 여행만 있어도 최근 여행을 열고 연도를 넘긴 일정은 월과 태그로 찾을 수 있다', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 1, 1, 12));
+  await mockTrips(page, { items: [
+    { ...trips[0], startDate: '2026-12-31', endDate: '2027-01-03', tags: ['온천'] },
+    { ...trips[1], startDate: '2025-05-05', endDate: '2025-05-07' },
+    { ...trips[2], startDate: '2024-05-05', endDate: '2024-05-07' },
+  ] });
+  await page.route('**/api/proxy/itineraries/9101', route => route.fulfill({ status: 503 }));
+  await page.goto(ROUTES.trips);
+  const main = page.getByRole('main');
+  const cards = main.getByRole('article');
+  await expect(cards.first()).toContainText('최근 여행');
+  await expect(main.getByRole('heading', { name: '2025년 여행' })).toBeVisible();
+  await expect(main.getByRole('heading', { name: '2024년 여행' })).toBeVisible();
+  const search = main.getByRole('searchbox');
+  for (const term of ['온천 12월', '2027년 1월 홋카이도', '삿포로 온천']) {
+    await search.fill(term);
+    await expect(cards.getByRole('heading')).toHaveText([trips[0].title!]);
+  }
+  await main.getByRole('button', { name: '검색어 지우기' }).click();
+  await expect(search).toBeFocused();
+  await search.fill('2026년 1월');
+  await expect(cards).toHaveCount(0);
+  await main.getByRole('button', { name: '전체 여행 보기' }).click();
+  await expect(cards).toHaveCount(3);
+  await cards.first().getByRole('button', { name: /일정 다시 보기/ }).click();
+  await expect(page).toHaveURL(ROUTES.trip(9101));
+});
+
+test('내 여행에서 대표 일정 삭제를 취소하거나 확정해도 다음 일정과 메뉴가 남는다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 568 });
+  const items = trips.map(item => ({ ...item, startDate: '2099-07-15', endDate: '2099-07-17' }));
+  await mockTrips(page, { items, allowEdits: true });
+  await page.goto(ROUTES.trips);
+  const main = page.getByRole('main');
+  const first = main.getByRole('article').first();
+  const menu = first.getByRole('button', { name: '일정 메뉴' });
+  const remove = first.getByRole('button', { name: '삭제' });
+  const modal = page.getByRole('dialog', { name: '이 일정을 삭제할까요?' });
+  await menu.click();
+  await expect(remove).toBeInViewport({ ratio: 1 });
+  await remove.click();
+  await modal.getByRole('button', { name: '취소' }).click();
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await remove.click();
+  await modal.getByRole('button', { name: '삭제' }).click();
+  await expect(main.getByRole('article')).toHaveCount(2);
+  await expect(first.getByRole('heading')).toHaveText(trips[1].title!);
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await first.getByRole('button', { name: /겨울 노을/ }).click();
+  await expect(page).toHaveURL(ROUTES.trip(9102));
+});
+
+test('사진 없는 여행과 깨진 사진은 지역 풍경으로 대체하고 검색·필터 개수를 맞춘다', async ({ page }) => {
+  const items = [
+    ...trips.map(trip => ({ ...trip, startDate: '2099-06-20', endDate: '2099-06-22' })),
+    { ...common, id: 9104, destination: '도쿄', title: '도쿄 주말', status: 'FINALIZED' as const,
+      startDate: '2021-08-20', endDate: '2021-08-22', coverImage: 'https://example.org/missing.jpg' },
+  ];
+  await page.route('https://example.org/missing.jpg', route => route.fulfill({ status: 404, body: '' }));
+  await mockTrips(page, { items });
+  await page.goto(ROUTES.trips);
+  const main = page.getByRole('main');
+  const count = main.locator('[aria-live="polite"][aria-atomic="true"]');
+  await expect(count).toHaveText('4개');
+  await expect(main.locator('[data-landscape="tower"]')).toHaveCount(1);
+  await expect(main.locator('[data-landscape="river"]')).toHaveCount(2);
+  await main.getByRole('searchbox').fill('후쿠오카');
+  await expect(count).toHaveText('2개');
+  await main.getByRole('searchbox').clear();
+  await main.getByRole('button', { name: '완료', exact: true }).click();
+  await expect(count).toHaveText('1개');
+  await expect(main.getByRole('article')).toHaveCount(1);
+});
+
+test('같은 여행지 사진을 보여 줄 때 원본 표시와 출처를 유지한다', async ({ page }) => {
+  const photo = 'https://example.invalid/fukuoka.jpg';
+  await page.route(photo, route => route.fulfill({ path: 'public/landing/coast.jpg' }));
+  await mockTrips(page, { items: [
+    trips[0],
+    { ...trips[1], destination: '일본 후쿠오카시', coverImage: photo,
+      coverImageLicense: '공공누리 제3유형', coverImageCredit: '사진 제공자' },
+    trips[2],
+  ] });
+  await page.goto(ROUTES.trips);
+  const main = page.getByRole('main');
+  const card = main.getByRole('article').filter({ hasText: '후쿠오카 라멘' });
+  await expect(main.locator('article img')).toHaveCount(2);
+  await expect(card.locator('img')).toHaveAttribute('src', photo);
+  await expect(card.locator('img')).toHaveCSS('object-fit', 'contain');
+  await card.getByRole('button', { name: '사진 출처 보기' }).click();
+  await expect(page.getByText('사진 제공자 · 공공누리 제3유형')).toBeVisible();
+});
+
+test('예정 필터에서 이전 여행을 불러오면 검색을 지워도 일정이 남는다', async ({ page }) => {
+  const items = Array.from({ length: 21 }, (_, i) => ({
+    ...common, id: 9600 + i, destination: i === 20 ? '도쿄' : '교토', title: '여행 ' + i,
+    startDate: i === 20 ? '2099-12-15' : '2020-11-10',
+    endDate: i === 20 ? '2099-12-18' : '2020-11-11',
+    status: 'FINALIZED' as const,
+  }));
+  await mockTrips(page, { items });
+  await page.goto(ROUTES.trips);
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: '예정', exact: true }).click();
+  await expect(main.getByText('불러온 여행에는 없어요')).toBeVisible();
+  await main.getByRole('button', { name: '여행 더 보기' }).click();
+  await expect(main.getByRole('heading', { name: '여행 20' })).toBeVisible();
+  const search = main.getByRole('searchbox');
+  await search.fill('도쿄');
+  await expect(main.getByRole('heading', { name: '여행 20' })).toBeVisible();
+  await search.press('Escape');
+  await expect(main.getByRole('heading', { name: '여행 20' })).toBeVisible();
+  await expect(main.getByText('1개', { exact: true })).toBeVisible();
+});
+
+test('동명 지역의 사진을 섞지 않고 깨진 커버 다음 후보를 사용한다', async ({ page }) => {
+  const photo = 'https://example.invalid/trip-cover.jpg';
+  const broken = 'https://example.invalid/broken-cover.jpg';
+  await page.route(photo, route => route.fulfill({ path: 'public/landing/coast.jpg' }));
+  await page.route(broken, route => route.fulfill({ status: 404, body: '' }));
+  await mockTrips(page, { items: [
+    { ...trips[0], destination: '고성군 (경남)', title: '경남 여행', coverImage: photo },
+    { ...trips[1], destination: '고성군 (강원)', title: '강원 여행' },
+    { ...trips[2], destination: '도쿄', title: '사진 오류', coverImage: broken },
+    { ...trips[2], id: 9104, destination: '도쿄', title: '사진 있음', coverImage: photo },
+    { ...trips[2], id: 9105, destination: '도쿄', title: '사진 없음' },
+  ] });
+  await page.goto(ROUTES.trips);
+  const cards = page.getByRole('main').getByRole('article');
+  await expect(cards.filter({ hasText: '강원 여행' }).locator('[data-landscape]')).toHaveCount(1);
+  for (const title of ['경남 여행', '사진 오류', '사진 없음']) {
+    await expect(cards.filter({ hasText: title }).locator('img')).toHaveAttribute('src', photo);
+  }
 });

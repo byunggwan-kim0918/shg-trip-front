@@ -23,7 +23,7 @@ const STATUS_LABELS: Record<ItineraryStatus, string> = {
   ARCHIVED: '보관됨',
 };
 
-type SidebarTrip = Pick<ItinerarySummary, 'id' | 'title' | 'destination' | 'status' | 'startDate' | 'endDate'>;
+type SidebarTrip = Pick<ItinerarySummary, 'id' | 'title' | 'destination' | 'status' | 'startDate' | 'endDate' | 'tags'>;
 
 function destinationName(trip: SidebarTrip) {
   return normalizeText(trip.destination) || '여행지 미정';
@@ -58,7 +58,7 @@ function TripLink({ trip, active, showDestination, onNavigate }: {
         onNavigate={onNavigate}
         className="relative flex min-h-[50px] flex-col justify-center gap-0.5 rounded-lg px-2.5 py-1.5 pl-3.5 text-foreground hover:bg-surface-hover aria-[current=page]:bg-accent-soft aria-[current=page]:before:absolute aria-[current=page]:before:inset-y-2.5 aria-[current=page]:before:left-1 aria-[current=page]:before:w-0.5 aria-[current=page]:before:rounded-full aria-[current=page]:before:bg-accent"
       >
-        <span title={tripTitle(trip)} className="line-clamp-2 break-words text-[13px] leading-snug font-semibold">
+        <span title={tripTitle(trip)} className="line-clamp-2 break-words text-balance text-[13px] leading-snug font-semibold">
           {tripTitle(trip)}
         </span>
         <span className="text-xs leading-snug text-muted tabular-nums">
@@ -141,7 +141,7 @@ export default function Sidebar({ compact = false, onDismiss, readyTrip }: {
   const moreError = itineraryPagination.status === 'error';
   const results = searchTerm ? trips.filter((trip) => matchesTripQuery(trip, searchTerm)) : [];
   // 목록 화면은 본문에 검색칸이 있다.
-  const showSearch = pathname !== ROUTES.trips;
+  const onTripList = pathname === ROUTES.trips;
 
   useEffect(() => {
     if (!sidebarOpen || !activeDestination) return;
@@ -211,7 +211,7 @@ export default function Sidebar({ compact = false, onDismiss, readyTrip }: {
         className={drawer
           ? 'trip-drawer fixed inset-y-0 right-0 z-40 flex w-[min(360px,92vw)] flex-col bg-surface px-2 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] shadow-2xl'
           : `fixed top-0 left-0 z-40 flex h-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar-bg motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-in-out md:relative md:z-30 ${sidebarOpen
-          ? `w-[264px] translate-x-0 ${compact ? 'md:w-52' : ''}`
+          ? `w-[264px] translate-x-0 ${compact ? 'md:w-52' : onTripList ? 'md:w-[clamp(208px,17vw,240px)] md:bg-surface-2' : ''}`
           : 'invisible w-[264px] -translate-x-full md:visible md:w-14 md:translate-x-0'}`}
       >
         <div className="relative flex h-14 shrink-0 items-center px-1.5">
@@ -257,14 +257,17 @@ export default function Sidebar({ compact = false, onDismiss, readyTrip }: {
               여행 코스 <ChevronRight size={16} aria-hidden="true" />
             </Link>}
             <div className="flex min-h-11 items-center justify-between gap-2">
-              <h2 id="my-trips-heading" className="text-[23px] leading-tight font-bold tracking-[-0.035em] text-foreground">내 여행</h2>
-              <Link
+              <h2 className={onTripList && !drawer
+                ? 'text-sm font-semibold text-muted' : 'text-[23px] leading-tight font-bold tracking-[-0.035em] text-foreground'}>
+                {onTripList && !drawer ? '여행지' : '내 여행'}
+              </h2>
+              {(drawer || !onTripList || !itineraries.length) && <Link
                 href={drawer ? ROUTES.trips : ROUTES.newTrip}
                 onNavigate={onSidebarNavigate}
                 className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-1 text-[13px] font-semibold text-accent-weak-fg hover:bg-surface-hover"
               >
                 {drawer ? <>전체 보기 <ChevronRight size={15} aria-hidden="true" /></> : <><Plus size={15} aria-hidden="true" /> 새 여행</>}
-              </Link>
+              </Link>}
             </div>
 
             {readyTrip != null && (
@@ -275,7 +278,7 @@ export default function Sidebar({ compact = false, onDismiss, readyTrip }: {
                 </Link>
               </div>
             )}
-            {showSearch && <form
+            {!onTripList && <form
               role="search"
               aria-label="내 여행 검색"
               onSubmit={(event) => {
@@ -310,7 +313,7 @@ export default function Sidebar({ compact = false, onDismiss, readyTrip }: {
             </form>}
           </div>
 
-          <nav ref={navRef} tabIndex={-1} aria-labelledby="my-trips-heading" className="min-h-0 flex-1 overflow-y-auto px-4 pb-3 [scrollbar-color:var(--sidebar-border)_transparent] [scrollbar-width:thin]">
+          <nav ref={navRef} tabIndex={-1} aria-label="내 여행" className="min-h-0 flex-1 overflow-y-auto px-4 pb-3 [scrollbar-color:var(--sidebar-border)_transparent] [scrollbar-width:thin]">
             {listStatus === 'error' ? (
               <p className="px-1 py-2 text-xs leading-relaxed text-muted">
                 목록을 불러오지 못했어요.{' '}
@@ -351,7 +354,7 @@ export default function Sidebar({ compact = false, onDismiss, readyTrip }: {
                 </p>
               )
             ) : (
-              <ul className={drawer || compact ? 'space-y-1.5 pt-2' : 'divide-y divide-sidebar-border'}>
+              <ul className={drawer || compact ? 'space-y-1.5 pt-2' : onTripList ? 'space-y-1' : 'divide-y divide-sidebar-border'}>
                 {groups.map(([name, trips]) => {
                   const expanded = name === expandedDestination;
                   const groupId = `sidebar-destination-${trips[0].id}`;
@@ -379,6 +382,7 @@ export default function Sidebar({ compact = false, onDismiss, readyTrip }: {
                             </>
                           )}
                         </span>
+                        {onTripList && !drawer && trips.length > 1 && <span aria-hidden="true" className="text-xs font-normal tabular-nums text-muted">{trips.length}</span>}
                         <ChevronRight size={15} aria-hidden="true" className={`shrink-0 text-muted ${expanded ? 'rotate-90' : ''}`} />
                       </button>
                       <ul id={groupId} aria-label={`${name} 일정`} hidden={!expanded} className="pb-1.5">

@@ -6,24 +6,18 @@
 .mast {
   position: relative;
   z-index: 5;
-  display: flex;
-  min-height: 72px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-inline: clamp(20px, 5vw, 80px);
-  margin-bottom: -72px;
 }
 
-.mastNotice:has([role="status"]) { padding-top: 72px; }
+.mast:not(:has(+ .mastNotice [role="status"])) {
+  margin-bottom: calc(-1 * var(--public-header-height));
+}
 
-.brand, .mast nav, .textLink {
+.mast nav, .textLink {
   display: inline-flex;
   align-items: center;
   gap: 8px;
 }
 
-.brand { min-height: 44px; white-space: nowrap; font-size: 18px; font-weight: 775; letter-spacing: -.035em; }
 .mast nav { white-space: nowrap; gap: clamp(16px, 2.5vw, 38px); font-size: 14px; }
 .mast nav a, .textLink { display: inline-flex; align-items: center; min-height: 44px; }
 .mast nav a, .textLink { gap: 6px; }
@@ -34,7 +28,8 @@
 
 .album { height: 310svh; }
 .albumPin, .chatPin { position: sticky; top: 0; min-height: 100svh; display: grid; align-items: center; }
-.albumPin { isolation: isolate; overflow: clip; }
+.albumPin { isolation: isolate; overflow: clip; contain: layout paint; }
+.albumPin[data-in-view] :is(.print, .trail), .chatPin[data-in-view] .messages { will-change: transform; }
 .albumPin:focus-within .deck { visibility: hidden; }
 .trail {
   position: absolute;
@@ -46,7 +41,7 @@
   color: var(--accent);
   stroke-width: 1.8;
   pointer-events: none;
-  transition: transform .73s cubic-bezier(.23,1,.32,1);
+  transition: transform .5s cubic-bezier(.23,1,.32,1);
 }
 [data-scene="1"] .trail { transform: translate(1%, -54%) rotate(-2deg); }
 [data-scene="2"] .trail { transform: translate(-1%, -48%) rotate(-4deg); }
@@ -64,13 +59,13 @@
   width: clamp(156px, min(28vw, 43svh), 384px);
   margin: 0;
   transform: translate(calc(-50% + var(--shift)), calc(-50% + var(--drop))) rotate(var(--angle)) scale(var(--scale));
-  transition: transform .73s cubic-bezier(.23,1,.32,1), opacity .48s ease;
+  transition: transform .5s cubic-bezier(.23,1,.32,1), opacity .48s ease;
 }
 .print, .postcard, .stamp { background: var(--print-paper); color: var(--print-ink); }
 .print, .postcard, .stamp {
   padding: clamp(7px, .8vw, 13px);
   border: 1px solid #14161c1a;
-  box-shadow: 0 24px 56px -24px #10182160;
+  box-shadow: 0 15px 32px -15px #10182152;
 }
 .print img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
 .print figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 10px 3px 0; font-size: clamp(12px, 1vw, 15px); }
@@ -83,7 +78,7 @@
 [data-scene="2"] .print[data-print="0"] { --shift: 98%; --angle: 18deg; --scale: .84; opacity: 0; }
 [data-scene="2"] .print[data-print="1"] { --shift: -88%; --drop: 18%; --angle: -17deg; --scale: .86; opacity: .54; }
 [data-scene="2"] .print[data-print="2"] { --shift: 0%; --drop: 0%; --angle: 3deg; --scale: 1.05; z-index: 3; }
-[data-scene="3"] .print { --drop: 9%; --scale: .7; opacity: 0; transition-duration: .73s, .33s; }
+[data-scene="3"] .print { --drop: 9%; --scale: .7; opacity: 0; transition-duration: .5s, .33s; }
 [data-scene="3"] .print[data-print="2"] { --shift: 85%; --angle: 8deg; }
 .invite {
   --stamp-size: clamp(58px, 8.4vw, 128px);
@@ -150,7 +145,7 @@
 }
 
 .chatStory { height: 260svh; }
-.chatPin { --turn: 0; --progress: 0; background: var(--surface); }
+.chatPin { background: var(--surface); }
 .chatGrid {
   width: min(100% - clamp(36px, 12vw, 160px), 1120px);
   margin-inline: auto;
@@ -165,14 +160,12 @@
 .demoHead button { min-width: 48px; min-height: 44px; font-size: 15px; }
 .demoHead button[aria-pressed=true], .demoHead button:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
 .sceneMeter { width: 110px; height: 3px; margin-top: 24px; background: var(--card-border); border-radius: 2px; }
-.sceneMeter::before {
-  content: '';
+.sceneMeter span {
   display: block;
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
   transform-origin: left;
-  transform: scaleX(calc(.1 + var(--progress) * .9));
 }
 .messages {
   --avatar-size: clamp(36px, 3.3vw, 46px);
@@ -184,15 +177,12 @@
   transform: translateY(calc(var(--remaining, 0px) * .35));
 }
 .messages li {
-  --reveal: clamp(0, (var(--turn) - var(--index) + .94) * 1.2, 1);
   display: flex;
   gap: 9px;
   align-items: center;
   max-width: 94%;
   font-size: clamp(15px, 1.27vw, 18px);
   line-height: 1.52;
-  opacity: var(--reveal);
-  transform: translateY(calc((1 - var(--reveal)) * 22px));
 }
 .messages li[aria-hidden="true"] { user-select: none; }
 .messages li[data-speaker="traveler"] { align-self: flex-end; max-width: 86%; }
@@ -230,8 +220,6 @@
 .ticket header img {
   object-fit: cover;
   z-index: -2;
-  transform: scale(calc(1.07 - var(--progress) * .07));
-  transform-origin: center bottom;
 }
 .ticket header div { width: 100%; }
 .ticket header h3 { font-size: clamp(24px, 2.55vw, 39px); font-weight: 665; line-height: 1.22; letter-spacing: -.02em; }
@@ -259,6 +247,9 @@
 .ticketRow > span { display: flex; align-items: center; gap: 4px; font-size: .85em; color: var(--muted); }
 .ticketRow[data-highlight="true"] > span, .ticketRow[data-fixed="true"] { color: var(--accent-weak-fg); }
 @media (prefers-reduced-motion: no-preference) and (min-height: 541px) {
+  .messages, .sceneMeter span { transition: transform .28s cubic-bezier(.22,.65,.22,1); }
+  .messages li { transition: opacity .18s ease, transform .25s ease; }
+  .messages li[aria-hidden="true"] { opacity: 0; transform: translateY(12px); }
   .roll > *, .ticketBody > *, .ticketRow > span {
     transition: opacity .26s ease, transform .4s cubic-bezier(.22,.65,.22,1), visibility .26s;
   }
@@ -480,11 +471,8 @@
   }
   .albumPin:not([data-scene="3"]):not(:focus-within) .trail { margin-top: max(-3vw, -3svh); }
   .trail circle { r: 9px; }
-  .mast { min-height: 62px; margin-bottom: -62px; }
-  .mastNotice:has([role="status"]) { padding-top: 62px; }
   .mast nav { font-size: 13px; gap: 11px; }
   .mast nav a svg { display: none; }
-  .brand { font-size: 16px; }
   .album { height: 255svh; }
   .print {
     width: min(38%, 20% + 64px, 40svh);
@@ -534,16 +522,11 @@
     inset: auto 0 0;
     transform: translateY(var(--remaining, 0px));
   }
-  .messages li { opacity: min(var(--reveal), clamp(0, var(--index) + 2 - var(--turn), 1)); }
+  .messages li[data-past="true"] { opacity: 0; }
 }
 
 @media (max-width: 490px) {
   .mast .mastTheme { display: none; }
-  .mast { padding-inline: 16px; gap: 8px; }
-}
-
-@media (max-width: 380px) {
-  .brand > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 @media (max-width: 420px) {
@@ -568,7 +551,7 @@
   .invite, .invite a { opacity: 1; transform: none; pointer-events: auto; }
   .chatPin { min-height: auto; }
   .chatGrid { padding-block: 36px; }
-  .messages, .messages li, .ticket header img { transform: none; }
+  .messages, .messages li { transform: none; }
   .messages li { opacity: 1; }
   .storyGrid { animation: none; }
   .invite, .invite a, .faq summary svg, .signoff span svg { transition: none; }

@@ -1,11 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import type { ItineraryStep, Place } from '@/lib/types/itinerary';
 import PlacePhotoButton from '@/components/common/PlacePhotoButton';
 import { searchPlacesNear } from '@/lib/data/itineraryService';
 import { displayName } from '@/lib/utils/placeName';
+
+const NEAR_KM = 10;
+const WIDE_KM = 30;
 
 interface Props {
   dayNumber: number;
@@ -43,29 +46,33 @@ function centerOf(steps: ItineraryStep[]): { lat: number; lng: number } | null {
 
 export default function AddPlacePanel({ dayNumber, steps, placeIds, disabled = false, onAdd }: Props) {
   const [keyword, setKeyword] = useState('');
-  const [results, setResults] = useState<Place[] | null>(null);
+  const [results, setResults] = useState<{ places: Place[]; radius: number } | null>(null);
+  const revision = useRef(0);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const center = centerOf(steps);
   const existing = new Set(placeIds);
 
-  const search = async () => {
+  const search = async (radius = NEAR_KM) => {
     const q = keyword.trim();
-    if (!q || !center) return;
+    if (!q || !center || disabled || searching) return;
+    const request = ++revision.current;
+    setResults(null);
     setSearching(true);
     setError(null);
     try {
-      setResults(await searchPlacesNear(q, center.lat, center.lng));
+      const places = await searchPlacesNear(q, center.lat, center.lng, radius);
+      if (revision.current === request) setResults({ places, radius });
     } catch (e) {
-      setError(e instanceof Error ? e.message : '장소를 찾지 못했습니다.');
+      if (revision.current === request) setError(e instanceof Error ? e.message : '장소를 찾지 못했습니다.');
     } finally {
-      setSearching(false);
+      if (revision.current === request) setSearching(false);
     }
   };
 
   if (!center) return null;
   return (
-    <section className="mt-3 rounded-[12px] border border-dashed border-card-border p-3" aria-label={`Day ${dayNumber}에 장소 넣기`}>
+    <section className="mt-3 rounded-[12px] border border-dashed border-card-border p-3" aria-label={`${dayNumber}일차에 장소 넣기`}>
       <form
         className="flex items-center gap-2"
         onSubmit={(e) => {
@@ -75,7 +82,14 @@ export default function AddPlacePanel({ dayNumber, steps, placeIds, disabled = f
       >
         <input
           value={keyword}
-          onChange={(e) => setKeyword(e.target.value)}
+          disabled={disabled}
+          onChange={(e) => {
+            revision.current++;
+            setKeyword(e.target.value);
+            setResults(null);
+            setSearching(false);
+            setError(null);
+          }}
           placeholder="장소 이름 검색"
           maxLength={50}
           className="min-w-0 flex-1 rounded-lg border border-card-border bg-card-bg px-3 py-2 text-sm text-foreground placeholder:text-muted-2"
@@ -86,14 +100,24 @@ export default function AddPlacePanel({ dayNumber, steps, placeIds, disabled = f
           disabled={disabled || searching || !keyword.trim()}
           className="inline-flex h-9 items-center gap-1 rounded-lg bg-accent px-3 text-sm font-bold text-accent-fg disabled:opacity-40"
         >
-          <Search size={14} aria-hidden="true" /> 찾기
+          <Search size={14} aria-hidden="true" /> {searching ? '검색 중' : '찾기'}
         </button>
       </form>
       {error && <p className="mt-2 text-xs text-danger">{error}</p>}
-      {results && results.length === 0 && <p className="mt-2 text-xs text-muted">이날 들르는 곳 근처에 검색 결과가 없어요.</p>}
-      {results && results.length > 0 && (
+      {results && results.places.length === 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 text-[13px] text-muted">
+          <span role="status">이날 동선의 중심에서 {results.radius}km 안에 검색 결과가 없어요.</span>
+          {results.radius === NEAR_KM && (
+            <button type="button" disabled={disabled} onClick={() => void search(WIDE_KM)}
+              className="min-h-9 font-semibold text-accent hover:underline pointer-coarse:min-h-11">
+              {WIDE_KM}km까지 넓혀 찾기
+            </button>
+          )}
+        </div>
+      )}
+      {results && results.places.length > 0 && (
         <ul className="mt-2 divide-y divide-card-border">
-          {results.map((p) => (
+          {results.places.map((p) => (
             <li key={p.id} className="flex items-center gap-2 py-2">
               <PlacePhotoButton place={p} small />
               <span className="min-w-0 flex-1">

@@ -70,8 +70,6 @@ export default function LoadingScreen({ countries }: { countries: Record<string,
   const completedRef = useRef(false);
   const stallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // 진행 중 작업을 놓친 경우(재연결·응답 없음) 서버에서 끝나 저장됐을 수 있어 목록으로 안내한다
-  const [lostJob, setLostJob] = useState(false);
   // 저장 관문 거부(PLANNING_011)로 미차감 한도에 닿으면 확인 화면으로 보내도 만들 수 없다. null은 확인 중이다.
   const [retryBlocked, setRetryBlocked] = useState<boolean | null>(false);
   const reconnectAttemptsRef = useRef(0);
@@ -106,7 +104,6 @@ export default function LoadingScreen({ countries }: { countries: Record<string,
       const savedJobId = sessionStorage.getItem(SESSION_KEY);
       if (savedJobId) {
         setTrip({ id: savedJobId, notes: [] });
-        setLostJob(true);
         const chatId = sessionStorage.getItem(ACTIVE_CHAT_KEY);
         if (chatId) {
           // 다른 탭에서 새 여행을 시작한 경우 그 메모는 섞지 않는다.
@@ -169,7 +166,6 @@ export default function LoadingScreen({ countries }: { countries: Record<string,
       } catch { /* 아래 안내로 */ }
       if (!aliveRef.current || sessionStorage.getItem(SESSION_KEY) !== jobId) return;
       sessionStorage.removeItem(SESSION_KEY);
-      setLostJob(true);
       setError('서버 응답이 오래 없어요. 일정이 완성되면 내 여행에 저장돼요.');
     }, STALL_TIMEOUT_MS);
   }
@@ -247,8 +243,6 @@ export default function LoadingScreen({ countries }: { countries: Record<string,
       setError(payload?.message ?? '일정 생성 중 오류가 발생했습니다.');
       setErrorCode(payload?.errorCode ?? null);
       setConditionalConnections(Array.isArray(payload?.conditionalConnections) ? payload.conditionalConnections : []);
-      // 서버가 작업을 모르면(재배포·만료) 이미 저장됐을 수 있어 목록으로 안내한다.
-      if (payload?.errorCode === 'PLANNING_006') setLostJob(true);
       if (payload?.errorCode === 'PLANNING_011') {
         setRetryBlocked(null);
         void fetchGenerationQuota()
@@ -271,7 +265,6 @@ export default function LoadingScreen({ countries }: { countries: Record<string,
         reconnectTimerRef.current = setTimeout(() => reconnectToJob(jobId), 1500 * reconnectAttemptsRef.current);
         return;
       }
-      setLostJob(true);
       setError('연결이 끊어졌어요. 내 여행에서 저장 여부를 먼저 확인하고, 저장되지 않았다면 다시 시도해 주세요.');
       sessionStorage.removeItem(SESSION_KEY);
     };
@@ -340,13 +333,13 @@ export default function LoadingScreen({ countries }: { countries: Record<string,
     return (
       <div className="mx-auto grid min-h-[65vh] w-full max-w-[1050px] content-center gap-8 px-4 py-8 sm:px-8">
         <ErrorState
-          className="mx-auto w-full max-w-sm"
+          className="mx-auto w-full max-w-lg"
           title={hasReview ? '교통 확인이 필요한 검토안' : undefined}
           description={error}
           errorCode={errorCode ?? undefined}
           retryLabel={isValidationError || (errorCode === 'PLANNING_011' && (!pendingOnly || retryBlocked !== false)) ? '조건 수정' : '다시 시도'}
           onRetry={errorCode !== 'PLANNING_011' && (isBlocked || retryBlocked === null) ? undefined : () => router.push(`${ROUTES.newTrip}${focus ? `?focus=${focus.toLowerCase()}` : ''}`)}
-          secondaryLabel={guestQuotaUsed ? '로그인하고 계속하기' : isBlocked ? '확인' : lostJob ? '내 여행 보기' : '처음으로'}
+          secondaryLabel={guestQuotaUsed ? '로그인하고 계속하기' : isBlocked ? '확인' : '내 여행 보기'}
           onSecondary={() => router.push(guestQuotaUsed ? loginHrefFor(ROUTES.newTrip) : ROUTES.trips)}
         >
           {hasReview && <ConditionalConnections connections={conditionalConnections} />}

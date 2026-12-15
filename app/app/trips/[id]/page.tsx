@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useItineraryStore } from '@/lib/stores/useItineraryStore';
 import { fetchItinerary } from '@/lib/data/itineraryService';
 import { hasEnrichingPlaces, hasPendingStory } from '@/lib/types/itinerary';
@@ -27,6 +27,16 @@ function ItineraryDetail({ id }: { id: number }) {
   const validId = Number.isSafeInteger(id) && id > 0;
   const [failed, setFailed] = useState(false);
   const isTarget = currentItinerary?.id === id;
+  const entryDay = Number(useSearchParams().get('day'));
+
+  // 목록에서 고른 날은 진입 시에만 적용한다. 이후 사용자가 바꾼 날짜는 이야기 보강 중에도 유지한다.
+  useLayoutEffect(() => {
+    if (!isTarget || !Number.isSafeInteger(entryDay) || entryDay < 1) return;
+    const state = useItineraryStore.getState();
+    if (state.currentItinerary?.steps.some(step => step.dayNumber === entryDay)) {
+      state.setSelectedDay(entryDay);
+    }
+  }, [isTarget, entryDay]);
 
   useEffect(() => {
     if (!validId || isTarget) return;
