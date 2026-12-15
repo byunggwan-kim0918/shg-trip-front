@@ -99,6 +99,10 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--print-ink) 8%, transparent),
               0 8px 22px -10px color-mix(in srgb, var(--print-ink) 32%, transparent);
 }
+.root[data-trip-loading] .print {
+  background: var(--surface-2);
+  box-shadow: 0 0 0 1px var(--divider);
+}
 .feature .cover { aspect-ratio: 2.45; }
 .caption {
   display: flex;

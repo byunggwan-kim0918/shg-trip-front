@@ -74,7 +74,7 @@ export default function AddPlacePanel({ dayNumber, steps, placeIds, disabled = f
   return (
     <section className="mt-3 rounded-[12px] border border-dashed border-card-border p-3" aria-label={`${dayNumber}일차에 장소 넣기`}>
       <form
-        className="flex items-center gap-2"
+        className="flex items-stretch gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           void search();
@@ -92,13 +92,13 @@ export default function AddPlacePanel({ dayNumber, steps, placeIds, disabled = f
           }}
           placeholder="장소 이름 검색"
           maxLength={50}
-          className="min-w-0 flex-1 rounded-lg border border-card-border bg-card-bg px-3 py-2 text-sm text-foreground placeholder:text-muted-2"
+          className="min-w-0 flex-1 rounded-lg border border-card-border bg-card-bg px-3 py-2 text-sm pointer-coarse:text-base text-foreground placeholder:text-muted-2"
           aria-label="넣을 장소 이름"
         />
         <button
           type="submit"
           disabled={disabled || searching || !keyword.trim()}
-          className="inline-flex h-9 items-center gap-1 rounded-lg bg-accent px-3 text-sm font-bold text-accent-fg disabled:opacity-40"
+          className="inline-flex min-h-10 shrink-0 items-center pointer-coarse:min-h-11 gap-1 rounded-lg bg-accent px-3 text-sm font-bold text-accent-fg disabled:opacity-40"
         >
           <Search size={14} aria-hidden="true" /> {searching ? '검색 중' : '찾기'}
         </button>
@@ -133,7 +133,7 @@ export default function AddPlacePanel({ dayNumber, steps, placeIds, disabled = f
                     setKeyword('');
                   }
                 }}
-                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-card-border px-2.5 text-xs font-bold text-text-2 transition-colors hover:bg-surface-hover disabled:opacity-40"
+                className="inline-flex min-h-9 pointer-coarse:min-h-11 shrink-0 items-center gap-1 rounded-lg border border-card-border px-2.5 text-xs font-bold text-text-2 transition-colors hover:bg-surface-hover disabled:opacity-40"
               >
                 <Plus size={13} aria-hidden="true" /> {existing.has(p.id) ? '일정에 있음' : '넣기'}
               </button>

@@ -71,7 +71,7 @@ export default function SortableStepCard({
             const day = Number(e.target.value);
             if (day) onMove(day);
           }}
-          className="col-start-2 ml-2 h-9 pointer-coarse:h-11 shrink-0 justify-self-start rounded-lg border border-card-border bg-card-bg px-1.5 text-xs font-semibold text-text-2 transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
+          className="col-start-2 ml-2 h-10 pointer-coarse:h-11 shrink-0 justify-self-start rounded-lg border border-card-border bg-card-bg px-1.5 text-xs font-semibold text-text-2 transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
           aria-label="다른 날로 옮기기"
           title="다른 날로 옮기기"
         >

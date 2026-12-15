@@ -91,9 +91,9 @@ export default function TransitInfo({ onRail, mode, duration, distance, cost, or
           aria-expanded={open}
           aria-controls={open ? legsId : undefined}
           aria-label={`${MODE_LABEL[mode] ?? '이동'} 경로 ${open ? '접기' : '자세히 보기'}`}
-          className="inline-flex items-center gap-0.5 text-accent-weak-fg hover:underline"
+          className={styles.disclosure}
         >
-          경로 {open ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
+          경로 {open ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
         </button>
       )}
     </div>

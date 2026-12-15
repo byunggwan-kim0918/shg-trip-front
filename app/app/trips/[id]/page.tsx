@@ -6,6 +6,7 @@ import { useItineraryStore } from '@/lib/stores/useItineraryStore';
 import { fetchItinerary } from '@/lib/data/itineraryService';
 import { hasEnrichingPlaces, hasPendingStory } from '@/lib/types/itinerary';
 import ResultLayout from '@/components/itinerary/result/ResultLayout';
+import ItinerarySkeleton from '@/components/itinerary/result/ItinerarySkeleton';
 import EmptyState from '@/components/common/EmptyState';
 import { MapPinOff } from 'lucide-react';
 import { ROUTES } from '@/lib/routes';
@@ -97,16 +98,12 @@ function ItineraryDetail({ id }: { id: number }) {
   }, [waiting, id, applyAsyncFill, setStoryPending, settleEnriching]);
 
   if (validId && !isTarget && !failed) {
-    return (
-      <div className="flex items-center justify-center min-h-[50vh]">
-        <p role="status" className="text-muted text-sm">일정 불러오는 중…</p>
-      </div>
-    );
+    return <ItinerarySkeleton />;
   }
 
   if (!validId || !isTarget) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center">
+      <div className="flex min-h-full items-center justify-center p-4">
         <EmptyState
           icon={MapPinOff}
           title="일정을 찾을 수 없어요"

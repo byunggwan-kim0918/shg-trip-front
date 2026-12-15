@@ -41,7 +41,7 @@ function checkSession(): Promise<SessionCheck> {
 
 interface AuthGuardProps {
   children: React.ReactNode;
-  /** 세션 확인 중 보여줄 화면. 미들웨어가 쿠키 존재는 이미 확인했으므로 레이아웃 골격을 먼저 그린다. */
+  /** 세션을 확인하는 동안 개인 데이터 조회 없이 보여 줄 화면. */
   fallback?: React.ReactNode;
 }
 
@@ -115,7 +115,7 @@ export default function AuthGuard({ children, fallback = null }: AuthGuardProps)
 
   if (phase === 'unavailable') {
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4">
+      <div className="flex min-h-dvh items-center justify-center bg-background p-4">
         <div className="flex w-full max-w-[360px] flex-col items-start rounded-xl border border-card-border bg-card-bg p-6">
           <h1 className="text-[17px] font-bold text-foreground">서버에 연결하지 못했어요</h1>
           <p className="mt-1.5 text-sm leading-relaxed text-muted">
@@ -128,13 +128,13 @@ export default function AuthGuard({ children, fallback = null }: AuthGuardProps)
                 setPhase('checking');
                 verify();
               }}
-              className="flex-1 rounded-[10px] bg-accent px-4 py-2.5 text-sm font-bold text-accent-fg transition-[filter] hover:brightness-105"
+              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-[10px] bg-accent px-4 py-2.5 text-sm font-bold text-accent-fg transition-[filter] hover:brightness-105"
             >
               다시 시도
             </button>
             <a
               href="/login?force=true"
-              className="flex-1 rounded-[10px] border border-card-border px-4 py-2.5 text-center text-sm font-semibold text-foreground transition-colors hover:bg-surface-hover"
+              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-[10px] border border-card-border px-4 py-2.5 text-center text-sm font-semibold text-foreground transition-colors hover:bg-surface-hover"
             >
               다시 로그인
             </a>
@@ -148,7 +148,7 @@ export default function AuthGuard({ children, fallback = null }: AuthGuardProps)
     const returnTo = sanitizeReturnTo(pathname + (typeof window === 'undefined' ? '' : window.location.search));
     const loginHref = returnTo ? `/login?${new URLSearchParams({ [RETURN_TO_PARAM]: returnTo })}` : '/login';
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4">
+      <div className="flex min-h-dvh items-center justify-center bg-background p-4">
         <div className="flex w-full max-w-[360px] flex-col items-start rounded-xl border border-card-border bg-card-bg p-6">
           <h1 className="text-[17px] font-bold text-foreground">지금은 로그인 없이 시작할 수 없어요</h1>
           <p className="mt-1.5 text-sm leading-relaxed text-muted">
@@ -156,7 +156,7 @@ export default function AuthGuard({ children, fallback = null }: AuthGuardProps)
           </p>
           <a
             href={loginHref}
-            className="mt-5 w-full rounded-[10px] bg-accent px-4 py-2.5 text-center text-sm font-bold text-accent-fg transition-[filter] hover:brightness-105"
+            className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-[10px] bg-accent px-4 py-2.5 text-center text-sm font-bold text-accent-fg transition-[filter] hover:brightness-105"
           >
             로그인하고 계속하기
           </a>

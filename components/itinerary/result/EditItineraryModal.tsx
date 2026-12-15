@@ -18,6 +18,7 @@ interface Props {
   returnFocusRef?: RefObject<HTMLElement | null>;
 }
 
+const FIELD_CLASS = 'h-11 min-w-0 rounded-[10px] border border-card-border bg-surface-3 px-3.5 text-base font-normal text-foreground outline-none focus:border-accent sm:pointer-fine:text-sm';
 const MAX_TAGS = 8;
 const MAX_TAG_LEN = 12;
 
@@ -95,7 +96,7 @@ export default function EditItineraryModal({
               onChange={(e) => setTitle(e.target.value)}
               maxLength={100}
               aria-label="여행 제목" placeholder="여행 제목"
-              className="w-full rounded-[10px] border border-card-border bg-surface-3 px-3.5 py-2.5 text-base text-foreground outline-none focus:border-accent sm:text-sm"
+              className={`${FIELD_CLASS} w-full`}
             />
           </div>
 
@@ -112,7 +113,7 @@ export default function EditItineraryModal({
                 }}
                 maxLength={MAX_TAG_LEN}
                 placeholder="태그 입력 후 Enter"
-                className="min-w-0 flex-1 rounded-[10px] border border-card-border bg-surface-3 px-3.5 py-2.5 text-base text-foreground outline-none focus:border-accent sm:text-sm"
+                className={`${FIELD_CLASS} flex-1`}
               />
               <button
                 type="button"
@@ -142,7 +143,7 @@ export default function EditItineraryModal({
             일행 전체 예산 (원)
             <input type="text" inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value)}
               aria-invalid={!validBudget}
-              className="mt-1.5 w-full rounded-[10px] border border-card-border bg-surface-3 px-3.5 py-2.5 text-base text-foreground" />
+              className={`${FIELD_CLASS} mt-1.5 w-full`} />
           </label>
           {!validBudget && <p className="mt-1 text-xs text-danger">1원부터 1억 원까지 입력해 주세요.</p>}
           {error && <p className="mt-3 text-xs font-semibold text-danger">{error}</p>}

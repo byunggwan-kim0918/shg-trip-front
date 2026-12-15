@@ -82,7 +82,7 @@ export default function StepCard({
       {/* 카드 박스가 없어 선택 표시는 테두리가 아니라 왼쪽 띠로 한다. */}
       {isExpanded && !compact && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-accent" aria-hidden="true" />}
 
-      <div className={showRange ? styles.visitBody : compact ? 'flex items-start gap-2 sm:gap-3' : 'flex gap-3'}>
+      <div className={showRange ? styles.visitBody : styles.editBody}>
         <div className="min-w-0 flex-1">
           {compact && !showRange && timeRange && (
             <p className="mb-0.5 text-xs font-bold tabular-nums text-accent-weak-fg">{timeRange}</p>
@@ -127,8 +127,9 @@ export default function StepCard({
           ) : placeIntro ? (
             <p className="mt-1 max-w-[560px] text-sm leading-relaxed text-text-2 [overflow-wrap:anywhere] data-[clamp=true]:line-clamp-2" data-clamp={compact && !isSelected && !editMode}>{placeIntro}</p>
           ) : null}
-
-          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-muted empty:hidden">
+        </div>
+        <div className={styles.details}>
+          <div className={styles.facts}>
             {!compact && timeRange && <span className="tabular-nums">{timeRange}</span>}
             {booking && (
               <span className="font-semibold tabular-nums text-accent-weak-fg">
@@ -137,14 +138,14 @@ export default function StepCard({
             )}
             {place?.openingHours?.trim() ? (
               <span className="inline-flex min-w-0 max-w-full items-center gap-1 tabular-nums [overflow-wrap:anywhere]" title={place.openingHours}>
-                <Clock size={13} className="shrink-0" aria-hidden="true" />
+                <Clock size={12} className="shrink-0" aria-hidden="true" />
                 <span>{formatOpeningHours(place.openingHours)}{!place.hoursConfirmed && ' (참고)'}</span>
               </span>
-            ) : place && isSelected && <span className="text-xs">운영시간 정보 없음</span>}
+            ) : place && isSelected && <span>운영시간 정보 없음</span>}
             <PlaceFactsLine step={step} />
             {place?.address && (!compact || isSelected || editMode || !secondaryAddress) && (
-              <span className="inline-flex min-w-0 max-w-full items-center gap-1 text-xs" title={place.address}>
-                <MapPin size={13} className="shrink-0" aria-hidden="true" />
+              <span className="inline-flex min-w-0 max-w-full items-center gap-1" title={place.address}>
+                <MapPin size={12} className="shrink-0" aria-hidden="true" />
                 <span className={isSelected ? 'break-all' : 'truncate'}>{place.address}</span>
               </span>
             )}
@@ -153,12 +154,12 @@ export default function StepCard({
                 type="button"
                 onClick={(e) => { e.stopPropagation(); onToggleExpand(); }}
                 aria-expanded={isExpanded}
-                className="inline-flex min-h-8 -my-1 items-center gap-1 rounded-md px-1.5 font-semibold text-accent bg-accent-soft hover:underline pointer-coarse:min-h-11 pointer-coarse:my-0"
+                className={styles.disclosure}
               >
                 {isExpanded ? (
-                  <>대안 접기 <ChevronUp size={12} aria-hidden="true" /></>
+                  <>대안 접기 <ChevronUp size={14} aria-hidden="true" /></>
                 ) : (
-                  <>대안 {step.alternatives.length}개 <ChevronDown size={12} aria-hidden="true" /></>
+                  <>대안 {step.alternatives.length}개 <ChevronDown size={14} aria-hidden="true" /></>
                 )}
               </button>
             )}

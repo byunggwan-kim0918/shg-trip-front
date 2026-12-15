@@ -44,11 +44,11 @@ export default function TripDayLinks({ id, days, today, duration }: {
   duration: number;
 }) {
   const [expanded, setExpanded] = useState(false);
-  if (!days) return <div className={styles.days} aria-hidden>
+  if (!days) return <div className={`${styles.days} shg-wait`} aria-hidden>
     {Array.from({ length: Math.min(2, duration) }, (_, i) => (
       <div key={i} className="flex h-11 items-center gap-4">
-        <div className="shg-shimmer h-3 w-9 rounded" />
-        <div className="shg-shimmer h-3 w-1/2 rounded" />
+        <div className="bg-skeleton h-3 w-9 rounded" />
+        <div className="bg-skeleton h-3 w-1/2 rounded" />
       </div>
     ))}
   </div>;

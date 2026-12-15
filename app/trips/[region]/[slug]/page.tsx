@@ -143,7 +143,7 @@ export default async function TripPage({ params }: { params: Params }) {
   return (
     <div className="min-h-[100dvh] bg-surface">
       <JsonLd data={jsonLd} />
-      <PublicHeader compact />
+      <PublicHeader />
 
       <main className="mx-auto max-w-3xl px-5 pt-6 sm:px-8 sm:pt-10">
         <nav aria-label="breadcrumb" className="flex flex-wrap items-center gap-1 text-xs font-semibold text-muted">

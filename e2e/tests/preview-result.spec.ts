@@ -240,6 +240,47 @@ test('지도 지명과 번호로 선택·해제, 빈 곳과 전체 경로로 닫
 test.describe('모바일 편집', () => {
   test.use({ hasTouch: true });
 
+  for (const [width, height] of [[844, 390], [667, 375], [568, 320]]) {
+    test(`가로 화면에서 처음 누른 핀의 상세 정보가 열린다 ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await button(page, '지도').tap();
+      const pin = page.locator('.shg-step-marker[title^="2번 "]');
+      await expect(pin).toBeInViewport();
+      await pin.tap();
+      const detail = page.getByRole('region', { name: '지도에서 선택한 장소' });
+      await expect(detail).toContainText('초당한솔순두부');
+      await expect(detail).toBeInViewport({ ratio: 1 });
+      await expect(button(page, '다음 장소')).toBeInViewport({ ratio: 1 });
+      await button(page, '대안 보기').tap();
+      await expect(page.getByText('이 시간대 대안')).toBeVisible();
+    });
+  }
+
+  test('좁은 일정에서도 비용·주소·대안이 한 줄에 정렬되고 편집 버튼의 높이가 맞는다', async ({ page }) => {
+    const toggle = button(page, '대안 2개');
+    for (const width of [320, 390, 423, 424, 768, 1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(toggle).toBeVisible();
+      const row = await toggle.evaluate(el => [...el.parentElement!.children].map(item => {
+        const { top, height } = item.getBoundingClientRect();
+        const { fontSize, lineHeight } = getComputedStyle(item);
+        return { center: top + height / 2, fontSize, lineHeight, height };
+      }));
+      expect(row).toHaveLength(3);
+      const centers = row.map(item => item.center);
+      expect(Math.max(...centers) - Math.min(...centers), width + 'px').toBeLessThan(1);
+      expect(new Set(row.map(item => item.fontSize + '/' + item.lineHeight)).size).toBe(1);
+      expect(row[2].height).toBeGreaterThanOrEqual(44);
+    }
+    await page.setViewportSize({ width: 320, height: 568 });
+    await more(page, '일정 편집');
+    const search = page.getByLabel('넣을 장소 이름');
+    await expect(search).toBeVisible();
+    const height = (await search.boundingBox())!.height;
+    expect(height).toBeGreaterThanOrEqual(44);
+    expect((await button(page, '찾기').boundingBox())!.height).toBe(height);
+  });
+
   test('터치로 순서를 변경한 뒤 재조회해도 저장된 순서가 유지된다', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Chromium 터치 이벤트 전용');
     await page.setViewportSize({ width: 390, height: 844 });
