@@ -6,7 +6,7 @@ import { ArrowUpRight, CalendarDays, CircleCheck, Globe2, Navigation, Plus, More
 import { destinationKey } from '@/components/trip-chat/travelIdeas';
 import { proxyImageUrl } from '@/lib/utils/imageUrl';
 import { normalizeText } from '@/lib/utils/text';
-import { matchesTripQuery, toSearchTerm } from '@/lib/utils/tripSearch';
+import { matchesTripQuery, toSearchTerm, tripTagLabel } from '@/lib/utils/tripSearch';
 import type { ItinerarySummary } from '@/lib/types/itinerary';
 import { useItineraryStore } from '@/lib/stores/useItineraryStore';
 import ConfirmModal from '@/components/common/ConfirmModal';
@@ -203,13 +203,13 @@ export default function ItineraryList({ itineraries }: Props) {
     const isDraft = status === 'upcoming' && item.status === 'DRAFT';
     const action = status === 'done' ? '일정 다시 보기' : isDraft ? '계획 이어보기' : '일정 보기';
     const duration = nightsLabel(item.startDate, item.endDate);
-    const tags = [...new Set((item.tags ?? []).map(normalizeText))]
+    const tags = [...new Set((item.tags ?? []).map(tripTagLabel))]
       .filter(tag => tag && tag !== duration && tag !== city && !title.includes(tag)
         && !(primary && days?.some(day => day.stops.slice(0, 2).some(stop => stop.name === tag))));
     const notes = [
       (!primary || days?.length === 0) && !title.includes(city) && city,
       !title.includes(duration) && duration,
-      ...tags,
+      ...tags.map(tag => `#${tag}`),
     ].filter(Boolean).slice(0, 2).join(' · ');
 
     return (

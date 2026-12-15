@@ -9,6 +9,7 @@ import PublicHeader from '@/components/common/PublicHeader';
 import ThemeToggle from '@/components/common/ThemeToggle';
 import { ROUTES } from '@/lib/routes';
 import { useAuthStore } from '@/lib/stores';
+import { useItineraryStore } from '@/lib/stores/useItineraryStore';
 import AvatarMenu from './AvatarMenu';
 
 export default function Header({ detail, checking, trigger, open, onOpen }: {
@@ -18,6 +19,7 @@ export default function Header({ detail, checking, trigger, open, onOpen }: {
   open: boolean;
   onOpen: () => void;
 }) {
+  const saving = useItineraryStore(s => s.isEditingSteps || s.isSelectingAlternative);
   const guest = useAuthStore(s => s.user?.guest === true);
   const menu = (
     <nav aria-label="여행 메뉴" className="flex shrink-0 items-center gap-1 sm:gap-3">
@@ -48,7 +50,7 @@ export default function Header({ detail, checking, trigger, open, onOpen }: {
   if (!detail) return <PublicHeader className="shrink-0">{menu}</PublicHeader>;
 
   return (
-    <header className="relative z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-header-border bg-header-bg px-[clamp(12px,3vw,24px)]">
+    <header inert={saving} aria-busy={saving} className="relative z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-header-border bg-header-bg px-[clamp(12px,3vw,24px)]">
       <Link href={ROUTES.trips} aria-label="SHG trip 홈으로 이동"
         className="inline-flex min-h-11 min-w-11 items-center gap-2 text-[15px] font-extrabold tracking-[-0.02em] hover:opacity-80 max-[380px]:gap-1 max-[380px]:text-sm">
         <Logo />

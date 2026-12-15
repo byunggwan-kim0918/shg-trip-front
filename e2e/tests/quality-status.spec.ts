@@ -759,3 +759,70 @@ test.describe('quality status', () => {
     await expect(page).toHaveURL(/\/app\/trips\/new/);
   });
 });
+
+test('부산 참고 두 건을 함께 접고 펼치며 전체 표시는 한 번만 쓴다', async ({ page }) => {
+  const cafe = "요청하신 활동 '카페 가기'의 방문 조건을 충족하지 못했어요";
+  const dinner = "장소 정보를 확인하지 못해 '저녁 먹기'를 일정에 넣지 못했어요";
+  await mockApis(page, { detail: itinerary([cafe, dinner, '여행 전체 · ' + cafe + '.', '2일차 예약을 확인해 주세요.'], PORK) });
+  await page.goto('/app/trips/' + ID);
+  const toggle = page.getByRole('button', { name: '참고 2개' });
+  const notes = page.getByRole('complementary', { name: '일정 참고 사항' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByText(cafe)).toBeHidden();
+  await toggle.click();
+  await expect(notes.getByText('전체', { exact: true })).toHaveCount(1);
+  await expect(page.getByText(cafe)).toBeVisible();
+  await expect(page.getByText(dinner)).toBeVisible();
+  await toggle.click();
+  await expect(page.getByText(cafe)).toBeHidden();
+  await expect(page.getByText(dinner)).toBeHidden();
+  await toggle.click();
+  await page.getByRole('tab', { name: /2일차/ }).click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByText('예약을 확인해 주세요')).toBeVisible();
+});
+
+test('진행 중인 대화 충돌에서 일정에 머물거나 기존 대화를 이어간다', async ({ page }) => {
+  await mockApis(page);
+  await mockReviewChat(page);
+  await mockQuota(page, 0);
+  await page.route('**/api/proxy/trip-chats/from-itinerary/*', route => route.fulfill({
+    status: 409, json: { success: false, error: { code: 'PLANNING_009', message: '진행 중인 다른 상담을 먼저 마쳐 주세요.' } },
+  }));
+  await page.goto('/app/trips/' + ID);
+  const start = async () => {
+    await page.getByRole('button', { name: '일정 더보기' }).click();
+    await page.getByRole('button', { name: '대화로 새 일정 만들기' }).click();
+  };
+  await start();
+  await page.getByRole('button', { name: '일정에 머물기' }).click();
+  await start();
+  await page.getByRole('button', { name: '대화 이어가기' }).click();
+  await expect(page.getByRole('button', { name: '일정 만들기', exact: true })).toBeVisible();
+});
+
+test('생성 간격 제한이 풀리면 새로고침 없이 다시 확인한다', async ({ page }) => {
+  await mockApis(page);
+  await mockReviewChat(page);
+  let calls = 0;
+  await page.route('**/api/proxy/itineraries/generation-quota', route => route.fulfill(ok({
+    guest: false, used: 0, remaining: null, limit: null, blockedUntil: null,
+    nextAllowedAt: ++calls === 1 ? new Date(Date.now() + 1800).toISOString() : null,
+  })));
+  await page.goto('/app/trips/new');
+  const create = page.getByRole('button', { name: '일정 만들기', exact: true });
+  await expect(page.getByText(/부터 다시 만들 수 있어요/).first()).toBeVisible();
+  await expect(create).toBeDisabled();
+  await expect(create).toBeEnabled();
+  expect(calls).toBe(2);
+});
+
+test('종일 운영시간의 확인 여부를 구분한다', async ({ page }) => {
+  const detail = itinerary([], PORK);
+  const steps = detail.steps as Json[];
+  for (const i of [0, 1]) steps[i].place = { ...steps[i].place as Json, openingHours: '00:00~24:00', hoursConfirmed: i === 1 };
+  await mockApis(page, { detail });
+  await page.goto('/app/trips/' + ID);
+  await expect(page.getByText('00:00~24:00 (확인 필요)')).toBeVisible();
+  await expect(page.getByText('24시간 운영')).toBeVisible();
+});

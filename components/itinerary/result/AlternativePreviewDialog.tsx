@@ -7,7 +7,7 @@ import { useModalA11y } from '@/lib/hooks/useModalA11y';
 import { previewAlternative, StepEditError } from '@/lib/data/itineraryService';
 import type { AlternativeOption, AlternativePreview, ItineraryStep, PreviewLeg } from '@/lib/types/itinerary';
 import { formatDuration } from '@/lib/utils/format';
-import { formatOpeningHours } from '@/lib/utils/openingHours';
+import { openingHoursLabel } from '@/lib/utils/openingHours';
 import { resolveParticles } from '@/lib/utils/text';
 import { placeDescription } from '@/lib/utils/placeDescription';
 import { displayName } from '@/lib/utils/placeName';
@@ -219,6 +219,10 @@ export default function AlternativePreviewDialog({
                 {to}
                 {alternative.place.address && <p className="mt-1 text-[13px] font-normal text-muted">{alternative.place.address}</p>}
               </dd>
+              <dt className="text-muted">운영</dt>
+              <dd className="text-[13px] leading-relaxed text-text-2">
+                {openingHoursLabel(alternative.place) ?? '운영시간 정보 없음'}
+              </dd>
             </dl>
             {alternative.notes && <p className="mt-1 text-xs text-muted-2">{alternative.notes}</p>}
             {description && (
@@ -284,9 +288,6 @@ export default function AlternativePreviewDialog({
                         <span className="min-w-0">{w}</span>
                       </li>
                     ))}
-                    {outsideHours && alternative.place.openingHours && (
-                      <li className="pl-[18px] text-muted">영업시간 · {formatOpeningHours(alternative.place.openingHours)}</li>
-                    )}
                   </ul>
                 )}
 
