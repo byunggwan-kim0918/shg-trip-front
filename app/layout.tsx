@@ -12,7 +12,7 @@ const geistMono = Geist_Mono({
 });
 
 const shareTitle = "SHG trip | 여행 일정 만들기";
-const description = "가고 싶은 곳을 한 문장으로 적으면 날짜별 동선과 이동 시간, 예상 비용을 정리해 드려요.";
+const description = "AI와 대화하며 완성하는 맞춤 여행 플래너. 여행지와 취향을 이야기하면 날짜별 일정과 동선, 이동 시간, 예상 비용을 정리해 드려요.";
 
 export const metadata: Metadata = {
   // 없으면 og:image가 빌드 환경 기준 http://localhost:3000으로 나간다.
