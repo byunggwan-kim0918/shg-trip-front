@@ -38,6 +38,17 @@ import QualityNotices from './QualityNotices';
 import AlternativePreviewDialog from './AlternativePreviewDialog';
 
 const FREE_TIME_THRESHOLD_MIN = 90;
+function FreeTime({ step, next }: { step: ItineraryStep; next?: ItineraryStep }) {
+  const gap = next ? freeGapMinutes(step, next) : 0;
+  if (gap < FREE_TIME_THRESHOLD_MIN) return null;
+  return (
+    <div className="my-2 flex items-center gap-2 rounded-[10px] border border-dashed border-card-border px-3 py-2 text-xs text-muted">
+      <Coffee size={13} aria-hidden="true" />
+      <span>다음 일정까지 여유 시간 약 {formatGap(gap)}</span>
+    </div>
+  );
+}
+
 const SHORT_DAY_MAX_STOPS = 3;
 const TAB_FADE = 'linear-gradient(to right, #000 calc(100% - 40px), transparent)';
 
@@ -442,11 +453,12 @@ export default function TimelinePanel({
                       ? dayGroups.map((g) => g.dayNumber).filter((d) => d !== currentGroup.dayNumber) : []}
                     onMove={(toDay) => moveStepAction(itinerary.id, step.id, toDay)}
                   />
+                  <FreeTime step={step} next={currentGroup.steps[index + 1]} />
                 </div>
               ))}
             </SortableContext>
             <AddPlacePanel
-              key={currentGroup.dayNumber}
+              key={`${itinerary.id}-${currentGroup.dayNumber}`}
               dayNumber={currentGroup.dayNumber}
               steps={currentGroup.steps}
               placeIds={itinerary.steps.flatMap((s) => (s.place ? [s.place.id] : []))}
@@ -459,7 +471,6 @@ export default function TimelinePanel({
           {currentGroup.steps.map((step, idx) => {
             const isLast = idx === currentGroup.steps.length - 1;
             const next = isLast ? null : currentGroup.steps[idx + 1];
-            const gap = next ? freeGapMinutes(step, next) : 0;
             return (
               <div key={step.id}>
                 {idx === 0 && step.transportationMode && (
@@ -507,13 +518,7 @@ export default function TimelinePanel({
 
                   {next && (
                     <>
-                      {/* surface-2는 card-bg와 거의 같아 채우면 자유시간이 스톱처럼 보이므로 점선 테두리만 둔다. */}
-                      {gap >= FREE_TIME_THRESHOLD_MIN && (
-                        <div className="my-2 flex items-center gap-2 rounded-[10px] border border-dashed border-card-border px-3 py-2 text-xs text-muted">
-                          <Coffee size={13} aria-hidden="true" />
-                          <span>다음 일정까지 여유 시간 약 {formatGap(gap)}</span>
-                        </div>
-                      )}
+                      <FreeTime step={step} next={next} />
                       {next.transportationMode && (
                         <TransitInfo
                           onRail={!!detailView}

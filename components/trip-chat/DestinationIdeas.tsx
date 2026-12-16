@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import { ArrowUpLeft, Check } from 'lucide-react';
 import { destinationIdeas } from './travelIdeas';
+import { thumbnail } from './chatPhotos.mjs';
 import styles from './tripChat.module.css';
 
 interface Props {
@@ -27,7 +28,7 @@ export default function DestinationIdeas({ disabled, value, onPick }: Props) {
             className={styles.destination}
           >
             <span className={styles.photo}>
-              <Image src={photo} alt="" fill unoptimized />
+              <Image src={thumbnail(photo)} alt="" fill unoptimized loading="eager" />
               <span id={`idea-${city}`}>{text}</span>
             </span>
             <span className={styles.caption}>

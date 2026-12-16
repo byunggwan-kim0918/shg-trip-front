@@ -9,7 +9,7 @@ export default function SharedNotFound() {
         <EmptyState
           icon={LinkIcon}
           title="링크가 만료됐거나 잘못됐어요"
-          description="공유 링크가 유효하지 않거나 만료되었습니다."
+          description="여행을 공유한 분에게 새 링크를 요청해 주세요."
         />
         <div className="mt-2 text-center">
           <Link href="/" className="inline-flex min-h-11 items-center px-3 text-[13px] font-semibold text-accent-weak-fg hover:underline">

@@ -3,6 +3,7 @@
 import { Fragment, useState, useRef, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowUpRight, CalendarDays, CircleCheck, Globe2, Navigation, Plus, MoreHorizontal, Search, Trash2, X } from 'lucide-react';
+import { scheduleMap, warmTrip } from '@/components/itinerary/result/warmMap';
 import { destinationKey } from '@/components/trip-chat/travelIdeas';
 import { proxyImageUrl } from '@/lib/utils/imageUrl';
 import { normalizeText } from '@/lib/utils/text';
@@ -95,6 +96,11 @@ export default function ItineraryList({ itineraries }: Props) {
   }, [menu]);
 
   const loaded = useMemo(() => [...itineraries, ...itineraryPagination.older], [itineraries, itineraryPagination.older]);
+  const hasTrips = loaded.length > 0;
+  useEffect(() => {
+    if (hasTrips) return scheduleMap();
+  }, [hasTrips]);
+
   const covers = useMemo(() => {
     const byCity = new Map<string, ItinerarySummary[]>();
     for (const trip of loaded) {
@@ -214,7 +220,7 @@ export default function ItineraryList({ itineraries }: Props) {
 
     return (
       <article key={item.id} className={styles.trip}>
-        <button type="button" onClick={() => router.push(ROUTES.trip(item.id))}
+        <button type="button" onPointerEnter={warmTrip} onFocus={warmTrip} onPointerDown={warmTrip} onClick={() => router.push(ROUTES.trip(item.id))}
           aria-label={`${title} · ${period} · ${action}`}
           className={styles.openTrip} />
         <div className={styles.cover}>
@@ -284,7 +290,8 @@ export default function ItineraryList({ itineraries }: Props) {
           {index === 0 && featured && (
             <TripDayLinks key={featured.id} id={featured.id} days={days}
               city={normalizeText(featured.destination)} startDate={featured.startDate}
-              today={1 - daysUntil(featured.startDate, now)} />
+              title={normalizeText(featured.title) || normalizeText(featured.destination)}
+              today={dateStatus(featured, now) === 'ongoing' ? 1 - daysUntil(featured.startDate, now) : 0} />
           )}
         </Fragment>
       ))}

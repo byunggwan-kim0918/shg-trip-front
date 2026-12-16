@@ -113,7 +113,7 @@ const AnswerComposer = forwardRef<AnswerComposerHandle, Props>(function AnswerCo
           type="submit"
           disabled={!canSend}
           aria-label={sendLabel}
-          className={isNote ? styles.addNote : 'grid size-11 shrink-0 place-items-center rounded-full bg-accent text-accent-fg transition-colors enabled:hover:bg-accent-hover enabled:active:scale-95 disabled:cursor-default disabled:bg-accent-soft disabled:text-accent'}
+          className={isNote ? styles.addNote : 'grid size-11 shrink-0 place-items-center rounded-full bg-accent text-accent-fg transition-colors enabled:hover:bg-accent-hover enabled:active:scale-95 disabled:cursor-default disabled:bg-surface-3 disabled:text-muted-2 disabled:ring-1 disabled:ring-inset disabled:ring-card-border'}
         >
           {isNote ? sendLabel : <ArrowUp size={22} aria-hidden="true" />}
         </button>

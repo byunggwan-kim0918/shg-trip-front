@@ -5,6 +5,7 @@ import {
   TripChatError, answerTripChat, archiveTripChat, cancelTripChatEdit, confirmTripChat, editTripChat,
   fetchCurrentTripChat, startTripChat,
 } from '@/lib/data/tripChatService';
+import { failureReason, takeFailure } from '@/lib/tripChat/recovery';
 import { initialTripChatState, tripChatReducer, type OutgoingAnswer } from '@/lib/tripChat/reducer';
 import { NEW_TRIP_SENTENCE_KEY } from '@/lib/constants/newTrip';
 import type { TripChat, TripChatAnswerKind, TripChatSlot } from '@/lib/types/tripChat';
@@ -60,6 +61,7 @@ export function useTripChat() {
     stateRef.current = state;
   }, [state]);
   const started = useRef(false);
+  const [recovery, setRecovery] = useState<{ id: string; version: number; message: string } | null>(null);
   const [resumed, setResumed] = useState(false);
 
   const refresh = useCallback(async (): Promise<TripChat | null> => {
@@ -98,9 +100,12 @@ export function useTripChat() {
     void (async () => {
       try {
         const sentence = readSession(NEW_TRIP_SENTENCE_KEY)?.trim().slice(0, MAX_ANSWER_LENGTH) || null;
+        const failure = takeFailure();
         let chat = sentence ? null : await fetchCurrentTripChat();
+        const message = !sentence && failure ? failureReason(failure, chat) : null;
         const requestId = startRequestFor(sentence);
         if (!chat) chat = await startTripChat(requestId);
+        if (message) setRecovery({ id: chat.id, version: chat.version, message });
         dispatch({ type: 'loaded', chat });
         setResumed(!sentence && chat.history.length > 0);
         if (sentence && chat.status === 'ASKING' && chat.question && chat.history.length === 0) {
@@ -189,5 +194,7 @@ export function useTripChat() {
 
   const confirm = useCallback(() => mutate((chat) => confirmTripChat(chat.id, chat.version)), [mutate]);
 
-  return { state, resumed, send, goBack, edit, restart, confirm };
+  const failure = recovery && recovery.id === state.chat?.id && recovery.version === state.chat.version
+    ? recovery.message : null;
+  return { state, failure, resumed, send, goBack, edit, restart, confirm };
 }

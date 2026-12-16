@@ -87,6 +87,90 @@ async function openTripsDrawer(page: Page) {
   await expect(page.getByRole('dialog', { name: '내 여행' })).toBeVisible();
 }
 
+test('여행 목록에서 지도 엔진을 준비해도 여행지 타일은 요청하지 않는다', async ({ page }) => {
+  await page.clock.install();
+  await mockTrips(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const requests: string[] = [];
+  await page.route('https://tiles.openfreemap.org/**', route => {
+    const url = new URL(route.request().url());
+    requests.push(url.pathname);
+    return route.fulfill({ json: { sprite: url.origin + '/sprites/test/icons' } });
+  });
+  const worker = page.waitForEvent('worker', { predicate: w => w.url().endsWith('/maplibre-gl-worker.mjs') });
+  await page.goto(ROUTES.trips);
+  const firstCard = page.getByRole('article').first().getByRole('button').first();
+  await firstCard.waitFor();
+  // 유휴 준비 예약이 61초 점프 시점에 실행돼 워커 수명을 다시 연장하지 않게 한다.
+  await page.clock.runFor(1500);
+  await firstCard.hover();
+  await worker;
+  for (const card of await page.getByRole('article').all()) {
+    await card.getByRole('button').first().focus();
+  }
+  await expect.poll(() => requests.length).toBe(5);
+  expect(requests.sort()).toEqual([
+    '/fonts/Noto%20Sans%20Regular/0-255.pbf', '/planet', '/sprites/test/icons.json',
+    '/sprites/test/icons.png', '/styles/positron',
+  ]);
+  await expect(page.locator('.leaflet-container, canvas')).toHaveCount(0);
+  await page.clock.fastForward(61_000);
+  await expect.poll(() => page.workers().filter(w => w.url().endsWith('/maplibre-gl-worker.mjs')).length).toBe(0);
+});
+
+test('데이터 절약 모드에서는 목록과 카드 초점에서 지도 자료를 받지 않는다', async ({ page }) => {
+  await page.clock.install();
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+  await mockTrips(page);
+  const requests: string[] = [];
+  await page.route('https://tiles.openfreemap.org/**', route => {
+    requests.push(route.request().url());
+    return route.abort();
+  });
+  await page.goto(ROUTES.trips);
+  await page.getByRole('article').first().getByRole('button').first().focus();
+  await page.clock.fastForward(5000);
+  await expect(page.getByRole('searchbox')).toBeVisible();
+  expect(requests).toEqual([]);
+  expect(page.workers().filter(w => w.url().endsWith('/maplibre-gl-worker.mjs'))).toHaveLength(0);
+});
+
+test('기본 표지 축소본이 실패하면 원본으로 복구한다', async ({ page }) => {
+  await mockTrips(page, { items: [{ ...trips[0], destination: '교토' }] });
+  let attempted = false;
+  await page.route('**/landing/small/shg-demo-kyoto.webp', route => {
+    attempted = true;
+    return route.abort();
+  });
+  await page.goto(ROUTES.trips);
+  const image = page.getByRole('article').first().locator('img');
+  await expect(image).toHaveJSProperty('src', new URL('/landing/shg-demo-kyoto.jpg', page.url()).href);
+  await expect.poll(() => image.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  expect(attempted).toBe(true);
+});
+
+test('대표 여행의 상세 조회가 늦거나 실패해도 날짜와 일정 바로가기가 남는다', async ({ page }) => {
+  await mockTrips(page, { items: [trips[0]] });
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/proxy/itineraries/9101', async route => {
+    await pending;
+    await route.fulfill({ status: 503, json: { success: false } });
+  });
+  await page.goto(ROUTES.trips);
+  const preview = page.getByRole('navigation', { name: '날짜별 일정' });
+  const link = preview.getByRole('link');
+  try {
+    await expect(link).toHaveAttribute('href', ROUTES.tripDay(9101, 1));
+    await expect(preview).toContainText(trips[0].destination);
+    await expect(preview.locator('[aria-busy=true]')).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(preview.locator('[aria-busy=false]')).toBeVisible();
+  await expect(link).toBeVisible();
+});
+
 test('내 여행에서 사진을 불러오지 못해도 제목과 메뉴가 남고 키보드로 이동할 수 있다', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   const item = { ...trips[0], coverImage: 'https://example.invalid/unavailable.jpg', coverImageCredit: '테스트 출처' };

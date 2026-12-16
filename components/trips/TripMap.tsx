@@ -61,15 +61,19 @@ export default function TripMap({ days, country }: { days: CuratedDay[]; country
           <button
             key={d ?? 'all'}
             type="button"
+            aria-pressed={day === d}
             onClick={() => {
               setDay(d);
               setSelected(null);
             }}
-            className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+            className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition-colors ${
               day === d ? (d == null ? 'bg-accent text-accent-fg' : 'text-white') : 'bg-surface-3 text-muted hover:text-foreground'
             }`}
             style={day === d && d != null ? { background: getDayColor(d).bg } : undefined}
           >
+            {day == null && d != null && (
+              <span aria-hidden className="size-2 rounded-full ring-1 ring-card-border" style={{ background: getDayColor(d).bg }} />
+            )}
             {d == null ? '전체' : `${d}일차`}
           </button>
         ))}

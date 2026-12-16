@@ -136,13 +136,13 @@ export default async function RegionPage({ params }: { params: Params }) {
                 </li>
               ))}
             </ul>
-            <a href="#create-trip" className="mt-4 inline-flex text-sm font-bold text-accent-weak-fg underline underline-offset-4">내 취향에 맞는 {info.name} 일정 만들기</a>
+            <a href="#create-trip" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-accent-soft px-4 text-sm font-bold text-accent-weak-fg hover:underline hover:underline-offset-4">내 취향에 맞는 {info.name} 일정 만들기</a>
           </section>
         )}
 
         <section className="mt-10">
           <h2 className="text-[20px] font-extrabold tracking-[-0.02em] text-foreground">기간·테마별 코스</h2>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className={`mt-4 grid gap-3 sm:grid-cols-2 ${trips.length === 4 ? '' : 'lg:grid-cols-3'}`}>
             {trips.map((t) => {
               const { totalKm, stopCount, hasUnknownLeg, needsReview } = tripStats(t);
               return (

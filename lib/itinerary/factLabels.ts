@@ -37,7 +37,7 @@ export function placeCostLabel(
     if (admission) return { text: `1인 ${won(admission.won)}`, tone: 'confirmed', hint: '공식 출처에서 확인한 금액이에요.' };
   }
   if (cost == null || cost <= 0) return null;
-  return { text: `약 ${won(cost)}`, tone: 'estimated', hint: '일행 합계 추정이에요. 메뉴 가격·참고 출처·기본값으로 계산했어요.' };
+  return { text: `약 ${won(cost)}`, tone: 'estimated', hint: '일행 전체의 예상 비용이에요. 실제 금액은 달라질 수 있어요.' };
 }
 
 export function lastEntryLabel(facts: PlaceFacts | null | undefined): FactLabel | null {

@@ -110,6 +110,7 @@ export default function QuestionCard({ opening, question, failed, disabled, onSe
           <DepartureScene />
           <h1 id="question-title" className={styles.title}><span ref={(node) => settlePhoto('invitation', node)}>{question.title}</span></h1>
           <div className={styles.firstInput}>{composer}</div>
+          <p className="mt-3 text-center text-[13px] text-muted">현재 1박 이상 여행을 지원해요.</p>
         </section>
         <section className={styles.ideas} aria-label="여행지별 입력 예시">
           <div ref={photosRef}>
@@ -126,6 +127,9 @@ export default function QuestionCard({ opening, question, failed, disabled, onSe
     <SpeakerCard labelledBy="question-title">
       {question.lead && <p className="mb-2 text-[15px] leading-relaxed text-muted">{question.lead}</p>}
       <h1 id="question-title" className={styles.prompt}>{question.title}</h1>
+      {question.slot === 'MOOD' && question.kind === 'EDIT' && (
+        <p className="mt-2 text-sm text-muted">기존 취향을 새 답변으로 바꿔요. 유지할 내용도 함께 적어 주세요.</p>
+      )}
       {question.description && <p className="mt-2 text-[15px] leading-relaxed text-muted">{question.description}</p>}
       <div className="mt-6">{composer}</div>
     </SpeakerCard>

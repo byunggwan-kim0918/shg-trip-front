@@ -27,18 +27,18 @@ function separatePin(origin: L.Point, used: L.Point[], blocked: Box[], width: nu
   return origin;
 }
 
-export default function RouteLabels({ steps, selected, inspecting, markers }: {
+export default function RouteLabels({ steps, selected, inspecting, markers, showNames }: {
   markers: RefObject<Map<number, L.Marker>>;
-  steps: ItineraryStep[]; selected: number | null; inspecting: boolean;
+  steps: ItineraryStep[]; selected: number | null; inspecting: boolean; showNames: boolean;
 }) {
   const map = useMap();
   useEffect(() => {
     const layer = L.DomUtil.create('div', '', map.getPanes().tooltipPane);
     layer.setAttribute('aria-hidden', 'true');
     layer.style.pointerEvents = 'none';
-    const labels = steps.flatMap(({ id, place }) => {
+    const labels = steps.flatMap(({ id, place, dayNumber }) => {
       if (!place) return [];
-      const el = L.DomUtil.create('span', styles.placeLabel + ' leaflet-zoom-animated', layer);
+      const el = L.DomUtil.create('span', styles.placeLabel + ' leaflet-zoom-animated', showNames ? layer : undefined);
       // 핀이 겹쳐 옮긴 경우의 연결선도 모든 번호보다 아래에 그린다.
       const leader = L.DomUtil.create('span', styles.pinLeader + ' leaflet-zoom-animated', map.getPanes().overlayPane);
       el.textContent = displayName(place);
@@ -47,13 +47,13 @@ export default function RouteLabels({ steps, selected, inspecting, markers }: {
       el.onclick = () => markers.current.get(id)?.fire('click');
       el.dataset.selected = String(id === selected);
       return [{
-        id, el, leader, position: L.latLng(place.latitude, place.longitude),
+        id, dayNumber, el, leader, position: L.latLng(place.latitude, place.longitude),
         side: '', offset: L.point(0, 0), pinOffset: L.point(0, 0), width: 0, height: 0,
       }];
     });
 
-    const controls = map.getContainer().closest('[data-trip-workspace]')
-      ?.querySelectorAll<HTMLElement>('[data-trip-info], [data-trip-dock], [data-route-fit], [data-map-detail], .leaflet-control-zoom');
+    const host = map.getContainer().closest('[data-trip-workspace]') ?? map.getContainer();
+    const controls = host.querySelectorAll<HTMLElement>('[data-trip-info], [data-trip-dock], [data-route-fit], [data-map-detail], .leaflet-control-zoom');
     function layout(zoom?: L.ZoomAnimEvent) {
       const size = map.getSize();
       const { x: width, y: height } = size;
@@ -70,7 +70,7 @@ export default function RouteLabels({ steps, selected, inspecting, markers }: {
       const viewport = map.getContainer().getBoundingClientRect();
       // 번호는 펼친 여행 정보의 최대 범위를 항상 비워 둔다. 지명은 지금 보이는 카드만 피한다.
       const reserved: Box[] = [];
-      const used: Box[] = Array.from(controls ?? [], el => {
+      const used: Box[] = Array.from(controls, el => {
         const box = el.getBoundingClientRect();
         const bounds = { x: box.left - viewport.left, y: box.top - viewport.top, width: box.width, height: box.height };
         if (box.width && el.hasAttribute('data-trip-info')) {
@@ -87,6 +87,10 @@ export default function RouteLabels({ steps, selected, inspecting, markers }: {
       for (const item of items) {
         const icon = markers.current.get(item.label.id)?.getElement();
         if (!icon) continue;
+        const name = `${item.label.dayNumber}일차 ${icon.title}`;
+        const pressed = String(item.label.id === selected);
+        if (icon.getAttribute('aria-label') !== name) icon.setAttribute('aria-label', name);
+        if (icon.getAttribute('aria-pressed') !== pressed) icon.setAttribute('aria-pressed', pressed);
         const point = separatePin(item.point, pins, obstacles, width, height);
         const offset = point.subtract(item.point);
         item.label.pinOffset = offset;
@@ -102,6 +106,7 @@ export default function RouteLabels({ steps, selected, inspecting, markers }: {
         pins.push(point);
         used.push({ x: point.x - 18, y: point.y - 18, width: 36, height: 36 });
       }
+      if (!showNames) return;
       items.sort((a, b) => Number(b.label.id === selected) - Number(a.label.id === selected));
       for (const { label, point, anchor } of items) {
         const { el, width: w, height: h } = label;
@@ -144,7 +149,7 @@ export default function RouteLabels({ steps, selected, inspecting, markers }: {
       });
       labels.forEach(({ el, leader, offset, width, height }, i) => {
         if (!leader.hidden) L.DomUtil.setPosition(leader, anchors[i]);
-        if (el.style.visibility === 'hidden') return;
+        if (!showNames || el.style.visibility === 'hidden') return;
         const point = anchors[i].add(offset);
         const box = { x: point.x, y: point.y, width, height };
         if (used.some(other => overlaps(box, other))) {
@@ -157,8 +162,8 @@ export default function RouteLabels({ steps, selected, inspecting, markers }: {
     }
     const refresh = () => layout();
     const observer = new ResizeObserver(refresh);
-    controls?.forEach(el => observer.observe(el));
-    for (const { el } of labels) observer.observe(el);
+    controls.forEach(el => observer.observe(el));
+    if (showNames) for (const { el } of labels) observer.observe(el);
     layout();
     map.on('zoomanim', layout);
     map.on('zoom', followZoom);
@@ -171,6 +176,6 @@ export default function RouteLabels({ steps, selected, inspecting, markers }: {
       for (const { leader } of labels) leader.remove();
       layer.remove();
     };
-  }, [map, steps, selected, inspecting, markers]);
+  }, [map, steps, selected, inspecting, markers, showNames]);
   return null;
 }

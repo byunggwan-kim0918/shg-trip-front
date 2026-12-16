@@ -88,6 +88,8 @@
 .quick { display: none; }
 @media (width < 64rem) {
   .tools { flex-wrap: wrap; }
+  .actions { position: static; }
+  .actions [data-trip-menu] { right: var(--trip-gutter); }
   /* 가로로 돌렸을 때도 모바일 헤더와 날짜 전환을 남길 공간을 확보한다. */
   .mapPane { min-height: 13rem; }
   .workspace:has(.tools[data-view=map]) [data-trip-notes] { display: none; }
@@ -156,7 +158,17 @@
   }
   .fold { min-width: 0; min-height: 36px; padding-inline: 10px; border-radius: 9px; }
   .fold[aria-expanded=true] svg { transform: rotate(180deg); }
-  .dock:has(.actions button[aria-expanded=true]) .identity { visibility: hidden; }
+  .actions { position: static; }
+  .dock { --info-height: clamp(84px, 34dvh, 152px); }
+  /* 펼친 정보와 더보기의 기준점을 고정해 메뉴를 열 때 지도 위 요소가 움직이지 않게 한다. */
+  .dock:has([data-trip-actions]:not(:empty)) .identity { left: auto; right: 220px; }
+  @container (max-width: 590px) {
+    .dock:has([data-trip-actions]:not(:empty)) .identity { right: 0; }
+    .dock:has(.identity[data-open=true]) [data-trip-menu] {
+      margin-top: calc(var(--info-height) + 16px);
+      max-height: calc(100dvh - 156px - var(--info-height));
+    }
+  }
   /* 두 상태에 같은 한도를 둬서 핀이 카드가 펼쳐질 자리까지 피하게 한다. */
   .identity {
     --info-width: min(365px, 100cqw);
@@ -164,7 +176,7 @@
     top: calc(100% + 8px);
     left: min(0px, 100% - var(--info-width));
     width: var(--info-width);
-    max-height: min(152px, 34dvh, 55dvh - 76px);
+    max-height: var(--info-height);
   }
   .identity[data-open=true] {
     padding: 16px 14px 10px 18px;

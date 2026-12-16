@@ -1,18 +1,17 @@
 'use client';
 
 import { useMemo } from 'react';
-import dynamic from 'next/dynamic';
+import { clientMap } from '@/components/common/mapResources';
+import { loadMapPanel } from './warmMap';
 import { MapPin } from 'lucide-react';
 import { MapPlaceholder } from './ItinerarySkeleton';
 import type { ItineraryStep } from '@/lib/types/itinerary';
 import { useAppStore } from '@/lib/stores';
 
-const MapPanelInner = dynamic(() => import('./MapPanelInner'), {
-  ssr: false,
-  loading: MapPlaceholder,
-});
+const MapPanelInner = clientMap(loadMapPanel, MapPlaceholder);
 
 interface MapPanelProps {
+  showBackground?: boolean;
   steps: ItineraryStep[];
   selectedDay?: number;
   itineraryId?: number;
@@ -22,7 +21,7 @@ interface MapPanelProps {
   onShowAlternatives?: (stepId: number) => void;
 }
 
-export default function MapPanel({ steps, selectedDay, itineraryId, selectedStepId, onMarkerClick, readOnly, onShowAlternatives }: MapPanelProps) {
+export default function MapPanel({ showBackground = true, steps, selectedDay, itineraryId, selectedStepId, onMarkerClick, readOnly, onShowAlternatives }: MapPanelProps) {
   /* MutationObserver 콜백은 테마 전환 스냅샷 뒤에 와서 지도만 늦게 바뀐다.
    * store 값은 apply()가 classList 토글과 같은 flushSync 안에서 커밋하므로 같은 스냅샷에 들어간다. */
   const isDark = useAppStore((s) => s.theme === 'dark');
@@ -53,6 +52,7 @@ export default function MapPanel({ steps, selectedDay, itineraryId, selectedStep
       <MapPanelInner
         steps={filteredSteps}
         daySteps={daySteps}
+        showBackground={showBackground}
         selectedStepId={selectedStepId}
         onMarkerClick={onMarkerClick}
         isDark={isDark}
