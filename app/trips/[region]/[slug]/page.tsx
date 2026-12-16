@@ -170,7 +170,7 @@ export default async function TripPage({ params }: { params: Params }) {
             { icon: Car, label: '이동 수단', value: TRANSPORT_LABEL[trip.transport] },
             hasUnknownLeg || needsReview
               ? { icon: Route, label: '방문', value: `${stopCount}곳` }
-              : { icon: Route, label: '총 이동', value: `${totalKm}km · ${stopCount}곳` },
+              : { icon: Route, label: '총 이동', value: `${stopCount}곳 · ${totalKm}km` },
             { icon: Wallet, label: verification || hasUnknownLeg || needsReview ? `표시된 장소 비용 (${trip.partySize}인)` : `예상 비용 (${trip.partySize}인)`, value: price(totalCost) },
           ].map(({ icon: Icon, label, value }) => (
             <div key={label} className="bg-card-bg px-4 py-3.5">
@@ -183,7 +183,7 @@ export default async function TripPage({ params }: { params: Params }) {
         </dl>
         {verification && (
           <p className="mt-3 text-sm leading-relaxed text-muted">
-            {verification.budgetNote}{' '}<a href="#course-sources" className="underline underline-offset-4">검수 출처</a>
+            {verification.budgetNote}{' '}<a href="#course-sources" className="underline underline-offset-4">정보 출처와 확인일</a>
           </p>
         )}
 
@@ -245,8 +245,8 @@ export default async function TripPage({ params }: { params: Params }) {
                           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                             <time className="shrink-0 text-[13px] font-extrabold tabular-nums text-accent-weak-fg">{times[i].start}</time>
                             <Icon size={14} className="shrink-0 translate-y-[2px] text-muted" aria-hidden="true" />
-                            <h3 className="min-w-0 flex-1 basis-24 text-[15px] font-bold text-foreground">{displayName(s)}</h3>
-                            <span className="ml-auto shrink-0 text-xs font-semibold text-muted-2">{s.kind}</span>
+                            <h3 className="min-w-0 text-[15px] font-bold text-foreground">{displayName(s)}</h3>
+                            <span className="shrink-0 text-xs font-semibold text-muted-2">{s.kind}</span>
                           </div>
                           {originalName(s) && <p className="mt-1 text-sm text-muted">{originalName(s)}</p>}
                           <p className="mt-1 max-w-[560px] text-[13px] leading-[1.55] text-text-2">{s.note}</p>

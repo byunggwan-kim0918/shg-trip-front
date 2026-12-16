@@ -93,22 +93,24 @@ const ROWS = [
   { slot: 'ANCHORS', label: '정해둔 것', value: '아직 미정', notes: [], filled: true },
 ];
 
+const reviewId = '7b1c7c1e-0000-4000-8000-000000000001';
+
 async function mockReviewChat(page: Page) {
   await page.route('**/api/proxy/trip-chats**', (route: Route) => route.fulfill(ok({
-    id: '7b1c7c1e-0000-4000-8000-000000000001', version: 1, status: 'REVIEW', question: null, lastExchange: null,
+    id: reviewId, version: 1, status: 'REVIEW', question: null, lastExchange: null,
     history: [], summary: { rows: ROWS, fixes: [], ready: true }, back: null, pending: null, jobId: null, days: null,
   })));
 }
 
 /** 생성 화면이 막 시작한 작업에 붙자마자 서버가 관문 거부를 보낸 상황. */
-async function openRejectedGeneration(page: Page, conditional = false) {
-  await page.addInitScript(() => {
-    sessionStorage.setItem('shg.newTripJob', JSON.stringify({ jobId: 'job-rejected', days: 2, chatId: null }));
-  });
+async function openRejectedGeneration(page: Page, conditional = false, chatId: string | null = null, errorCode = 'PLANNING_011') {
+  await page.addInitScript(({ id, notes }) => {
+    sessionStorage.setItem('shg.newTripJob', JSON.stringify({ jobId: 'job-rejected', days: 2, chatId: id, notes }));
+  }, { id: chatId, notes: chatId ? ROWS : [] });
   await page.route('**/api/proxy/itineraries/generate/job-rejected/stream', (route: Route) => route.fulfill({
     status: 200, contentType: 'text/event-stream',
     body: `event: error\ndata: ${JSON.stringify({
-      errorCode: 'PLANNING_011',
+      errorCode,
       status: 'error',
       message: '마지막 날 출발 시각까지 공항·역에 닿는 일정을 만들 수 없어 저장하지 않았어요. 출발 시간을 확인한 뒤 다시 만들어 주세요. 생성 횟수는 차감되지 않았어요.',
       conditionalConnections: conditional ? [{
@@ -120,6 +122,37 @@ async function openRejectedGeneration(page: Page, conditional = false) {
   await page.goto('/app/trips/generating');
   await expect(page.getByText(/출발 시간을 확인한 뒤 다시 만들어 주세요/)).toBeVisible();
 }
+
+for (const code of ['COMMON_001', 'PLANNING_011']) {
+  test(`${code} 실패 이유는 같은 메모에서 한 번만 보여준다`, async ({ page }) => {
+    await mockApis(page);
+    await mockReviewChat(page);
+    await mockQuota(page, 0);
+    await openRejectedGeneration(page, false, reviewId, code);
+    await page.getByText('요청한 여행 조건').click();
+    await expect(page.getByRole('region', { name: '여행 메모' })).toContainText('부산');
+    await expect(page.getByText(code, { exact: true })).toBeHidden();
+    await page.getByText('오류 상세').click();
+    await expect(page.getByText(code, { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: '조건 수정' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: '이전 생성 결과' })).toContainText('출발 시각');
+    await expect(page.getByRole('heading', { name: '부산 여행 메모' })).toBeVisible();
+    await expect(page).toHaveURL(/\/app\/trips\/new$/);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: '부산 여행 메모' })).toBeVisible();
+    await expect(page.getByText('이전 생성 결과')).toHaveCount(0);
+  });
+}
+
+test('실패한 상담과 다른 여행에는 이전 요청과 오류가 노출되지 않는다', async ({ page }) => {
+  await mockApis(page);
+  await mockReviewChat(page);
+  await mockQuota(page, 0);
+  await openRejectedGeneration(page, false, 'another-chat');
+  await page.getByRole('button', { name: '조건 수정' }).click();
+  await expect(page.getByRole('heading', { name: '부산 여행 메모' })).toBeVisible();
+  await expect(page.getByText(/이전 생성 결과|출발 시각까지/)).toHaveCount(0);
+});
 
 async function startGeneration(page: Page, rows = ROWS) {
   await mockApis(page);
@@ -273,7 +306,7 @@ test.describe('quality status', () => {
     expect(infoBounds!.y).toBeGreaterThan(actionsBounds!.y + actionsBounds!.height);
     expect(actionsBounds!.y).toBeGreaterThanOrEqual(mapBounds!.y);
     expect(actionsBounds!.x + actionsBounds!.width).toBeLessThanOrEqual(mapBounds!.x + mapBounds!.width);
-    const fit = await map.getByRole('button', { name: '전체 경로' }).boundingBox();
+    const fit = await map.getByRole('button', { name: /^\d+일차 경로$/ }).boundingBox();
     const zoom = await map.locator('.leaflet-control-zoom').boundingBox();
     expect(fit!.x + fit!.width).toBeCloseTo(zoom!.x, 0);
     expect(fit!.y).toBeCloseTo(zoom!.y, 0);
@@ -339,7 +372,7 @@ test.describe('quality status', () => {
     await pins.last().click();
     await expect(page.getByRole('button', { name: '해운대 밀면', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('region', { name: '지도에서 선택한 장소' })).toBeVisible();
-    await page.getByRole('button', { name: '전체 경로' }).click();
+    await page.getByRole('button', { name: /^\d+일차 경로$/ }).click();
     await expect(page.getByRole('region', { name: '지도에서 선택한 장소' })).toHaveCount(0);
     await expect(pins).toHaveText(['1', '3']);
   });
@@ -460,7 +493,9 @@ test.describe('quality status', () => {
     await page.getByRole('button', { name: '여행 상세 정보' }).click();
     const details = page.getByRole('dialog', { name: '여행 상세 정보' });
     await expect(details.getByText(/곤돌라 왕복 성인 2명 기준 약 30,240원.*3,600 JPY/)).toBeVisible();
+    await expect(details.getByText(/배 왕복/)).toHaveCount(0);
     await page.keyboard.press('Escape');
+    await expect(details).toBeHidden();
     await expect(page.getByText(/배 왕복/)).toHaveCount(0);
     // 금액을 모르는 항목이 있는 합계는 "이상"이고 상태 설명을 붙이지 않는다.
     await expect(page.getByText('70,240원 이상')).toBeVisible();
@@ -515,6 +550,17 @@ test.describe('quality status', () => {
     );
     await expect(page.getByRole('tabpanel')).toContainText('점심 식사 · 1시간');
     await expect(page.getByRole('tabpanel')).toContainText('생갈비와 감자 사리');
+  });
+
+  test('오전으로 옮긴 식당은 배정 시각을 표시하고 아침 식사로 단정하지 않는다', async ({ page }) => {
+    await mockApis(page, { detail: { ...itinerary([], PORK), steps: [
+      { ...step(1, 1, 1, '09:30', '10:40', PORK), notes: null, placeNote: '국밥' },
+    ] } });
+    await page.goto('/app/trips/' + ID);
+    const panel = page.getByRole('tabpanel');
+    await expect(panel).toContainText('09:30');
+    await expect(panel).toContainText('식사 · 1시간 10분');
+    await expect(panel).not.toContainText(/아침 식사|점심 식사|저녁 식사/);
   });
 
   test('간식 방문과 식사 메뉴가 있는 장소를 구분해 표시한다', async ({ page }) => {
@@ -780,6 +826,29 @@ test('부산 참고 두 건을 함께 접고 펼치며 전체 표시는 한 번�
   await page.getByRole('tab', { name: /2일차/ }).click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByText('예약을 확인해 주세요')).toBeVisible();
+});
+
+test('빈 상담과 충돌하면 자동 복사·삭제 없이 안내하고 현재 일정에 남을 수 있다', async ({ page }) => {
+  await mockApis(page);
+  await mockQuota(page, 0);
+  const methods: string[] = [];
+  await page.route('**/api/proxy/trip-chats/**', route => {
+    methods.push(route.request().method());
+    if (route.request().url().includes('/from-itinerary/')) {
+      return route.fulfill({ status: 409, json: { success: false, error: { code: 'PLANNING_009', message: '상담 충돌' } } });
+    }
+    return route.fulfill(ok({
+      id: reviewId, status: 'ASKING', question: { slot: 'CITY', kind: 'BASE' },
+      history: [], summary: { rows: [], fixes: [], ready: false }, pending: null, lastExchange: null, back: null,
+    }));
+  });
+  await page.goto('/app/trips/' + ID);
+  await page.getByRole('button', { name: '일정 더보기' }).click();
+  await page.getByRole('button', { name: '대화로 새 일정 만들기' }).click();
+  await expect(page.getByRole('button', { name: '입력 화면 열기' })).toBeVisible();
+  await page.getByRole('button', { name: '일정에 머물기' }).click();
+  await expect(page).toHaveURL('/app/trips/' + ID);
+  expect(methods).toEqual(['POST', 'GET']);
 });
 
 test('진행 중인 대화 충돌에서 일정에 머물거나 기존 대화를 이어간다', async ({ page }) => {

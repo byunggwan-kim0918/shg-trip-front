@@ -184,7 +184,6 @@
   .photo span { transition: opacity .2s; }
   .destination { transition: transform .28s cubic-bezier(.23,1,.32,1); }
   .scene > svg, .firstInput, .ideas { animation: reveal .32s ease-out backwards; }
-  .ideas { animation-delay: .12s; }
 }
 @keyframes reveal {
   from { opacity: 0; translate: 0 8px; }

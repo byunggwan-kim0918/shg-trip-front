@@ -30,7 +30,7 @@ export default function TripChat({ places }: { places: PlanPlaces }) {
   const focus = useSearchParams().get('focus')?.toUpperCase();
   const focusSlot = focus && SLOTS.has(focus) ? (focus as TripChatSlot) : null;
   const router = useRouter();
-  const { state, resumed, send, goBack, edit, restart, confirm } = useTripChat();
+  const { state, failure, resumed, send, goBack, edit, restart, confirm } = useTripChat();
   const { quota, canGenerate, refetch } = useGenerationQuota();
   const [historyOpen, setHistoryOpen] = useState(false);
   // 확인 성공 뒤 화면을 옮기기 전까지 버튼이 다시 켜지면 같은 조건으로 생성이 한 번 더 시작된다.
@@ -84,7 +84,8 @@ export default function TripChat({ places }: { places: PlanPlaces }) {
 
   const asking = chat.status === 'ASKING' && chat.question !== null;
   const planNotes = chat.summary.rows.filter(row => row.filled);
-  const showSideNotes = planNotes.length > 0;
+  // 최종 확인에서는 수정 가능한 여행 메모 자체가 본문이다.
+  const showSideNotes = asking && planNotes.length > 0;
   const question = displayQuestion(asking ? chat.question : null, showSideNotes);
   const sendingHere = question && sending?.questionId === question.id ? sending : null;
   // 보낸 답이 해석되는 동안에는 답한 질문 카드를 남기지 않고 내 답 + 대기 말풍선만 보인다.
@@ -134,6 +135,12 @@ export default function TripChat({ places }: { places: PlanPlaces }) {
     <div className={opening ? styles.opening : conversationLayout}>
       <div className="min-w-0">
         <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
+        {failure && (
+          <aside role="alert" className="mb-5 border-l-2 border-accent pl-3 text-sm leading-relaxed text-text-2 [overflow-wrap:anywhere]">
+            <p className="mb-1 font-semibold text-foreground">이전 생성 결과</p>
+            {failure}
+          </aside>
+        )}
         {firstPending && <div aria-hidden="true" className="mb-6 h-11" />}
         {asking && (chat.back || hasAnswers) && (
           <nav aria-label="여행 입력 이동" className="mb-6 flex items-center justify-between gap-4">

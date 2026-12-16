@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { CalendarDays, ChevronDown, ChevronUp, List, Map as MapIcon, X } from 'lucide-react';
 import type { Itinerary, ItineraryStep } from '@/lib/types/itinerary';
 import { normalizeText } from '@/lib/utils/text';
@@ -12,6 +12,7 @@ import PaneDivider from './PaneDivider';
 import styles from './workspace.module.css';
 import TimelinePanel from './TimelinePanel';
 import MapPanel from './MapPanel';
+import { desktopMap } from './warmMap';
 
 export type WorkspaceView = 'itinerary' | 'map';
 
@@ -26,7 +27,12 @@ function formatTripPeriod(start: string, end: string) {
   return `${first} – ${last}`;
 }
 
-const wideLayout = () => window.matchMedia('(min-width: 64rem)').matches;
+const wideLayout = () => window.matchMedia(desktopMap).matches;
+function subscribeLayout(notify: () => void) {
+  const media = window.matchMedia(desktopMap);
+  media.addEventListener('change', notify);
+  return () => media.removeEventListener('change', notify);
+}
 
 interface Props {
   itinerary: Itinerary;
@@ -51,11 +57,12 @@ export default function TripWorkspace({
   itinerary, initialInfoOpen = false, selectedDay, selectedStepId, onDayChange, onSelectStep, mobileView, onMobileViewChange,
   summary, details, actions, readOnly, editMode, onRequestDeleteStep, qualityNotices,
 }: Props) {
-  const [showSummary, setShowSummary] = useState(false);
   const [tripInfoOpen, setTripInfoOpen] = useState(initialInfoOpen);
+  const desktop = useSyncExternalStore(subscribeLayout, wideLayout, () => false);
   const timelineId = useId();
   const tripInfoId = useId();
   const tripLabelId = useId();
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const detailsTitleId = useId();
   const detailsRef = useRef<HTMLDialogElement>(null);
   const infoToggleRef = useRef<HTMLButtonElement>(null);
@@ -89,6 +96,11 @@ export default function TripWorkspace({
       <DestinationThumbnail key={itinerary.id} city={destination} trip={itinerary} />
     </div>
   );
+
+  function openDetails() {
+    setDetailsOpen(true);
+    detailsRef.current?.showModal();
+  }
 
   function revealStep(stepId: number) {
     const timeline = timelineRef.current;
@@ -153,7 +165,7 @@ export default function TripWorkspace({
               </p>
               {summary}
               {hasDetails && (
-                <button type="button" onClick={() => detailsRef.current?.showModal()}
+                <button type="button" onClick={openDetails}
                   className="inline-flex min-h-8 items-center font-semibold text-accent hover:underline pointer-coarse:min-h-11">
                   여행 상세 정보
                 </button>
@@ -167,7 +179,7 @@ export default function TripWorkspace({
             </button>
           ) : (
             <button type="button" aria-label="여행 정보" aria-describedby={tripLabelId}
-              onClick={() => { setShowSummary(true); detailsRef.current?.showModal(); }} aria-haspopup="dialog"
+              onClick={openDetails} aria-haspopup="dialog"
               className={styles.mobileInfo}>
               {compactLabel}
             </button>
@@ -177,7 +189,7 @@ export default function TripWorkspace({
           </div>
         </div>
       </div>
-      <dialog ref={detailsRef} onClose={() => setShowSummary(false)} aria-labelledby={detailsTitleId}
+      <dialog ref={detailsRef} onClose={() => setDetailsOpen(false)} aria-labelledby={detailsTitleId}
         className="m-auto max-h-[calc(100dvh-2rem)] w-[min(calc(100%_-_2rem),32rem)] rounded-2xl bg-card-bg p-4 text-foreground backdrop:bg-black/50 sm:p-5">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 id={detailsTitleId} className="text-base font-bold">여행 상세 정보</h2>
@@ -186,7 +198,7 @@ export default function TripWorkspace({
             <X size={16} aria-hidden="true" />
           </button>
         </div>
-        {showSummary && (
+        {detailsOpen && (
           <div className="mb-4 flex items-start gap-4 text-[13px] leading-relaxed text-muted">
             {photo}
             <div className="min-w-0">
@@ -264,6 +276,7 @@ export default function TripWorkspace({
       >
         <div className="absolute inset-0">
           <MapPanel
+            showBackground={desktop || mobileView === 'map'}
             steps={itinerary.steps}
             itineraryId={itinerary.id}
             selectedDay={selectedDay}

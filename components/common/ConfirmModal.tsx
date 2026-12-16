@@ -65,12 +65,12 @@ export default function ConfirmModal({
         >
           <h2 className="text-[17px] font-semibold text-foreground">{title}</h2>
           {message && <p className="mt-2 text-sm text-muted">{message}</p>}
-          <div className="mt-5 flex justify-end gap-2">
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); onCancel(); }}
               disabled={busy}
-              className="px-4 py-2 rounded-[10px] text-sm font-medium text-foreground hover:bg-surface-hover transition-colors disabled:opacity-50 min-h-[44px]"
+              className="border border-card-border px-4 py-2 rounded-[10px] text-sm font-medium text-foreground hover:bg-surface-hover transition-colors disabled:opacity-50 min-h-[44px]"
             >
               {cancelLabel}
             </button>

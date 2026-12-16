@@ -31,13 +31,12 @@ export function placeDescription(place: DescribedPlace | null | undefined): stri
   return text;
 }
 
-const CATEGORY_ONLY = /^(식당|음식점|맛집|카페|베이커리|빵집|쇼핑|시장|관광지|명소|박물관|미술관|산책|공원|restaurant|cafe|shopping mall)[.!]?$/i;
+const CATEGORY_ONLY = /^(식당|음식점|맛집|국밥|면 요리|두부 요리|카페|베이커리|빵집|쇼핑|시장|관광지|명소|박물관|미술관|산책|공원|restaurant|cafe|shopping mall)[.!]?$/i;
 
 function activityFor(label: string, start: number | null) {
-  if (/식당|음식점|맛집|restaurant/i.test(label)) {
-    if (start == null || start < 300 || start >= 1320) return '식사';
-    if (start < 660) return '아침 식사';
-    return start < 1020 ? '점심 식사' : '저녁 식사';
+  if (/식당|음식점|맛집|국밥|면 요리|두부 요리|restaurant/i.test(label)) {
+    // 서버에서 식사 목적을 받지 못하면 점심 인정 범위 밖의 끼니를 추정하지 않는다.
+    return start != null && start >= 630 && start <= 810 ? '점심 식사' : '식사';
   }
   if (/카페|cafe/i.test(label)) return '카페에서 쉬어 가기';
   if (/시장|쇼핑|shopping mall/i.test(label)) return '둘러보기';

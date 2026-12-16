@@ -117,7 +117,14 @@ function StepMarker({
       icon={icon}
       zIndexOffset={selected ? 1000 : 0}
       title={`${label}번 ${name}`}
-      eventHandlers={{ click: onClick }}
+      eventHandlers={{
+        click: onClick,
+        keydown: ({ originalEvent: key }) => {
+          if (key.key !== 'Enter' && key.key !== ' ') return;
+          L.DomEvent.stop(key);
+          if (!key.repeat) onClick();
+        },
+      }}
     />
   );
 }
@@ -352,7 +359,7 @@ function ItineraryMapController({
       camera.current.manual = false;
       setReset(n => n + 1);
     }}>
-      <Scan size={16} aria-hidden />전체 경로
+      <Scan size={16} aria-hidden />{steps[0].dayNumber}일차 경로
     </button>
   );
 }
@@ -379,6 +386,7 @@ function useDayStepIndex(steps: ItineraryStep[]) {
 }
 
 interface MapPanelInnerProps {
+  showBackground: boolean;
   daySteps: ItineraryStep[];
   steps: ItineraryStep[];
   selectedStepId: number | null;
@@ -390,6 +398,7 @@ interface MapPanelInnerProps {
 }
 
 export default function MapPanelInner({
+  showBackground,
   steps,
   daySteps,
   selectedStepId,
@@ -418,12 +427,8 @@ export default function MapPanelInner({
     [onMarkerClick, selectedStepId, infoStepId],
   );
 
-  const uniqueDays = useMemo(() => {
-    const days = new Set(steps.map((s) => s.dayNumber));
-    return Array.from(days).sort((a, b) => a - b);
-  }, [steps]);
-
-  const infoStep = infoStepId != null && (itineraryView == null || infoStepId === selectedStepId) ? steps.find((s) => s.id === infoStepId) : undefined;
+  const infoStep = infoStepId != null && infoStepId === selectedStepId ? steps.find((s) => s.id === infoStepId) : undefined;
+  const activePin = itineraryView ? selectedStepId : infoStep?.id ?? null;
   const stops = useMemo(() => [...steps].sort((a, b) => a.stepOrder - b.stepOrder), [steps]);
   const stopIndex = stops.findIndex(s => s.id === infoStep?.id);
   useEffect(() => {
@@ -446,13 +451,21 @@ export default function MapPanelInner({
 
   return (
     <div className={`relative w-full h-full ${itineraryView ? styles.mapFrame : ''}`}
-      data-inspecting={!!infoStep && !!itineraryView}>
+      data-inspecting={!!infoStep && !!itineraryView}
+      onKeyDownCapture={event => {
+        // 독립 Popup은 마커에 바인딩되지 않아 마커에 초점이 있으면 Leaflet이 Esc를 처리하지 않는다.
+        if (itineraryView || !infoStep || event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        dismiss();
+        markerRefs.current.get(infoStep.id)?.getElement()?.focus({ preventScroll: true });
+      }}>
       {/* Leaflet 자체 크롬은 라이트 고정이라 다크에서 흰 사각형으로 튄다.
           이 지도만의 문제라 globals.css가 아니라 소비자 옆에서 테마 토큰으로 덮는다. */}
       <style>{`
         /* isolation: Leaflet 내부 pane은 z-index 400~800을 쓴다. 스태킹 컨텍스트를 만들지
-           않으면 그 숫자가 바깥 범례·헤더와 직접 경쟁한다. */
-        .leaflet-container { background: var(--surface-2); font: inherit; isolation: isolate; }
+           않으면 그 숫자가 바깥 헤더와 직접 경쟁한다. */
+        .leaflet-container { background: var(--route-land, var(--surface-2)); font: inherit; isolation: isolate; }
         .leaflet-container a { color: var(--muted); }
         /* 표기 의무 문구라 잘라 숨기지 않고 한 줄 가로 스크롤로 둔다. 폭 기준을 지도로 잡으려고
            오른쪽 아래 컨트롤 칸을 지도 폭만큼 펼친다(이 칸은 pointer-events: none이라 지도 조작을 막지 않는다). */
@@ -499,7 +512,7 @@ export default function MapPanelInner({
         className="z-0"
       >
         {!itineraryView && <CloseOnMapClick />}
-        <MapBase isDark={isDark} itinerary
+        <MapBase visible={showBackground} isDark={isDark} itinerary
           domestic={steps.length > 0 && steps.every(step => step.place?.country === 'KR')} />
         {itineraryView != null && <ZoomControl position="bottomright" zoomInTitle="확대" zoomOutTitle="축소" />}
         {itineraryView != null ? (
@@ -512,11 +525,11 @@ export default function MapPanelInner({
           </>
         )}
         <DayPolylines steps={steps} daySteps={daySteps} isDark={isDark} />
-        {itineraryView && <RouteLabels markers={markerRefs} steps={steps} selected={selectedStepId} inspecting={!!infoStep} />}
+        <RouteLabels markers={markerRefs} steps={steps} selected={activePin} inspecting={!!infoStep} showNames={!!itineraryView} />
 
         {steps.map((step) => {
           if (!step.place) return null;
-          const isSelected = step.id === selectedStepId;
+          const isSelected = step.id === activePin;
           const color = getDayColor(step.dayNumber, isDark);
           const indexInDay = dayStepIndex.get(step.id) ?? 0;
 
@@ -564,7 +577,7 @@ export default function MapPanelInner({
                       className="inline-block w-3 h-3 rounded-full"
                       style={{ backgroundColor: color.bg }}
                     />
-                    <span className="text-xs text-muted-2">{infoStep.dayNumber}일차</span>
+                    <span className="text-xs text-muted-2">{infoStep.dayNumber}일차 · {dayStepIndex.get(infoStep.id)}번</span>
                   </div>
                   <p className="font-semibold text-foreground">{displayName(place)}</p>
                   {original && (
@@ -611,22 +624,6 @@ export default function MapPanelInner({
         />
       )}
 
-      {uniqueDays.length > 1 && (
-        <div className="absolute top-3 left-3 bg-card-bg/90 backdrop-blur-sm rounded-[10px] shadow-md border border-card-border px-3 py-2 flex flex-col gap-1 z-10">
-          {uniqueDays.map((day) => {
-            const color = getDayColor(day, isDark);
-            return (
-              <div key={day} className="flex items-center gap-2 text-xs">
-                <span
-                  className="w-3 h-3 rounded-full"
-                  style={{ backgroundColor: color.bg }}
-                />
-                <span className="text-text-2">{day}일차</span>
-              </div>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }

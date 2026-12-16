@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ChevronDown, CircleUserRound, MapPin, Plus } from 'lucide-react';
+import { ChevronDown, CircleUserRound, Compass, MapPin, Plus } from 'lucide-react';
 import GuestLoginLink from '@/components/auth/GuestLoginLink';
 import Logo from '@/components/common/Logo';
 import ThemeToggle from '@/components/common/ThemeToggle';
@@ -46,6 +46,9 @@ function DestinationMenu({ trips }: { trips: SidebarTrip[] }) {
       </button>
       {open && (
         <nav id={id} aria-label="여행지별 일정" ref={nav} tabIndex={-1} className={styles.destinations}>
+          <Link href="/trips" className="mb-1 flex min-h-11 items-center gap-2 border-b border-card-border px-3 text-sm hover:text-accent">
+            <Compass size={16} aria-hidden />여행 코스 둘러보기
+          </Link>
           <TripGroups trips={trips} expandedDestination={destination} onToggle={setDestination}
             onNavigate={() => setOpen(false)} variant="menu" />
           <TripNavMore navRef={nav} />

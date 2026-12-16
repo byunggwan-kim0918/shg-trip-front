@@ -56,7 +56,7 @@ test('검수한 코스의 정적 HTML에 이동·인원·통화·출처와 검�
     expect(response.status(), url).toBe(200);
     const html = (await response.text()).replace(/<script[\s\S]*?<\/script>/g, '').replace(/<!--.*?-->/g, '');
     const { stopCount, totalKm, totalCost } = tripStats(t);
-    for (const text of [t.title, TRANSPORT_LABEL[t.transport], totalKm + 'km · ' + stopCount + '곳',
+    for (const text of [t.title, TRANSPORT_LABEL[t.transport], stopCount + '곳 · ' + totalKm + 'km', '정보 출처와 확인일',
       tripPrice(t, totalCost), '(' + t.partySize + '인)', t.reviewedAt, 'id="course-sources"', 'href="#course-sources"',
       ...t.verification!.sources.map(s => s.href.replaceAll('&', '&amp;'))]) {
       expect(html.includes(text), url + ' ' + text).toBe(true);

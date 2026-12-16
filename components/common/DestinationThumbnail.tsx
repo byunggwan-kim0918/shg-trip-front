@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Image from 'next/image';
 import type { ItinerarySummary } from '@/lib/types/itinerary';
 import { proxyImageUrl } from '@/lib/utils/imageUrl';
+import { thumbnail } from '@/components/trip-chat/chatPhotos.mjs';
 import { destinationPhoto } from '@/components/trip-chat/travelIdeas';
 import ImageCredit from './ImageCredit';
 import DestinationLandscape from './DestinationLandscape';
@@ -18,9 +19,11 @@ interface Props {
 
 export default function DestinationThumbnail({ city, trip, regionalCovers = [] }: Props) {
   const [failed, setFailed] = useState<string[]>([]);
+  const original = destinationPhoto(city);
   const candidates = [
     { src: proxyImageUrl(trip?.coverImage), owner: trip },
-    { src: destinationPhoto(city), owner: undefined },
+    { src: original && thumbnail(original), owner: undefined },
+    { src: original, owner: undefined },
     ...regionalCovers.map(owner => ({ src: proxyImageUrl(owner.coverImage), owner })),
   ];
   const chosen = candidates.find(({ src }) => src && !failed.includes(src));

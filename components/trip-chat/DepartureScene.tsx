@@ -1,3 +1,4 @@
+import { photoFiles, thumbnail } from './chatPhotos.mjs';
 import Image from 'next/image';
 import { settlePhoto } from './photoMotion';
 import TripMascot from '@/components/common/TripMascot';
@@ -28,7 +29,7 @@ export default function DepartureScene() {
         </g>
       </svg>
       <span className={styles.keepsake} ref={(node) => settlePhoto('street', node)}>
-        <Image src="/landing/street.jpg" alt="" width={768} height={960} unoptimized />
+        <Image src={thumbnail(photoFiles.keepsake)} alt="" width={128} height={160} unoptimized loading="eager" />
       </span>
       <TripMascot facing="right" />
     </div>

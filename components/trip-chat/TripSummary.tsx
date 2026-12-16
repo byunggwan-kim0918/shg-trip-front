@@ -74,7 +74,7 @@ export default function TripSummary({
       </header>
       {confirmed && (
         <p className="mt-3 rounded-[10px] bg-surface-3 px-3.5 py-2.5 text-xs leading-[1.6] text-muted">
-          이미 일정 생성을 요청한 조건입니다. 기준을 충족한 일정만 생성 횟수에 포함됩니다.
+          이미 일정 생성을 요청한 조건이에요.
           {activeJob && (
             <Link href={ROUTES.generating} className="ml-1.5 font-semibold text-accent-weak-fg underline underline-offset-4">
               만들고 있는 일정 보기

@@ -26,6 +26,85 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('.shg-step-marker')).toHaveCount(5);
 });
 
+test('더보기를 열어도 여행 정보와 메뉴가 겹치지 않고 초점과 펼침 상태가 유지된다', async ({ page }) => {
+  await button(page, '여행 정보 펼치기').click();
+  for (const width of [1600, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 768 });
+    const moreButton = button(page, '일정 더보기');
+    await moreButton.click();
+    const summary = page.locator('[data-trip-info]');
+    const menu = page.locator('[data-trip-menu]');
+    await expect(summary.locator('h1')).toBeVisible();
+    await expect(menu).toBeVisible();
+    const a = (await summary.boundingBox())!;
+    const b = (await menu.boundingBox())!;
+    expect(a.x + a.width <= b.x || a.y + a.height <= b.y).toBeTruthy();
+    await page.keyboard.press('Escape');
+    await expect(moreButton).toBeFocused();
+    await expect(button(page, '여행 정보 접기')).toBeVisible();
+  }
+  await button(page, '여행 상세 정보').click();
+  await expect(page.getByRole('dialog')).toContainText('강릉');
+  await expect(page.getByRole('dialog')).toContainText('비용');
+});
+
+test('검색 반경 변경은 같은 날 새 검색에도 적용하고 다른 날에는 초기화한다', async ({ page }) => {
+  await button(page, '일정 편집').click();
+  const field = page.getByLabel('넣을 장소 이름');
+  await field.fill('없는장소1');
+  await button(page, '찾기').click();
+  await button(page, '30km까지 넓혀 찾기').click();
+  await expect(page.getByText(/30km 안에 검색 결과/)).toBeVisible();
+  await field.fill('없는장소2');
+  await button(page, '찾기').click();
+  await expect(page.getByText(/30km 안에 검색 결과/)).toBeVisible();
+  await button(page, '검색 범위 30km · 10km로 줄이기').click();
+  await expect(page.getByText(/10km 안에 검색 결과/)).toBeVisible();
+  await button(page, '30km까지 넓혀 찾기').click();
+  await expect(page.getByText(/30km 안에 검색 결과/)).toBeVisible();
+  await page.getByRole('tab').nth(1).click();
+  await expect(field).toHaveValue('');
+  await expect(page.getByText(/검색 범위 30km/)).toHaveCount(0);
+});
+
+test('장소를 추가하고 되돌린 뒤에도 긴 여유 시간은 편집 전후에 같다', async ({ page }) => {
+  await page.goto('/preview/result/light?city=경주');
+  const gap = page.getByText(/다음 일정까지 여유 시간/);
+  await expect(gap).toHaveText('다음 일정까지 여유 시간 약 4시간 20분');
+  await button(page, '일정 편집').click();
+  await page.getByLabel('넣을 장소 이름').fill('경주콩나물국밥');
+  await button(page, '찾기').click();
+  await button(page, '넣기').first().click();
+  await button(page, '되돌리기').click();
+  await expect(button(page, '되돌리기')).toBeHidden();
+  await expect(gap).toHaveText('다음 일정까지 여유 시간 약 4시간 20분');
+  await button(page, '편집 완료').click();
+  await expect(gap).toHaveText('다음 일정까지 여유 시간 약 4시간 20분');
+});
+
+test('공개 부산 코스에서 모든 핀을 가리지 않고 키보드와 클릭으로 같은 장소를 연다', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/trips/busan/1night-2days-romance');
+  const pins = page.locator('.shg-step-marker');
+  await expect(pins).toHaveCount(9);
+  await pins.first().scrollIntoViewIfNeeded();
+  await expect.poll(() => pins.evaluateAll(nodes => nodes.every(pin => {
+    const rect = pin.getBoundingClientRect();
+    return pin.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+  }))).toBeTruthy();
+  const first = page.getByRole('button', { name: '1일차 1번 신해운대역' });
+  const popup = page.locator('.leaflet-popup');
+  for (const key of ['Enter', 'Space', null]) {
+    if (key) await first.press(key);
+    else await first.click();
+    await expect(popup).toContainText('신해운대역');
+    await expect(first).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await expect(popup).toHaveCount(0);
+    await expect(first).toHaveAttribute('aria-pressed', 'false');
+  }
+});
+
 test('장소별 일정 선택, 핀, 팝업, 사진, 지도 확대와 복귀', async ({ page }) => {
   await expect(button(page, '여행 정보 펼치기')).toContainText('강릉· 1박 2일');
   await button(page, '여행 정보 펼치기').click();
@@ -50,14 +129,14 @@ test('장소별 일정 선택, 핀, 팝업, 사진, 지도 확대와 복귀', as
       await expect(page.getByRole('region', { name: '지도에서 선택한 장소' })).toContainText(name);
       await button(page, '장소 정보 닫기').click();
       await expect(page.getByRole('region', { name: '지도에서 선택한 장소' })).toHaveCount(0);
-      await button(page, '전체 경로').click();
+      await page.getByRole('button', { name: /^\d+일차 경로$/ }).click();
       await card.getByRole('button', { name: /사진 (확인|보기)/ }).click();
       await button(page, '사진 닫기').click();
     }
   }
   await page.locator('.leaflet-control-zoom-in').click();
   await page.locator('.leaflet-control-zoom-out').click();
-  await button(page, '전체 경로').click();
+  await page.getByRole('button', { name: /^\d+일차 경로$/ }).click();
   await page.getByRole('tab').first().click();
   await expect(pins).toHaveCount(5);
   // 밀집된 구간에서도 경로 화살표는 방문 순서 핀보다 뒤에 표시한다.
@@ -234,7 +313,7 @@ test('좁은 화면에서 부산 일정과 지도 전환, 가까운 핀도 각�
     await expect(page.getByRole('region', { name: '지도에서 선택한 장소' })).toContainText(title!.slice(3));
     await button(page, '장소 정보 닫기').click();
     await expect(page.getByRole('region', { name: '지도에서 선택한 장소' })).toHaveCount(0);
-    await button(page, '전체 경로').click();
+    await page.getByRole('button', { name: /^\d+일차 경로$/ }).click();
   }
   await button(page, '일정').click();
   await expect(page.locator('.leaflet-tooltip-pane span:visible')).toHaveCount(0);
@@ -276,6 +355,36 @@ test('연속 확대·축소 중에도 장소명이 핀을 따라가고 멈춘 �
   await expect(page.getByRole('region', { name: '지도에서 선택한 장소' })).toContainText('용문각');
 });
 
+test('모바일 지도는 탭을 열 때 지형을 요청하고 배경 응답 전에도 핀 선택이 가능하다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  await page.route('https://tiles.openfreemap.org/styles/**', async route => {
+    await hold;
+    await route.fulfill({ json: { version: 8, sources: {}, layers: [{ id: 'land', type: 'background' }] } });
+  });
+  const canvas = page.locator('.maplibregl-canvas');
+  try {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.shg-step-marker')).toHaveCount(5);
+    await expect(canvas).toHaveCount(0);
+    await button(page, '지도').click();
+    await expect(canvas).toBeVisible();
+    await page.locator('.shg-step-marker[title="1번 강문해변"]').click();
+    await expect(page.getByRole('region', { name: '지도에서 선택한 장소' })).toContainText('강문해변');
+    await expect(page.getByText('배경 지도 불러오는 중…')).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(page.getByText('배경 지도 불러오는 중…')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: '지도에서 선택한 장소' })).toContainText('강문해변');
+  const initial = await canvas.elementHandle();
+  await button(page, '일정').click();
+  await button(page, '지도').click();
+  await expect(canvas).toBeVisible();
+  expect(await canvas.evaluate((current, first) => current === first, initial)).toBe(true);
+});
+
 test('지도 지명과 번호로 선택·해제, 빈 곳과 전체 경로로 닫기', async ({ page }) => {
   const label = page.locator('.leaflet-tooltip-pane').getByText('강문해변', { exact: true });
   const pin = page.locator('.shg-step-marker[title="1번 강문해변"]');
@@ -294,7 +403,7 @@ test('지도 지명과 번호로 선택·해제, 빈 곳과 전체 경로로 닫
   await page.locator('.shg-step-marker[title^="2번 "]').click();
   await expect(popup).toHaveCount(1);
   await expect(popup).toContainText('초당한솔순두부');
-  await button(page, '전체 경로').click();
+  await page.getByRole('button', { name: /^\d+일차 경로$/ }).click();
   await expect(popup).toHaveCount(0);
 });
 
@@ -476,7 +585,7 @@ test('여행 정보, 장소 카드, 편집과 공유를 열고 닫아도 지도�
   );
   await page.getByRole('tab').nth(1).click();
   await expect(page.locator('.shg-step-marker')).toHaveCount(3);
-  await button(page, '전체 경로').click();
+  await page.getByRole('button', { name: /^\d+일차 경로$/ }).click();
   const initial = await positions();
   for (const action of ['여행 정보 펼치기', '여행 정보 접기', '여행 정보 펼치기', '여행 상세 정보', '여행 상세 정보 닫기',
     '일정 더보기', '일정 더보기', '일정 편집', '편집 완료', '공유']) {
@@ -503,7 +612,7 @@ test('여행 정보, 장소 카드, 편집과 공유를 열고 닫아도 지도�
   await expect(page.getByRole('tab').nth(1)).toHaveAttribute('aria-selected', 'true');
   await button(page, '여행 정보 접기').click();
   expect(await positions()).toEqual(zoomed);
-  await button(page, '전체 경로').click();
+  await page.getByRole('button', { name: /^\d+일차 경로$/ }).click();
   await expect.poll(positions).toEqual(initial);
 });
 
@@ -616,7 +725,7 @@ for (const [width, height] of [[1024, 480], [1024, 600], [1100, 580]]) {
       const { x, y } = pin.getBoundingClientRect();
       return [x, y];
     }));
-    await button(page, '전체 경로').click();
+    await page.getByRole('button', { name: /^\d+일차 경로$/ }).click();
     const before = await positions();
     await button(page, '여행 정보 펼치기').click();
     await expect(button(page, '여행 상세 정보')).toBeInViewport();

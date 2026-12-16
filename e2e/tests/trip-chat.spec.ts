@@ -89,11 +89,23 @@ async function shot(page: Page, name: string) {
 test.describe('trip chat input', () => {
   test('첫 화면은 질문 하나와 입력창 하나, 예시는 접혀 있고 누르면 입력창만 채운다', async ({ page }) => {
     const api = await mockTripChat(page, { current: chat({}) });
+    const requestedPhotos = new Set<string>();
+    page.on('request', request => {
+      const { pathname } = new URL(request.url());
+      if (pathname.startsWith('/landing/small/')) requestedPhotos.add(pathname);
+    });
     await page.goto('/app/trips/new');
 
     await expect(page.getByRole('heading', { name: '다음엔 어디로 갈까요?' })).toBeVisible();
     await expect(page.getByRole('region', { name: '지금까지 정한 내용' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '제주에서 조용히 쉬고 싶어' })).toHaveCount(0);
+    const photos = page.locator('main img[src*="/landing/"]');
+    await expect(photos).toHaveCount(4);
+    await expect.poll(() => photos.evaluateAll(nodes => nodes.every(node =>
+      node instanceof HTMLImageElement && node.complete && node.naturalWidth > 0,
+    ))).toBe(true);
+    const visiblePhotos = await photos.evaluateAll(nodes => nodes.map(node => new URL((node as HTMLImageElement).src).pathname));
+    expect(requestedPhotos).toEqual(new Set(visiblePhotos));
     await shot(page, 'first-screen');
 
     await page.getByRole('button', { name: '다른 예시' }).click();

@@ -18,7 +18,8 @@ import { parseQualityNotices } from '@/lib/utils/qualityNotices';
 import CostSummaryLine, { costSummaryDetails } from './CostSummaryLine';
 import BudgetOptions from './BudgetOptions';
 import { clearTripChatStart } from '@/lib/hooks/useTripChat';
-import { continueItineraryChat, TripChatError } from '@/lib/data/tripChatService';
+import { hasTripInput } from '@/lib/tripChat/recovery';
+import { continueItineraryChat, fetchCurrentTripChat, TripChatError } from '@/lib/data/tripChatService';
 import { ROUTES } from '@/lib/routes';
 
 const ACTION_ITEM = 'flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-semibold hover:bg-surface-hover disabled:opacity-50 pointer-coarse:min-h-11';
@@ -77,7 +78,7 @@ export default function ResultLayout() {
   const [editMode, setEditMode] = useState(false);
   const [stepToDelete, setStepToDelete] = useState<ItineraryStep | null>(null);
   const [sharing, setSharing] = useState(false);
-  const [chatConflict, setChatConflict] = useState(false);
+  const [chatConflict, setChatConflict] = useState<'draft' | 'empty' | null>(null);
   const [openingChat, setOpeningChat] = useState(false);
   const [shareNotice, setShareNotice] = useState<string | null>(null);
   const shareNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -217,17 +218,25 @@ export default function ResultLayout() {
 
   async function openFollowUp() {
     if (!currentItinerary || openingChat) return;
+    const active = () => useItineraryStore.getState().currentItinerary?.id === currentItinerary.id;
     setOpeningChat(true);
     try {
       await continueItineraryChat(currentItinerary.id);
-      if (useItineraryStore.getState().currentItinerary?.id === currentItinerary.id) resumeChat();
+      if (active()) resumeChat();
     } catch (error) {
-      setOpeningChat(false);
+      if (!active()) return;
       if (error instanceof TripChatError && error.stale && error.code === 'PLANNING_009') {
-        setChatConflict(true);
+        const current = await fetchCurrentTripChat().catch(() => undefined);
+        if (!active()) return;
+        if (current === undefined) flashShareNotice('진행 중인 대화를 확인할 수 없어요. 잠시 후 다시 시도해 주세요.');
+        else if (!current) flashShareNotice('이전 대화가 종료됐어요. 이 일정에서 다시 시작해 주세요.');
+        else if (current.status === 'CONFIRMED') flashShareNotice('이전 생성 요청을 확인한 뒤 다시 시도해 주세요.');
+        else setChatConflict(hasTripInput(current) ? 'draft' : 'empty');
         return;
       }
       flashShareNotice(error instanceof Error ? error.message : '대화를 열지 못했어요.');
+    } finally {
+      setOpeningChat(false);
     }
   }
 
@@ -381,7 +390,7 @@ export default function ResultLayout() {
                 <Ellipsis size={21} aria-hidden="true" />
               </button>
               {actionsOpen && (
-                <div id={actionsId} className="absolute top-full right-0 mt-1.5 w-52 max-w-[calc(100vw-2rem)] max-h-[65dvh] overflow-y-auto space-y-0.5 rounded-xl border border-card-border bg-card-bg p-1 shadow-lg">
+                <div data-trip-menu id={actionsId} className="absolute top-full right-0 mt-1.5 w-52 max-w-[calc(100vw-2rem)] max-h-[65dvh] overflow-y-auto space-y-0.5 rounded-xl border border-card-border bg-card-bg p-1 shadow-lg">
                   {hasSteps && !editMode && (
                     <button type="button" className={styles.menuOnly + ' ' + ACTION_ITEM} onClick={() => chooseAction(startEditing)}>
                       <Pencil size={15} aria-hidden="true" /> 일정 편집
@@ -482,14 +491,16 @@ export default function ResultLayout() {
       )}
 
       <ConfirmModal
-        open={chatConflict}
-        title="작성 중인 여행이 있어요"
-        message="진행 중인 대화를 먼저 확인해 주세요. 이 일정은 그대로 남아 있어요."
-        confirmLabel="대화 이어가기"
+        open={chatConflict !== null}
+        title={chatConflict === 'empty' ? '새 여행 입력 화면이 열려 있어요' : '작성 중인 여행이 있어요'}
+        message={chatConflict === 'empty'
+          ? '아직 입력한 조건이 없어요. 입력 화면을 열어도 이 일정은 자동으로 복사되지 않아요.'
+          : '진행 중인 대화를 먼저 확인해 주세요. 이 일정은 그대로 남아 있어요.'}
+        confirmLabel={chatConflict === 'empty' ? '입력 화면 열기' : '대화 이어가기'}
         cancelLabel="일정에 머물기"
         returnFocusRef={moreButtonRef}
         onConfirm={resumeChat}
-        onCancel={() => setChatConflict(false)}
+        onCancel={() => setChatConflict(null)}
       />
 
       <ConfirmModal

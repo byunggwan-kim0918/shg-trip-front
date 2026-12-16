@@ -6,6 +6,7 @@ import { useItineraryStore } from '@/lib/stores/useItineraryStore';
 import { fetchItinerary } from '@/lib/data/itineraryService';
 import { hasEnrichingPlaces, hasPendingStory } from '@/lib/types/itinerary';
 import ResultLayout from '@/components/itinerary/result/ResultLayout';
+import { prepareDetailMap } from '@/components/itinerary/result/warmMap';
 import ItinerarySkeleton from '@/components/itinerary/result/ItinerarySkeleton';
 import EmptyState from '@/components/common/EmptyState';
 import { MapPinOff } from 'lucide-react';
@@ -45,6 +46,8 @@ function ItineraryDetail({ id }: { id: number }) {
     fetchItinerary(id)
       .then((itin) => { if (!cancelled) setCurrentItinerary(itin); })
       .catch(() => { if (!cancelled) setFailed(true); });
+    // 세션 확인과 일정 요청이 먼저 연결을 확보한 뒤 지도 코드를 병렬로 받는다.
+    prepareDetailMap();
     return () => { cancelled = true; };
   }, [id, validId, isTarget, setCurrentItinerary]);
 

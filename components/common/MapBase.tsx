@@ -1,28 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import L from 'leaflet';
+import { canPrepareMap, clientMap, loadVector } from './mapResources';
+import { styleFor, tileIndex, baseFont } from './mapAssets';
+import { preload } from 'react-dom';
 import { TileLayer, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
-import { setWorkerUrl } from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
-// side effect: L.maplibreGL()을 등록한다. 타입도 이 패키지가 leaflet 모듈에 덧붙인다.
-import '@maplibre/maplibre-gl-leaflet';
-
-/* 번들러를 거치면 maplibre가 import.meta.url 옆에서 워커를 못 찾아 베이스맵만 백지가 된다.
- * 파일은 predev/prebuild가 public/으로 복사한다(scripts/copy-maplibre-worker.mjs). */
-setWorkerUrl('/maplibre-gl-worker.mjs');
-
-/**
- * cartocdn은 키 없이 200 + 워터마크 타일을 돌려줘 성공처럼 보이고 지도는 비므로 키·한도가 없는 OpenFreeMap을 쓴다.
- * 어트리뷰션은 OpenFreeMap·OpenMapTiles·OSM 모두 표기를 요구해 지우면 약관 위반이다.
- */
-const STYLE_LIGHT = 'https://tiles.openfreemap.org/styles/positron';
-const STYLE_DARK = 'https://tiles.openfreemap.org/styles/dark';
-const VECTOR_ATTRIBUTION =
-  '&copy; <a href="https://openfreemap.org">OpenFreeMap</a> · ' +
-  '&copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> · ' +
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 /** WebGL이 없는 환경(구형 브라우저·GPU 차단)용 래스터 폴백. */
 const RASTER_FALLBACK = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -41,80 +24,10 @@ function hasWebGL(): boolean {
   }
 }
 
-/** maplibre `setStyle`은 스타일 로드가 비동기라 전환 중 한 프레임이 비므로 테마가 바뀌면 레이어째 갈아끼운다. */
-interface MapStyle {
+export interface MapStyle {
   isDark: boolean;
   itinerary?: boolean;
   domestic?: boolean;
-}
-
-function VectorBasemap({ isDark, itinerary, domestic }: MapStyle) {
-  const map = useMap();
-
-  useEffect(() => {
-    // 브릿지는 이 값을 Leaflet 어트리뷰션 컨트롤에 넘긴다. 표기 의무가 걸린 문자열을
-    // 외부 스타일 파일의 attribution에 맡기지 않는다.
-    const layer = L.maplibreGL({
-      style: isDark ? STYLE_DARK : STYLE_LIGHT,
-      // 반 단계 축소할 때 캔버스가 1/√2로 줄어들어 양쪽에 약 21%씩 더 그려야 한다.
-      ...(itinerary && map.options.zoomDelta === .5 ? { padding: .22 } : {}),
-      attributionControl: { customAttribution: VECTOR_ATTRIBUTION },
-    });
-    layer.addTo(map);
-    const vector = layer.getMaplibreMap();
-    function styleMap() {
-      const tokens = getComputedStyle(map.getContainer());
-      const color = (key: string) => tokens.getPropertyValue('--route-' + key).trim();
-      for (const item of vector.getStyle().layers) {
-        if (isDark && item.type === 'background') {
-          vector.setPaintProperty(item.id, 'background-color', color('land'));
-        }
-        if (!('source-layer' in item)) continue;
-        const source = item['source-layer'];
-        if (isDark && item.type === 'fill' && source === 'building') {
-          vector.setPaintProperty(item.id, 'fill-color', color('building'));
-          vector.setPaintProperty(item.id, 'fill-outline-color', color('land'));
-        } else if (isDark && item.type === 'fill' && (source === 'landuse' || source === 'landcover')) {
-          vector.setPaintProperty(item.id, 'fill-color', color(/park|wood/.test(item.id) ? 'park' : 'land'));
-        } else if (isDark && item.type === 'fill' && (source === 'aeroway' || source === 'transportation')) {
-          vector.setPaintProperty(item.id, 'fill-color', color('building'));
-        } else if (isDark && item.type === 'line' && source === 'aeroway') {
-          vector.setPaintProperty(item.id, 'line-color', color('road'));
-        } else if (isDark && item.type === 'line' && source === 'transportation' && item.id.startsWith('railway')) {
-          vector.setPaintProperty(item.id, 'line-color', color(item.id.endsWith('dashline') ? 'land' : 'road'));
-        } else if (isDark && item.type === 'line' && source === 'waterway') {
-          vector.setPaintProperty(item.id, 'line-color', color('water'));
-        } else if (isDark && item.type === 'line' && source === 'transportation' && /_(casing|subtle)$/.test(item.id)) {
-          vector.setPaintProperty(item.id, 'line-color', color('road'));
-        } else if (item.type === 'fill' && (source === 'water' || source === 'park')) {
-          vector.setPaintProperty(item.id, 'fill-color', color(source));
-        } else if (item.type === 'line' && source === 'transportation'
-          && /^highway_(minor|path|major_inner|motorway(_bridge)?_inner)$/.test(item.id)) {
-          // 일반 도로와 간선도로의 명도를 구분한다.
-          vector.setPaintProperty(item.id, 'line-color', color(item.id.endsWith('inner') ? 'main-road' : 'road'));
-        } else if (item.type === 'symbol' && item.layout?.['text-field']
-          && (source === 'place' || source === 'transportation_name' || source === 'water_name')
-          && !item.id.includes('shield')) {
-          // 국내는 현지 이름이 한글이므로 로마자 병기를 생략한다. 해외는 번역이 없으면 원래 표기를 유지한다.
-          const original = item.layout['text-field'];
-          if (itinerary && Array.isArray(original)) {
-            vector.setLayoutProperty(item.id, 'text-field', ['coalesce', ['get', 'name:ko'], ['get', 'name_ko'],
-              domestic ? ['coalesce', ['get', 'name'], original] : original]);
-          }
-          vector.setPaintProperty(item.id, 'text-color', color(isDark && source === 'transportation_name' ? 'street-label' : 'label'));
-          vector.setPaintProperty(item.id, 'text-halo-color', color('halo'));
-          vector.setPaintProperty(item.id, 'text-halo-width', 1.25);
-        }
-      }
-    }
-    if (itinerary || isDark) vector.once('style.load', styleMap);
-    return () => {
-      vector.off('style.load', styleMap);
-      map.removeLayer(layer);
-    };
-  }, [map, isDark, itinerary, domestic]);
-
-  return null;
 }
 
 /**
@@ -144,13 +57,45 @@ export function ResizeSync() {
   return null;
 }
 
-export default function MapBase({ isDark, itinerary, domestic }: MapStyle) {
+const VectorBasemap = clientMap(loadVector);
+const fetchHint = { as: 'fetch', crossOrigin: 'anonymous' } as const;
+
+function Background({ visible, ...props }: MapStyle & { visible: boolean }) {
+  const [slow, setSlow] = useState(false);
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!visible || settled) return;
+    const timer = setTimeout(() => setSlow(true), 1500);
+    return () => clearTimeout(timer);
+  }, [visible, settled]);
+
+  const styleUrl = styleFor(props.isDark);
+  if (visible) preload(styleUrl, fetchHint);
+  if (visible && props.itinerary && canPrepareMap()) {
+    // 두 스타일에 공통인 전역 색인과 기본 글꼴만 병렬로 받는다. 좌표·타일 선택은 MapLibre에 맡긴다.
+    preload(tileIndex, fetchHint);
+    preload(baseFont, fetchHint);
+  }
+
+  return (
+    <>
+      <VectorBasemap enabled={visible} {...props} styleUrl={styleUrl} onSettled={setSettled} />
+      {visible && slow && !settled && (
+        <span role="status" className="pointer-events-none absolute bottom-[calc(var(--control-bottom,24px)+var(--control-size,0px)+8px)] left-3 z-[450] rounded-md bg-card-bg px-2 py-1 text-xs text-muted shadow-sm">
+          배경 지도 불러오는 중…
+        </span>
+      )}
+    </>
+  );
+}
+
+export default function MapBase({ visible = true, ...props }: MapStyle & { visible?: boolean }) {
   const [webgl] = useState(hasWebGL);
   return (
     <>
       {webgl ? (
-        <VectorBasemap isDark={isDark} itinerary={itinerary} domestic={domestic} />
-      ) : (
+        <Background key={String(props.isDark)} {...props} visible={visible} />
+      ) : visible && (
         <TileLayer className="shg-raster-map" url={RASTER_FALLBACK} attribution={RASTER_ATTRIBUTION} maxZoom={TILE_MAX_ZOOM} />
       )}
       <AttributionPrefix />

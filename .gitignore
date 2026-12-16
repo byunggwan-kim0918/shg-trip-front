@@ -55,3 +55,6 @@ Dockerfile
 
 # maplibre 워커(빌드 산출물, predev/prebuild가 복사)
 /public/maplibre-gl-worker.mjs
+
+# 새 여행 예시와 기본 표지 축소본 (predev/prebuild)
+/public/landing/small/

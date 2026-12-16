@@ -38,8 +38,8 @@ export default function ErrorState({
         <AlertCircle size={26} aria-hidden="true" />
       </div>
       <div className="text-[17px] font-extrabold tracking-[-0.02em] text-foreground">{title}</div>
-      <div role="alert" className="mt-3 space-y-2 break-keep text-sm leading-relaxed text-muted [overflow-wrap:anywhere]">
-        {lines.map((line, index) => (
+      <div role="alert" className="mt-3 text-left space-y-2 break-keep text-sm leading-relaxed text-muted [overflow-wrap:anywhere]">
+        {[...new Set(lines)].map((line, index) => (
           <p key={index} className={index === 0 ? 'text-text-2' : undefined}>{line}</p>
         ))}
       </div>
@@ -65,7 +65,10 @@ export default function ErrorState({
         )}
       </div>
       {errorCode && (
-        <div className="mt-4 text-xs text-muted-2">오류 코드 · {errorCode}</div>
+        <details className="mt-3 text-xs text-muted">
+          <summary className="cursor-pointer py-2">오류 상세</summary>
+          <code className="[overflow-wrap:anywhere]">{errorCode}</code>
+        </details>
       )}
     </div>
   );

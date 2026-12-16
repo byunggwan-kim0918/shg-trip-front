@@ -1,4 +1,4 @@
-import { Coffee, Croissant, IceCreamCone, Martini, TrainFront, Waves } from 'lucide-react';
+import { Coffee, Croissant, IceCreamCone, Martini, TrainFront, University, Waves } from 'lucide-react';
 import type { PlaceArt } from '@/lib/constants/placeIcons';
 
 const navy = 'var(--print-navy)';
@@ -67,7 +67,7 @@ function Table({ icon }: PlaceArt) {
 }
 
 function Scenery({ group, icon }: PlaceArt) {
-  const coast = icon === Waves;
+  const coast = group === 'nature' && icon === Waves;
   return <>
     <path fill={sky} d="M0 0h80v80H0z" />
     <circle fill={cream} cx="58" cy="21" r="11" />
@@ -108,7 +108,14 @@ function Scenery({ group, icon }: PlaceArt) {
         <path fill={navy} d="M9 34l7-15h48l7 15q-4 10-10 2-5 8-10 0-5 8-11 0-6 8-11 0-5 8-10 0-6 8-10-2z" />
         <path fill={white} stroke="none" d="M24 20l-4 14q4 8 9 0l2-14zm12 0-1 14q5 8 10 0l-1-14zm13 0 2 14q5 8 9 0l-4-14z" />
       </g>
-    ) : group === 'culture' ? <>
+    ) : icon === Waves ? <>
+      <path fill={blue} d="M0 48h80v32H0z" />
+      <path fill="none" stroke={navy} strokeWidth="4" d="M0 44h80M8 56a32 24 0 0 1 64 0M8 27v29m64-29v29" />
+      <path stroke={mist} strokeWidth="2" d="M10 63h20m14 6h21M30 55h18" />
+    </> : icon === University ? <>
+      <path fill={cream} stroke={navy} strokeWidth="3" d="M18 37h44v28H18z" />
+      <path fill={navy} d="M6 29q17 3 34-14 17 17 34 14l-7 10H13zm6 33h56v6H12zm20-16h16v18H32z" />
+    </> : group === 'culture' ? <>
       <path fill={cream} d="M14 36h52v29H14z" />
       <path fill={navy} d="M8 33l32-18 32 18v4H8zm3 29h58v4H11zM6 68h68v3H6z" />
       <path stroke={navy} strokeWidth="5" d="M18 36v28m14 0V36m16 0v28m14 0V36" />

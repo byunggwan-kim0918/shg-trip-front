@@ -4,13 +4,14 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { TripReadyContext } from '@/components/layout/TripLayout';
 import { withMemoLabels } from '@/components/trip-chat/questionCopy';
-import type { TripNote } from '@/components/trip-chat/ConfirmedTripNotes';
+import ConfirmedTripNotes, { type TripNote } from '@/components/trip-chat/ConfirmedTripNotes';
 import GenerationScene, { ReceivedItinerary, stages, type GenerationStage, type StreamStep } from './GenerationScene';
 import { useItineraryStore } from '@/lib/stores/useItineraryStore';
 import { fetchGenerationQuota, fetchItinerary, isUnbilledBlocked } from '@/lib/data/itineraryService';
 import { archiveTripChat, fetchCurrentTripChat } from '@/lib/data/tripChatService';
 import { isEnrichValidationError, enrichErrorFocus } from '@/lib/constants/enrichErrors';
 import { ACTIVE_CHAT_KEY, ACTIVE_JOB_KEY, NEW_TRIP_JOB_KEY } from '@/lib/constants/newTrip';
+import { rememberFailure } from '@/lib/tripChat/recovery';
 import ErrorState from '@/components/common/ErrorState';
 import ConditionalConnections, { type ConditionalConnection } from './ConditionalConnections';
 import { ROUTES } from '@/lib/routes';
@@ -62,7 +63,7 @@ export default function LoadingScreen({ countries }: { countries: Record<string,
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [conditionalConnections, setConditionalConnections] = useState<ConditionalConnection[]>([]);
   const [streamedDays, setStreamedDays] = useState<Record<number, StreamStep[]>>({});
-  const [trip, setTrip] = useState<{ id: string; notes: TripNote[] } | null>(null);
+  const [trip, setTrip] = useState<{ id: string; chatId: string | null; notes: TripNote[] } | null>(null);
   const [progress, setProgress] = useState(0);
   const startedRef = useRef(false);
   const aliveRef = useRef(true);
@@ -92,7 +93,7 @@ export default function LoadingScreen({ countries }: { countries: Record<string,
       if (!aliveRef.current) return;
       const job = takeNewJob();
       if (job) {
-        setTrip({ id: job.jobId, notes: job.notes });
+        setTrip({ id: job.jobId, chatId: job.chatId, notes: job.notes });
         // 새로고침 시 재연결에 쓴다.
         sessionStorage.setItem(SESSION_KEY, job.jobId);
         if (job.chatId) sessionStorage.setItem(ACTIVE_CHAT_KEY, job.chatId);
@@ -103,13 +104,13 @@ export default function LoadingScreen({ countries }: { countries: Record<string,
 
       const savedJobId = sessionStorage.getItem(SESSION_KEY);
       if (savedJobId) {
-        setTrip({ id: savedJobId, notes: [] });
         const chatId = sessionStorage.getItem(ACTIVE_CHAT_KEY);
+        setTrip({ id: savedJobId, chatId, notes: [] });
         if (chatId) {
           // 다른 탭에서 새 여행을 시작한 경우 그 메모는 섞지 않는다.
           void fetchCurrentTripChat().then(withMemoLabels).then(chat => {
             if (aliveRef.current && chat?.id === chatId && chat.jobId === savedJobId) {
-              setTrip({ id: savedJobId, notes: chat.summary.rows.filter(row => row.filled) });
+              setTrip({ id: savedJobId, chatId, notes: chat.summary.rows.filter(row => row.filled) });
             }
           }).catch(() => { /* 메모를 못 읽어도 일정은 계속 불러온다. */ });
         }
@@ -240,7 +241,7 @@ export default function LoadingScreen({ countries }: { countries: Record<string,
         const raw = (e as MessageEvent).data;
         if (raw) payload = JSON.parse(raw);
       } catch { /* 본문이 JSON이 아니면 기본 문구 */ }
-      setError(payload?.message ?? '일정 생성 중 오류가 발생했습니다.');
+      setError(payload?.message?.trim() || '일정 생성 중 오류가 발생했습니다.');
       setErrorCode(payload?.errorCode ?? null);
       setConditionalConnections(Array.isArray(payload?.conditionalConnections) ? payload.conditionalConnections : []);
       if (payload?.errorCode === 'PLANNING_011') {
@@ -249,7 +250,10 @@ export default function LoadingScreen({ countries }: { countries: Record<string,
           .then((q) => { if (aliveRef.current) setRetryBlocked(isUnbilledBlocked(q)); })
           .catch(() => { if (aliveRef.current) setRetryBlocked(false); });
       }
-      sessionStorage.removeItem(SESSION_KEY);
+      if (sessionStorage.getItem(SESSION_KEY) === jobId) {
+        sessionStorage.removeItem(SESSION_KEY);
+        sessionStorage.removeItem(ACTIVE_CHAT_KEY);
+      }
     });
 
     // 서버 complete 후 브라우저가 재연결을 시도할 때도 발화한다.
@@ -310,7 +314,7 @@ export default function LoadingScreen({ countries }: { countries: Record<string,
 
   if (failedResult) {
     return (
-      <div className="mx-auto grid min-h-[65vh] max-w-xl content-center gap-4 py-8">
+      <div className="mx-auto grid min-h-[calc(100svh-7rem)] max-w-xl content-center gap-4 py-8">
         <h1 role="alert" className="text-2xl font-bold">저장한 일정을 열지 못했어요</h1>
         <div className="flex flex-wrap gap-4 text-base font-semibold text-accent">
           <button className="min-h-11" onClick={() => void openSavedTrip(failedResult)}>다시 불러오기</button>
@@ -325,24 +329,35 @@ export default function LoadingScreen({ countries }: { countries: Record<string,
     // 생성 제한 중에도 품질 거부 사유를 보고 여행 조건을 수정할 수 있다.
     const isBlocked = errorCode === 'PLANNING_003' || errorCode === 'PLANNING_004' || retryBlocked === true;
     const guestQuotaUsed = errorCode === 'PLANNING_004';
-    // 입력 검증 실패는 "조건 수정"으로 해당 항목을, 그 외는 "다시 시도"로 확인 화면을 연다. 대화 내용은 서버에 남아 있다.
+    // 서버가 수정 항목을 알려준 경우에만 해당 위치로 이동한다.
     const isValidationError = isEnrichValidationError(errorCode);
     const focus = isValidationError ? enrichErrorFocus(errorCode) : null;
     const hasReview = conditionalConnections.length > 0;
     const pendingOnly = hasReview && conditionalConnections.every((c) => c.evidence === 'LOOKUP_INCOMPLETE');
     return (
-      <div className="mx-auto grid min-h-[65vh] w-full max-w-[1050px] content-center gap-8 px-4 py-8 sm:px-8">
+      <div className="mx-auto grid min-h-[calc(100dvh-5rem)] w-full max-w-[1050px] content-center gap-8 px-4 py-8 sm:px-8">
         <ErrorState
           className="mx-auto w-full max-w-lg"
           title={hasReview ? '교통 확인이 필요한 검토안' : undefined}
           description={error}
           errorCode={errorCode ?? undefined}
-          retryLabel={isValidationError || (errorCode === 'PLANNING_011' && (!pendingOnly || retryBlocked !== false)) ? '조건 수정' : '다시 시도'}
-          onRetry={errorCode !== 'PLANNING_011' && (isBlocked || retryBlocked === null) ? undefined : () => router.push(`${ROUTES.newTrip}${focus ? `?focus=${focus.toLowerCase()}` : ''}`)}
+          retryLabel={isValidationError || (errorCode === 'PLANNING_011' && (!pendingOnly || retryBlocked !== false)) ? '조건 수정' : '여행 메모 확인'}
+          onRetry={errorCode !== 'PLANNING_011' && (isBlocked || retryBlocked === null) ? undefined : () => {
+            if (trip && (isValidationError || errorCode === 'PLANNING_011')) {
+              rememberFailure(trip.chatId, trip.id, error);
+            }
+            router.replace(`${ROUTES.newTrip}${focus ? `?focus=${focus.toLowerCase()}` : ''}`);
+          }}
           secondaryLabel={guestQuotaUsed ? '로그인하고 계속하기' : isBlocked ? '확인' : '내 여행 보기'}
           onSecondary={() => router.push(guestQuotaUsed ? loginHrefFor(ROUTES.newTrip) : ROUTES.trips)}
         >
           {hasReview && <ConditionalConnections connections={conditionalConnections} />}
+          {trip && trip.notes.length > 0 && (
+            <details className="mt-4 text-left text-sm text-text-2">
+              <summary className="cursor-pointer py-2 font-semibold">요청한 여행 조건</summary>
+              <ConfirmedTripNotes notes={trip.notes} />
+            </details>
+          )}
         </ErrorState>
         <ReceivedItinerary streamedDays={streamedDays} />
       </div>

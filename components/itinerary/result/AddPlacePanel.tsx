@@ -46,6 +46,7 @@ function centerOf(steps: ItineraryStep[]): { lat: number; lng: number } | null {
 
 export default function AddPlacePanel({ dayNumber, steps, placeIds, disabled = false, onAdd }: Props) {
   const [keyword, setKeyword] = useState('');
+  const [range, setRange] = useState(NEAR_KM);
   const [results, setResults] = useState<{ places: Place[]; radius: number } | null>(null);
   const revision = useRef(0);
   const [searching, setSearching] = useState(false);
@@ -53,9 +54,10 @@ export default function AddPlacePanel({ dayNumber, steps, placeIds, disabled = f
   const center = centerOf(steps);
   const existing = new Set(placeIds);
 
-  const search = async (radius = NEAR_KM) => {
+  const search = async (radius = range) => {
     const q = keyword.trim();
     if (!q || !center || disabled || searching) return;
+    setRange(radius);
     const request = ++revision.current;
     setResults(null);
     setSearching(true);
@@ -103,6 +105,16 @@ export default function AddPlacePanel({ dayNumber, steps, placeIds, disabled = f
           <Search size={14} aria-hidden="true" /> {searching ? '검색 중' : '찾기'}
         </button>
       </form>
+      {range === WIDE_KM && (
+        <button type="button" disabled={disabled || searching}
+          className="mt-1 min-h-10 text-[13px] font-medium text-accent hover:underline"
+          onClick={() => {
+            if (keyword.trim()) void search(NEAR_KM);
+            else setRange(NEAR_KM);
+          }}>
+          검색 범위 {WIDE_KM}km · {NEAR_KM}km로 줄이기
+        </button>
+      )}
       {error && <p className="mt-2 text-xs text-danger">{error}</p>}
       {results && results.places.length === 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-x-2 text-[13px] text-muted">

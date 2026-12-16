@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { warmTrip } from '@/components/itinerary/result/warmMap';
 import { useEffect, useId, useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronRight, ArrowUpRight } from 'lucide-react';
 import { fetchItinerary } from '@/lib/data/itineraryService';
@@ -65,19 +66,18 @@ function Stops({ stops }: { stops: Stop[] }) {
   );
 }
 
-export default function TripDayLinks({ id, days, today, city, startDate }: {
+export default function TripDayLinks({ id, days, today, city, startDate, title: tripTitle }: {
   id: number;
   days?: RouteDay[];
   today: number;
   city: string;
   startDate: string;
+  title: string;
 }) {
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
-  if (!days) return <div className={styles.preview} aria-hidden />;
-  if (!days.length) return null;
-
-  const current = days.find(group => group.day === today) ?? days[0];
+  // 목록만 받아도 날짜와 바로가기를 사용할 수 있다. 상세가 늦거나 실패해도 같은 공간을 유지한다.
+  const current = days?.find(group => group.day === today) ?? days?.[0] ?? { day: today > 0 ? today : 1, stops: [] };
   const { day, stops } = current;
   const date = new Date(startDate);
   date.setUTCDate(date.getUTCDate() + day - 1);
@@ -86,22 +86,24 @@ export default function TripDayLinks({ id, days, today, city, startDate }: {
 
   return (
     <nav aria-label="날짜별 일정" className={styles.preview}>
-      {days.length > 1 ? (
+      {days && days.length > 1 ? (
         <button type="button" className={styles.when} aria-expanded={expanded} aria-controls={listId}
           aria-label={expanded ? '접기' : `${label} · 전체 ${days.length}일 펼치기`}
           onClick={() => setExpanded(!expanded)}>
           <span>{label}<ChevronDown size={14} aria-hidden /></span>{title}
         </button>
       ) : <div className={styles.when}><span>{label}</span>{title}</div>}
-      <Link href={ROUTES.tripDay(id, day)} prefetch={false} className={styles.dayLink}
-        aria-current={day === today ? 'date' : undefined} aria-label={daySummary(current, today)}>
-        <span className={styles.stops}><Stops stops={stops} /></span>
+      <Link href={ROUTES.tripDay(id, day)} prefetch={false} className={styles.dayLink} onPointerEnter={warmTrip} onFocus={warmTrip}
+        aria-current={day === today ? 'date' : undefined} aria-label={stops.length ? daySummary(current, today) : `${city} ${label} 바로 열기`}>
+        <span className={styles.stops} aria-busy={days === undefined}>
+          {stops.length ? <Stops stops={stops} /> : <span className="truncate font-medium text-text-2">{tripTitle}</span>}
+        </span>
         <span className={styles.visit}>일정 보기 <ArrowUpRight size={17} aria-hidden /></span>
       </Link>
-      {days.length > 1 && (
+      {days && days.length > 1 && (
         <div id={listId} className={styles.days} hidden={!expanded}>
           {days.filter(other => other !== current).map(other => (
-            <Link key={other.day} href={ROUTES.tripDay(id, other.day)} prefetch={false}
+            <Link key={other.day} href={ROUTES.tripDay(id, other.day)} prefetch={false} onPointerEnter={warmTrip} onFocus={warmTrip}
               aria-label={daySummary(other, today)}>
               <strong>{other.day}일차</strong>
               <span>{other.stops[0].name}</span>
