@@ -41,11 +41,16 @@ test.describe('public surface (anonymous)', () => {
     page.on('pageerror', (e) => errors.push(String(e.message)));
     await page.goto('/');
     await expect(page).toHaveTitle('SHG trip · 여행 플래너');
+    const description = 'AI와 대화하며 완성하는 맞춤 여행 플래너. 여행지와 취향을 이야기하면 날짜별 일정과 동선, 이동 시간, 예상 비용을 정리해 드려요.';
+    for (const selector of ['meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]']) {
+      await expect(page.locator(selector)).toHaveAttribute('content', description);
+    }
     await expect(page.locator('footer small')).toHaveText('© SHG trip');
     const site = await page.locator('script[type="application/ld+json"]').evaluateAll(nodes =>
       nodes.map(node => JSON.parse(node.textContent ?? '{}')).find(data => data['@type'] === 'WebSite')
     );
     expect(site.name).toBe('SHG trip');
+    expect(site.alternateName).toContain('myshgtrip');
     await expect(page.locator('link[rel="canonical"]')).toHaveJSProperty('href', site.url);
     await expect(page.locator('body')).not.toBeEmpty();
     expect(errors, `page errors: ${errors.join(' | ')}`).toEqual([]);
