@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" width="1240" height="472" viewBox="0 0 1240 472">
+<title id="title">일정 생성 화면을 새로고침했을 때</title><desc id="desc">세션에 저장한 작업 ID로 결과를 조회합니다. 일정 ID를 받으면 해당 일정을 열고, 404라면 같은 작업의 SSE에 다시 연결합니다.</desc>
+<rect x="0" y="0" width="1240" height="472" rx="0" fill="#0D1117" stroke="none" stroke-width="1.6"/>
+<rect x="73" y="24" width="296" height="61" rx="8" fill="#151C24" stroke="#3A444F" stroke-width="1.6"/>
+<text x="221" y="64" font-family="Pretendard, Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif" font-weight="650" font-size="25" text-anchor="middle" fill="#F0F4F8">브라우저</text>
+<path d="M221 86V443" stroke="#435468" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-dasharray="5 6"/>
+<rect x="500" y="24" width="284" height="61" rx="8" fill="#151C24" stroke="#3A444F" stroke-width="1.6"/>
+<text x="642" y="64" font-family="Pretendard, Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif" font-weight="650" font-size="25" text-anchor="middle" fill="#F0F4F8">Next.js BFF</text>
+<path d="M642 86V443" stroke="#435468" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-dasharray="5 6"/>
+<rect x="890" y="24" width="292" height="61" rx="8" fill="#151C24" stroke="#3A444F" stroke-width="1.6"/>
+<text x="1036" y="64" font-family="Pretendard, Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif" font-weight="650" font-size="25" text-anchor="middle" fill="#F0F4F8">Spring Boot API</text>
+<path d="M1036 86V443" stroke="#435468" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-dasharray="5 6"/>
+<path d="M225 149H631" stroke="#F0F4F8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path transform="translate(641 149) rotate(0)" d="M0 0 -10 -5.4 -10 5.4Z" fill="#F0F4F8"/>
+<text x="431.5" y="135" font-family="Pretendard, Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif" font-weight="600" font-size="22" text-anchor="middle" fill="#F0F4F8">저장한 jobId로 결과 조회</text>
+<path d="M646 149H1025" stroke="#F0F4F8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path transform="translate(1035 149) rotate(0)" d="M0 0 -10 -5.4 -10 5.4Z" fill="#F0F4F8"/>
+<text x="839" y="135" font-family="Consolas, SFMono-Regular, monospace" font-weight="500" font-size="21" text-anchor="middle" fill="#F0F4F8">GET …/{jobId}/result</text>
+<path d="M28 186H1212" stroke="#3A444F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="43" y="232" font-family="Pretendard, Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif" font-weight="650" font-size="21" text-anchor="start" fill="#F0F4F8">저장 완료</text>
+<path d="M1032 249H653" stroke="#AAB7C6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path transform="translate(643 249) rotate(180)" d="M0 0 -10 -5.4 -10 5.4Z" fill="#AAB7C6"/>
+<text x="839" y="235" font-family="Consolas, SFMono-Regular, monospace" font-weight="500" font-size="21" text-anchor="middle" fill="#AAB7C6">itineraryId</text>
+<path d="M638 249H232" stroke="#AAB7C6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path transform="translate(222 249) rotate(180)" d="M0 0 -10 -5.4 -10 5.4Z" fill="#AAB7C6"/>
+<text x="431.5" y="235" font-family="Pretendard, Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif" font-weight="600" font-size="22" text-anchor="middle" fill="#AAB7C6">일정 상세 화면 열기</text>
+<path d="M28 287H1212" stroke="#3A444F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="43" y="345" font-family="Pretendard, Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif" font-weight="650" font-size="21" text-anchor="start" fill="#85BBFF">결과 없음</text>
+<path d="M1032 358H653" stroke="#85BBFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path transform="translate(643 358) rotate(180)" d="M0 0 -10 -5.4 -10 5.4Z" fill="#85BBFF"/>
+<text x="839" y="344" font-family="Consolas, SFMono-Regular, monospace" font-weight="500" font-size="21" text-anchor="middle" fill="#85BBFF">404 Not Found</text>
+<path d="M638 358H232" stroke="#85BBFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path transform="translate(222 358) rotate(180)" d="M0 0 -10 -5.4 -10 5.4Z" fill="#85BBFF"/>
+<text x="431.5" y="344" font-family="Pretendard, Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif" font-weight="600" font-size="22" text-anchor="middle" fill="#85BBFF">결과를 찾지 못함</text>
+<path d="M225 428H631" stroke="#85BBFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path transform="translate(641 428) rotate(0)" d="M0 0 -10 -5.4 -10 5.4Z" fill="#85BBFF"/>
+<text x="431.5" y="414" font-family="Pretendard, Apple SD Gothic Neo, Noto Sans KR, Malgun Gothic, sans-serif" font-weight="600" font-size="22" text-anchor="middle" fill="#85BBFF">같은 작업에 다시 연결</text>
+<path d="M646 428H1025" stroke="#85BBFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path transform="translate(1035 428) rotate(0)" d="M0 0 -10 -5.4 -10 5.4Z" fill="#85BBFF"/>
+<text x="839" y="414" font-family="Consolas, SFMono-Regular, monospace" font-weight="500" font-size="21" text-anchor="middle" fill="#85BBFF">GET …/{jobId}/stream</text>
+</svg>
