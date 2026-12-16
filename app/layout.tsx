@@ -1,4 +1,4 @@
-import { defaultShareImage } from '@/lib/sharePreview';
+import { homeShareImage } from '@/lib/sharePreview';
 import { THEME_BOOT_SCRIPT } from '@/lib/themeBoot';
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono } from "next/font/google";
@@ -11,7 +11,8 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const description = "가고 싶은 곳을 말하면 날짜별 동선, 이동 시간, 예상 비용을 정리해 드려요.";
+const shareTitle = "SHG trip | 여행 일정 만들기";
+const description = "가고 싶은 곳을 한 문장으로 적으면 날짜별 동선과 이동 시간, 예상 비용을 정리해 드려요.";
 
 export const metadata: Metadata = {
   // 없으면 og:image가 빌드 환경 기준 http://localhost:3000으로 나간다.
@@ -19,14 +20,14 @@ export const metadata: Metadata = {
   title: "SHG trip · 여행 플래너",
   description,
   openGraph: {
-    title: "SHG trip · 여행 플래너",
+    title: shareTitle,
     description,
-    images: [defaultShareImage],
+    images: [homeShareImage],
     siteName: "SHG trip",
     type: "website",
     locale: "ko_KR",
   },
-  twitter: { card: "summary_large_image", images: [defaultShareImage] },
+  twitter: { card: "summary_large_image", title: shareTitle, description, images: [homeShareImage] },
   // google-adsense-account는 public/ads.txt의 게시자 ID와 같아야 AdSense가 사이트 소유를 확인한다.
   verification: { other: {
     "naver-site-verification": "aad69b2112354204435c59619a34aa93b0c0ed31",

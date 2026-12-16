@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { ArrowDownRight } from 'lucide-react';
@@ -12,15 +13,19 @@ import PhotoIntro from '@/components/landing/PhotoIntro';
 import ChatStory from '@/components/landing/ChatStory';
 import { CourseExplorer, TravelStories } from '@/components/landing/TravelStories';
 import { getLandingCourses } from '@/components/landing/landingCourses';
-import { getAllTrips } from '@/lib/trips/content';
+import { getAllTrips, SITE_URL } from '@/lib/trips/content';
 import styles from '@/components/landing/landing.module.css';
+
+export const metadata: Metadata = {
+  alternates: { canonical: SITE_URL },
+};
 
 const WEBSITE_JSON_LD = {
   '@context': 'https://schema.org',
   '@type': 'WebSite',
   name: 'SHG trip',
   alternateName: ['SHG 트립', 'myshgtrip'],
-  url: `${process.env.NEXT_PUBLIC_APP_URL || 'https://myshgtrip.com'}/`,
+  url: `${SITE_URL}/`,
 };
 
 export default function Home() {
