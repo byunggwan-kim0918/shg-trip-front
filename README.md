@@ -6,7 +6,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/result-dark.png">
-  <img src="docs/images/result-light.png" alt="경주 2박 3일 일정의 1일차 타임라인과 지도">
+  <img src="docs/images/result-light.png" alt="경주 1박 2일 일정의 1일차 시간표와 이동 경로 지도">
 </picture>
 
 ## 경주에서 저녁을 먹고 동궁과 월지까지
