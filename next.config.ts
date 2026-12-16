@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { defaultShareImage } from "./lib/sharePreview";
 
 // 스크립트 CSP는 넣지 않는다 — Next 인라인 부트스트랩·maplibre 워커·OAuth 리다이렉트를 nonce 없이 막게 된다.
 const SECURITY_HEADERS = [
@@ -40,6 +41,7 @@ const nextConfig: NextConfig = {
       destination: `${APP_URL.origin}/:path*`,
       permanent: true,
     }, ...LEGACY_APP_ROUTES.map((r) => ({ ...r, permanent: true })),
+    { source: "/opengraph-image", destination: defaultShareImage.url, permanent: true },
     // 로그인 영역의 첫 화면은 여행 목록이다. 나중에 /app에 다른 화면을 둘 수 있게 영구 이동으로 두지 않는다.
     { source: "/app", destination: "/app/trips", permanent: false }];
   },

@@ -1,13 +1,19 @@
 import type { Metadata } from 'next';
+import { defaultShareImage } from '@/lib/sharePreview';
 import Link from 'next/link';
 import PublicHeader, { PublicFooter } from '@/components/trips/PublicHeader';
 import SentenceStart from '@/components/trips/SentenceStart';
 import { getAllTrips, periodLabel, SITE_URL } from '@/lib/trips/content';
 import { REGIONS } from '@/lib/trips/regions';
 
+const shareTitle = "국내·일본 여행 코스 추천";
+const description = "도시별 추천 일정의 동선과 이동 시간, 예상 비용을 확인해 보세요.";
+
 export const metadata: Metadata = {
   title: '여행 코스 추천 | 국내·일본 도시별 일정 모음 - SHG trip',
-  description: '서울, 부산, 제주, 오사카, 교토, 후쿠오카 등 국내·일본 도시별 추천 여행 코스. 기간과 테마별로 하루 동선, 시간, 예상 비용까지 정리했습니다.',
+  description,
+  openGraph: { title: shareTitle, description, url: `${SITE_URL}/trips`, type: 'website', siteName: 'SHG trip', locale: 'ko_KR', images: [defaultShareImage] },
+  twitter: { card: 'summary_large_image', title: shareTitle, description, images: [defaultShareImage] },
   alternates: { canonical: `${SITE_URL}/trips` },
 };
 
