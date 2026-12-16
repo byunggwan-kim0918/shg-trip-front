@@ -5,11 +5,11 @@ test.describe('public surface (anonymous)', () => {
   test('카카오 스크랩에 페이지별 공유 제목과 공개 이미지가 전달된다', async ({ request }) => {
     const headers = { 'User-Agent': 'facebookexternalhit/1.1; kakaotalk-scrap/1.0' };
     const cards = [
-      ['/', 'SHG trip · 여행 플래너', 'shg-trip'],
-      ['/trips', '국내·일본 여행 코스 추천', 'shg-trip'],
-      ['/trips/kyoto', '교토 여행 코스 추천', 'kyoto'],
-      ['/trips/kyoto/1night-2days-food', '교토', 'kyoto'],
-      ['/trips/seoul', '서울 여행 코스 추천', 'shg-trip'],
+      ['/', 'SHG trip | 여행 일정 만들기', 'shg-trip-v2'],
+      ['/trips', '국내·일본 여행 코스 추천', 'travel-v1'],
+      ['/trips/kyoto', '교토 여행 코스 추천', 'kyoto-v1'],
+      ['/trips/kyoto/1night-2days-food', '교토', 'kyoto-v1'],
+      ['/trips/seoul', '서울 여행 코스 추천', 'travel-v1'],
     ];
 
     for (const [path, title, imageName] of cards) {
@@ -19,8 +19,9 @@ test.describe('public surface (anonymous)', () => {
       const images = [...head.matchAll(/<meta property="og:image" content="([^"]+)"/g)];
       expect(images, path).toHaveLength(1);
       const url = new URL(images[0][1]);
-      expect(url.pathname).toBe(`/share/${imageName}-v1.jpg`);
+      expect(url.pathname).toBe(`/share/${imageName}.jpg`);
       expect(head).toContain(`name="twitter:image" content="${url.href}"`);
+      expect(head).toContain(`name="twitter:title" content="${title}`);
       expect(head).toContain(`property="og:title" content="${title}`);
       expect(head).toContain('property="og:image:width" content="1200"');
       expect(head).toContain('property="og:image:height" content="630"');
@@ -32,14 +33,20 @@ test.describe('public surface (anonymous)', () => {
 
     const previous = await request.get('/opengraph-image', { headers, maxRedirects: 0 });
     expect(previous.status()).toBe(308);
-    expect(previous.headers().location).toBe('/share/shg-trip-v1.jpg');
+    expect(previous.headers().location).toBe('/share/shg-trip-v2.jpg');
   });
 
   test('landing page renders without JS errors', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e.message)));
     await page.goto('/');
-    await expect(page).toHaveTitle(/SHG trip/i);
+    await expect(page).toHaveTitle('SHG trip · 여행 플래너');
+    await expect(page.locator('footer small')).toHaveText('© SHG trip');
+    const site = await page.locator('script[type="application/ld+json"]').evaluateAll(nodes =>
+      nodes.map(node => JSON.parse(node.textContent ?? '{}')).find(data => data['@type'] === 'WebSite')
+    );
+    expect(site.name).toBe('SHG trip');
+    await expect(page.locator('link[rel="canonical"]')).toHaveJSProperty('href', site.url);
     await expect(page.locator('body')).not.toBeEmpty();
     expect(errors, `page errors: ${errors.join(' | ')}`).toEqual([]);
   });
@@ -225,6 +232,9 @@ test.describe('public surface (anonymous)', () => {
       json: { data: { isAuthenticated: true, user: { id: 1, guest: true } } },
     }));
     await page.route('**/api/proxy/trip-chats/current', route => route.fulfill({ json: { data: null } }));
+    await page.route('**/api/proxy/itineraries/generation-quota', route => route.fulfill({
+      json: { data: { guest: true, used: 0, remaining: 5, limit: 5, blockedUntil: null } },
+    }));
     for (const width of [320, 768, 1440]) {
       await page.setViewportSize({ width, height: 840 });
       let first;

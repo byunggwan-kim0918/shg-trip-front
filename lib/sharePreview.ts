@@ -6,14 +6,15 @@ const regionalPhotos: Record<string, string> = {
   kyoto: '교토 가모가와 풍경',
 };
 
-function previewImage(name: string, alt: string) {
-  return { url: `/share/${name}-v1.jpg`, ...size, alt };
+function previewImage(filename: string, alt: string) {
+  return { url: `/share/${filename}.jpg`, ...size, alt };
 }
 
-export const defaultShareImage = previewImage('shg-trip', '기차 창밖 풍경과 SHG trip 로고');
+export const homeShareImage = previewImage('shg-trip-v2', 'SHG trip의 하루 일정. 10시 30분 기차 도착, 11시 40분 해변 산책, 18시 30분 저녁 식사');
+export const defaultShareImage = previewImage('travel-v1', '기차 창밖 풍경과 SHG trip 로고');
 
 export function regionalShareImage(region: string) {
   return Object.hasOwn(regionalPhotos, region)
-    ? previewImage(region, regionalPhotos[region])
+    ? previewImage(`${region}-v1`, regionalPhotos[region])
     : defaultShareImage;
 }
