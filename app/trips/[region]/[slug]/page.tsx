@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { regionalShareImage } from '@/lib/sharePreview';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CalendarDays, Car, ChevronRight, MapPin, Route, Wallet, BedDouble, Lightbulb } from 'lucide-react';
@@ -46,12 +47,13 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const title = `${trip.title} | 하루별 동선·시간·예산 - SHG trip`;
   const description = describe(trip, info.name);
   const url = `${SITE_URL}/trips/${region}/${slug}`;
+  const images = [regionalShareImage(region)];
   return {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { title: trip.title, description, url, type: 'article', siteName: 'SHG trip', locale: 'ko_KR' },
-    twitter: { card: 'summary_large_image', title: trip.title, description },
+    openGraph: { title: trip.title, description, url, type: 'article', siteName: 'SHG trip', locale: 'ko_KR', images },
+    twitter: { card: 'summary_large_image', title: trip.title, description, images },
   };
 }
 

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { defaultShareImage } from '@/lib/sharePreview';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { backendFetch } from '@/lib/server/backendFetch';
@@ -61,9 +62,8 @@ export async function generateMetadata({
   const period = `${itinerary.startDate} - ${itinerary.endDate}`;
   const description = `${itinerary.destination} · ${period} · ${nightsLabel(itinerary.startDate, itinerary.endDate)}`;
 
-  // openGraph를 직접 정하면 루트 opengraph-image가 이어지지 않아 이미지를 명시한다.
   // 저장된 coverImage 컬럼은 만료된 presigned·프록시 주소라 쓰지 않는다.
-  const image = coverFromSteps(itinerary) ?? '/opengraph-image';
+  const image = coverFromSteps(itinerary) ?? defaultShareImage;
 
   return {
     title: `${title} · SHG trip`,

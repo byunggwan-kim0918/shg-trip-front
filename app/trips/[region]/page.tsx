@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { regionalShareImage } from '@/lib/sharePreview';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronRight, Car, Leaf } from 'lucide-react';
@@ -55,11 +56,14 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const title = guide?.title ?? `${info.name} 여행 코스 추천 | ${periods} 일정 모음 - SHG trip`;
   const description = guide?.description ?? `${info.name} ${periods} 추천 코스를 기간과 테마별로 모았습니다. 권역별 동선, 이동 수단, 계절 팁까지 한 번에 확인하세요.`;
   const url = `${SITE_URL}/trips/${region}`;
+  const shareTitle = `${info.name} 여행 코스 추천`;
+  const images = [regionalShareImage(region)];
   return {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { title: `${info.name} 여행 코스 추천`, description, url, type: 'website', siteName: 'SHG trip', locale: 'ko_KR' },
+    openGraph: { title: shareTitle, description, url, type: 'website', siteName: 'SHG trip', locale: 'ko_KR', images },
+    twitter: { card: 'summary_large_image', title: shareTitle, description, images },
   };
 }
 
