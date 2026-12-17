@@ -56,6 +56,83 @@ test.describe('public surface (anonymous)', () => {
     expect(errors, `page errors: ${errors.join(' | ')}`).toEqual([]);
   });
 
+  test('모바일 랜딩은 작은 반동에는 장면을 유지하고 역스크롤과 모션 설정을 따른다', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/');
+    await page.evaluate(() => document.fonts.ready);
+    const album = page.locator('section[aria-labelledby="home-title"]');
+    const chat = page.locator('#chat');
+    const move = (section: typeof album, stop: number, offset: number) =>
+      section.evaluate(async (el, { stop, offset }) => {
+        const start = window.scrollY + el.getBoundingClientRect().top;
+        const range = el.clientHeight - el.firstElementChild!.clientHeight;
+        window.scrollTo({ top: start + range * stop + offset, behavior: 'instant' });
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }, { stop, offset });
+
+    const trail = album.locator('svg').first();
+    expect(await trail.evaluate(el => getComputedStyle(el).transitionProperty)).not.toContain('margin');
+    for (const [section, stop] of [[album, .81], [chat, .55]] as const) {
+      const scene = section.locator('[data-scene]');
+      await move(section, stop, -24);
+      await expect(scene).toHaveAttribute('data-scene', '2');
+      await move(section, stop, 3);
+      await expect(scene).toHaveAttribute('data-scene', '3');
+      await move(section, stop, -3);
+      await expect(scene).toHaveAttribute('data-scene', '3');
+      await move(section, stop, -24);
+      await expect(scene).toHaveAttribute('data-scene', '2');
+    }
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(chat.locator('[data-scene]')).toHaveAttribute('data-scene', '4');
+    await expect(album.locator('figure').first()).toBeHidden();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await move(album, 0, 0);
+    await expect(album.locator('[data-scene]')).toHaveAttribute('data-scene', '0');
+  });
+
+  test('작은 화면에서 사진 크기와 읽던 대화가 유지된다', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/');
+    await page.evaluate(() => document.fonts.ready);
+    const album = page.locator('section[aria-labelledby="home-title"]');
+    const cards = album.locator('figure');
+    await expect(cards).toHaveCount(3);
+    const heights = () => cards.evaluateAll(nodes => nodes.map(n => n.clientHeight));
+    const [cardHeight] = await heights();
+    expect(cardHeight).toBeGreaterThan(0);
+    expect(await heights()).toEqual([cardHeight, cardHeight, cardHeight]);
+    await album.evaluate(el => window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top
+      + (el.clientHeight - el.firstElementChild!.clientHeight) * .65));
+    await expect(cards.last()).toHaveAttribute('data-front', 'true');
+    await expect(cards.last().locator('figcaption span')).toBeVisible();
+    expect(await heights()).toEqual([cardHeight, cardHeight, cardHeight]);
+
+    const chat = page.locator('#chat');
+    const readChat = () => chat.evaluate(el => window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top
+      + (el.clientHeight - el.firstElementChild!.clientHeight) * .6));
+    await page.setViewportSize({ width: 320, height: 480 });
+    await readChat();
+    await expect(chat.getByRole('article')).toBeInViewport({ ratio: .99 });
+
+    await page.setViewportSize({ width: 375, height: 541 });
+    await readChat();
+    for (const height of [541, 540, 539, 541]) {
+      await page.setViewportSize({ width: 375, height });
+      await expect(chat.locator('[data-scene]')).toHaveAttribute('data-scene', '3');
+      await expect(chat.getByRole('heading', { name: '대화 예시' })).toBeInViewport();
+      await expect(chat.getByRole('article')).toBeInViewport({ ratio: .99 });
+    }
+    for (const height of [390, 540, 541]) {
+      await page.setViewportSize({ width: 844, height });
+      await expect(cards.first()).toBeHidden();
+      await expect(chat.locator('[data-scene]')).toHaveAttribute('data-scene', '4');
+    }
+  });
+
   test('스크롤 대화는 시장 순서만 바꾸고 여행 사례 화살표는 코스를 함께 바꾼다', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');

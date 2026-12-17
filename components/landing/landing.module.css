@@ -46,19 +46,25 @@
 [data-scene="1"] .trail { transform: translate(1%, -54%) rotate(-2deg); }
 [data-scene="2"] .trail { transform: translate(-1%, -48%) rotate(-4deg); }
 [data-scene="3"] .trail, .albumPin:focus-within .trail { transform: translateY(-2%); }
-.deck { position: absolute; inset: 0; pointer-events: none; }
+/* 세 사진을 한 칸에 겹쳐 가장 긴 설명이 모든 인화지의 높이를 정한다. */
+.deck {
+  position: absolute;
+  inset: 0 0 2%;
+  display: grid;
+  place-content: center;
+  grid-template-columns: clamp(156px, min(28vw, 43svh), 384px);
+  pointer-events: none;
+}
 .print {
   --shift: 0%;
   --drop: 0%;
   --angle: 0deg;
   --scale: 1;
-  position: absolute;
-  top: 49%;
-  left: 50%;
+  grid-area: 1 / 1;
+  min-width: 0;
   transform-origin: 50% 60%;
-  width: clamp(156px, min(28vw, 43svh), 384px);
   margin: 0;
-  transform: translate(calc(-50% + var(--shift)), calc(-50% + var(--drop))) rotate(var(--angle)) scale(var(--scale));
+  transform: translate(var(--shift), var(--drop)) rotate(var(--angle)) scale(var(--scale));
   transition: transform .5s cubic-bezier(.23,1,.32,1), opacity .48s ease;
 }
 .print, .postcard, .stamp { background: var(--print-paper); color: var(--print-ink); }
@@ -119,7 +125,8 @@
 }
 .stamp img { width: 100%; height: auto; aspect-ratio: 1.18; object-fit: cover; }
 .stamp svg { justify-self: end; margin: 5px 3px 0 0; color: var(--print-navy); }
-@media (prefers-reduced-motion: no-preference) and (min-height: 541px) {
+@media (prefers-reduced-motion: no-preference) and (orientation: portrait),
+       (prefers-reduced-motion: no-preference) and (min-width: 961px) {
   .stamp { transition: transform .28s ease; }
   [data-scene="3"] .stamp { animation: stamp-in .65s cubic-bezier(.23,1,.32,1) .25s backwards; }
   .invite a:is(:hover, :focus-visible) .stamp { transform: translateY(-3%) rotate(11deg); }
@@ -246,7 +253,8 @@
 .ticketRow .roll > span { color: var(--muted); font-size: .9em; }
 .ticketRow > span { display: flex; align-items: center; gap: 4px; font-size: .85em; color: var(--muted); }
 .ticketRow[data-highlight="true"] > span, .ticketRow[data-fixed="true"] { color: var(--accent-weak-fg); }
-@media (prefers-reduced-motion: no-preference) and (min-height: 541px) {
+@media (prefers-reduced-motion: no-preference) and (orientation: portrait),
+       (prefers-reduced-motion: no-preference) and (min-width: 961px) {
   .messages, .sceneMeter span { transition: transform .28s cubic-bezier(.22,.65,.22,1); }
   .messages li { transition: opacity .18s ease, transform .25s ease; }
   .messages li[aria-hidden="true"] { opacity: 0; transform: translateY(12px); }
@@ -467,21 +475,28 @@
     width: 112%;
     height: min(36vw, 40svh);
     stroke-width: 1.5;
-    transition-property: margin-top, transform;
+    transition-property: translate, transform;
   }
-  .albumPin:not([data-scene="3"]):not(:focus-within) .trail { margin-top: max(-3vw, -3svh); }
+  .albumPin:not([data-scene="3"]):not(:focus-within) .trail { translate: 0 max(-3vw, -3svh); }
   .trail circle { r: 9px; }
   .mast nav { font-size: 13px; gap: 11px; }
   .mast nav a svg { display: none; }
-  .album { height: 255svh; }
-  .print {
-    width: min(38%, 20% + 64px, 40svh);
-    padding: clamp(4px, 1.2vw, 7px);
+  .album { height: 210svh; }
+  .deck { grid-template-columns: min(38%, 20% + 64px, 40svh); }
+  .print { display: flex; flex-direction: column; padding: clamp(4px, 1.2vw, 7px); }
+  .print figcaption {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    padding: 7px 1px 1px;
+    font-size: clamp(11px, 2.9vw, 13px);
+    letter-spacing: -.025em;
   }
-  .print figcaption { padding: 7px 1px 1px; font-size: clamp(11px, 2.9vw, 13px); letter-spacing: -.025em; }
+  .print figcaption > * { grid-area: 1 / 1; }
   .print time { font-size: inherit; }
-  .print[data-front="true"] time, .print[data-front="false"] figcaption span { display: none; }
-  .print[data-print="2"][data-front="false"] figcaption { justify-content: flex-end; }
+  .print[data-front="true"] time, .print[data-front="false"] figcaption span { visibility: hidden; }
+  .print[data-print="2"] time { justify-self: end; }
   .print[data-print="1"] { --shift: -54%; }
   .print[data-print="2"] { --shift: 54%; }
   [data-scene="1"] .print[data-print="0"] { --shift: -54%; --drop: 6%; --angle: -14deg; }
@@ -496,7 +511,7 @@
   }
   .stamp { padding: 4px; }
   .stamp svg { width: 12px; height: 12px; margin: 3px 2px 0 0; }
-  .chatStory { height: 238svh; }
+  .chatStory { height: 210svh; }
   .chatGrid { width: calc(100% - 34px); max-width: 480px; grid-template-columns: 1fr; gap: 12px; }
   .demoHead { margin-bottom: 6px; }
   .sceneMeter { display: none; }
@@ -515,9 +530,15 @@
   .storyCaption .textLink { margin-top: 5px; }
 }
 
-@media (max-width: 740px) and (min-height: 541px) and (prefers-reduced-motion: no-preference) {
+@media (max-width: 740px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
+  .trail, .print, .invite { transition-duration: .26s; }
+  [data-scene="3"] .print { transition-duration: .26s, .18s; }
+  [data-scene="3"] .invite:not(:focus-within) { transition-delay: .06s; }
+  [data-scene="3"] .stamp { animation: none; }
+  .roll > *, .ticketBody > *, .ticketRow > span { transition-duration: .18s; }
   .messageWindow { position: relative; height: 138px; overflow: clip; }
   .messages {
+    transition-duration: .18s;
     position: absolute;
     inset: auto 0 0;
     transform: translateY(var(--remaining, 0px));
@@ -543,7 +564,15 @@
   .ticket { --stop-height: 36px; }
 }
 
-@media (prefers-reduced-motion: reduce), (max-height: 540px), (scripting: none) {
+@media (max-width: 740px) and (orientation: portrait) and (max-height: 510px) {
+  .chatGrid { gap: 8px; padding-block: 4px; }
+  .messageWindow { max-height: 126px; }
+  .ticket header { min-height: 70px; padding-block: 4px; }
+  .ticketDay { padding-block: 6px; }
+}
+
+/* 주소창이 접히거나 펼쳐져도 높이만으로 장면 모드를 바꾸지 않는다. */
+@media (prefers-reduced-motion: reduce), (orientation: landscape) and (max-width: 960px), (scripting: none) {
   .albumPin .trail { transition: none; transform: translateY(-2%); }
   .album, .chatStory { height: auto; }
   .albumPin, .chatPin { position: relative; }
@@ -551,6 +580,7 @@
   .invite, .invite a { opacity: 1; transform: none; pointer-events: auto; }
   .chatPin { min-height: auto; }
   .chatGrid { padding-block: 36px; }
+  .messageWindow { max-height: none; }
   .messages, .messages li { transform: none; }
   .messages li { opacity: 1; }
   .storyGrid { animation: none; }

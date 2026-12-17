@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-const STATIC_SCENE = '(prefers-reduced-motion: reduce), (max-height: 540px)';
+const REVERSE_GAP_PX = 10;
 
 export default function useScrollScene(stops: readonly number[]) {
   const sectionRef = useRef<HTMLElement>(null);
@@ -14,53 +14,49 @@ export default function useScrollScene(stops: readonly number[]) {
     const pin = pinRef.current;
     if (!section || !pin) return;
 
-    const staticScene = matchMedia(STATIC_SCENE);
-    let frame = 0;
-    let distance = 1;
-    let lastScene = -1;
+    let isStatic = false;
     let visible = false;
+    let lastScene = -1;
+    let boundaries: number[] = [];
+    let reverseGap = 0;
 
     const update = () => {
-      frame = 0;
-      const progress = staticScene.matches ? 1 : -section.getBoundingClientRect().top / distance;
-      const next = stops.reduce((n, stop) => progress >= stop ? n + 1 : n, 0);
-      if (lastScene !== next) {
-        lastScene = next;
-        setScene(next);
-      }
+      const y = window.scrollY;
+      // 경계를 막 넘긴 뒤 손가락이 조금 되돌아와도 전환을 다시 시작하지 않는다.
+      const next = isStatic ? stops.length : boundaries.reduce((count, boundary, i) =>
+        y >= boundary - (i < lastScene ? reverseGap : 0) ? count + 1 : count, 0);
+      if (next === lastScene) return;
+      lastScene = next;
+      setScene(next);
     };
 
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
     const measure = () => {
-      distance = Math.max(1, section.offsetHeight - pin.offsetHeight);
-      schedule();
-    };
-    const sync = () => {
-      const active = visible && !staticScene.matches;
+      // 모션 설정과 화면별 레이아웃은 CSS에서만 결정한다.
+      isStatic = getComputedStyle(pin).position !== 'sticky';
+      const start = section.getBoundingClientRect().top + window.scrollY;
+      const distance = Math.max(1, section.offsetHeight - pin.offsetHeight);
+      boundaries = stops.map(stop => start + stop * distance);
+      reverseGap = Math.min(REVERSE_GAP_PX, distance * .04);
+      update();
+      const active = visible && !isStatic;
       pin.toggleAttribute('data-in-view', active);
-      if (active) window.addEventListener('scroll', schedule, { passive: true });
-      else window.removeEventListener('scroll', schedule);
-      // 앵커 이동으로 한 구간을 건너뛸 때도 마지막 위치를 반영한다.
-      schedule();
+      if (active) window.addEventListener('scroll', update, { passive: true });
+      else window.removeEventListener('scroll', update);
     };
     const viewport = new IntersectionObserver(entries => {
       visible = entries[entries.length - 1].isIntersecting;
-      sync();
+      measure();
     });
     const sizes = new ResizeObserver(measure);
     sizes.observe(section);
     sizes.observe(pin);
+    // 상단 안내가 나타나거나 사라지면 섹션 높이가 같아도 시작점이 바뀐다.
+    sizes.observe(document.body);
     viewport.observe(section);
-    staticScene.addEventListener('change', sync);
-    measure();
     return () => {
-      cancelAnimationFrame(frame);
       viewport.disconnect();
       sizes.disconnect();
-      window.removeEventListener('scroll', schedule);
-      staticScene.removeEventListener('change', sync);
+      window.removeEventListener('scroll', update);
     };
   }, [stops]);
 
