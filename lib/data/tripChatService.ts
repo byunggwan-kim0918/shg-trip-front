@@ -1,6 +1,6 @@
 import { authFetch } from '@/lib/api/fetchClient';
 import type { ApiResponse } from '@/lib/data/itineraryService';
-import type { TripChat, TripChatAnswerKind, TripChatSlot } from '@/lib/types/tripChat';
+import type { TripChat, TripChatAnswerKind, TripChatSlot, TripFailure } from '@/lib/types/tripChat';
 
 /** 409는 다른 탭·늦은 응답으로 화면이 낡았다는 뜻이라 다시 불러오면 된다. 503은 같은 답으로 다시 보내면 된다. */
 export class TripChatError extends Error {
@@ -38,8 +38,8 @@ function post<T>(url: string, payload: unknown): Promise<T> {
   });
 }
 
-export function fetchCurrentTripChat(): Promise<TripChat | null> {
-  return call<TripChat | null>('/api/trip-chats/current');
+export function fetchCurrentTripChat(signal?: AbortSignal): Promise<TripChat | null> {
+  return call<TripChat | null>('/api/trip-chats/current', { signal });
 }
 
 export function startTripChat(clientRequestId: string): Promise<TripChat> {
@@ -72,4 +72,18 @@ export function confirmTripChat(id: string, expectedVersion: number): Promise<Tr
 
 export function continueItineraryChat(itineraryId: number): Promise<TripChat> {
   return post<TripChat>(`/api/trip-chats/from-itinerary/${itineraryId}`, {});
+}
+
+export async function fetchTripFailure(id: string, version: number, jobId: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ jobId, expectedVersion: String(version) });
+  const data = await call<TripFailure | null>(`/api/trip-chats/${id}/failure?${query}`, { signal, cache: 'no-store' });
+  if (data === null) return null;
+  if (data.jobId !== jobId || data.chatVersion !== version || !Array.isArray(data.issues)) {
+    throw new TripChatError('지금 여행에 해당하는 결과를 확인하지 못했어요.', null, 409);
+  }
+  return data;
+}
+
+export function removeTripCondition(id: string, expectedVersion: number, jobId: string, conditionId: string) {
+  return post<TripChat>(`/api/trip-chats/${id}/remove-condition`, { expectedVersion, jobId, conditionId });
 }

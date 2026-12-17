@@ -16,6 +16,7 @@ export interface FailedAnswer extends OutgoingAnswer {
 export interface TripChatState {
   phase: 'loading' | 'ready' | 'error';
   chat: TripChat | null;
+  previousRows: TripChat['summary']['rows'] | null;
   /** 해석을 기다리는 답 */
   sending: OutgoingAnswer | null;
   /** 실패한 답. 입력창에 그대로 남겨 같은 clientTurnId로 다시 보낸다. */
@@ -42,6 +43,7 @@ export type TripChatAction =
 export const initialTripChatState: TripChatState = {
   phase: 'loading',
   chat: null,
+  previousRows: null,
   sending: null,
   failed: null,
   busy: false,
@@ -60,20 +62,31 @@ export function tripChatReducer(state: TripChatState, action: TripChatAction): T
     case 'send':
       return { ...state, sending: action.answer, failed: null, notice: null };
     case 'sent':
-      return { ...state, chat: action.chat, sending: null, failed: null };
+      return {
+        ...state, chat: action.chat, sending: null, failed: null,
+        previousRows: state.chat?.id === action.chat.id && (state.chat.question?.kind === 'EDIT' || !state.chat.question)
+          ? state.chat.summary.rows : null,
+      };
     case 'sendFailed':
       return state.sending
-        ? { ...state, chat: action.chat ?? state.chat, sending: null, failed: { ...state.sending, message: action.message } }
+        ? { ...state, chat: action.chat ?? state.chat, previousRows: null, sending: null, failed: { ...state.sending, message: action.message } }
         : state;
     case 'busy':
       return { ...state, busy: true, notice: null };
     case 'done':
-      return { ...state, chat: action.chat, busy: false, failed: null };
+      return { ...state, chat: action.chat, previousRows: null, busy: false, failed: null };
     case 'busyFailed':
-      return { ...state, chat: action.chat ?? state.chat, busy: false, notice: action.message };
+      return { ...state, chat: action.chat ?? state.chat, previousRows: null, busy: false, notice: action.message };
     case 'refreshed':
-      return { ...state, chat: action.chat };
+      if (state.chat?.id !== action.chat.id || state.chat.version > action.chat.version) return state;
+      return { ...state, chat: action.chat, previousRows: null };
     default:
       return state;
   }
+}
+
+/** 서버의 fixes는 생성 전에 반드시 해결해야 하는 조건이다. 부분 날짜의 표시 여부와는 별개다. */
+export function canConfirmTripChat(chat: TripChat) {
+  return (chat.status === 'REVIEW' || chat.status === 'CONFIRMED')
+    && !chat.confirming && chat.pending == null && chat.summary.ready === true && chat.summary.fixes.length === 0;
 }

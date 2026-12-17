@@ -49,7 +49,7 @@ export function TravelStories({ courses }: { courses: LandingCourse[] }) {
         </ol>
         <div className={styles.storyCaption}>
           <p>{course.city} 첫날</p>
-          <h2>{course.headline}</h2>
+          <h2><span className="sr-only">{course.city} 여행 사례 · </span>{course.headline}</h2>
           <Link href={course.href} className={styles.textLink}>전체 일정 보기 <ArrowDownRight size={17} aria-hidden /></Link>
         </div>
       </div>

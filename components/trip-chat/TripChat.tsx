@@ -9,13 +9,15 @@ import QuestionCard from '@/components/trip-chat/QuestionCard';
 import TripSummary from '@/components/trip-chat/TripSummary';
 import ThinkingBubble from '@/components/trip-chat/ThinkingBubble';
 import HistoryModal from '@/components/trip-chat/HistoryModal';
+import { useTripFailure } from '@/lib/hooks/useTripFailure';
+import FailureDetails from './FailureDetails';
 import PlanDraft from './PlanDraft';
 import { destinationIdeas } from './travelIdeas';
 import type { PlanPlaces } from '@/lib/trips/planPlaces';
 import GenerationQuotaBadge from '@/components/itinerary/GenerationQuotaBadge';
 import { useTripChat } from '@/lib/hooks/useTripChat';
 import { useGenerationQuota } from '@/lib/hooks/useGenerationQuota';
-import { ACTIVE_JOB_KEY, NEW_TRIP_JOB_KEY } from '@/lib/constants/newTrip';
+import { ACTIVE_CHAT_KEY, ACTIVE_JOB_KEY, NEW_TRIP_JOB_KEY } from '@/lib/constants/newTrip';
 import type { TripChatExchange, TripChatSlot } from '@/lib/types/tripChat';
 import { ROUTES } from '@/lib/routes';
 import { conversationTitle, displayQuestion, withMemoLabels } from './questionCopy';
@@ -27,22 +29,29 @@ const quietButton =
 const SLOTS: ReadonlySet<string> = new Set(['CITY', 'DATES', 'COMPANY', 'MOOD', 'TRANSPORT', 'ANCHORS', 'EXTRAS']);
 
 export default function TripChat({ places }: { places: PlanPlaces }) {
-  const focus = useSearchParams().get('focus')?.toUpperCase();
+  const params = useSearchParams();
+  const focus = params.get('focus')?.toUpperCase();
+  const city = params.get('city');
+  const prefillCity = city && Object.hasOwn(places, city) ? city : null;
   const focusSlot = focus && SLOTS.has(focus) ? (focus as TripChatSlot) : null;
   const router = useRouter();
-  const { state, failure, resumed, send, goBack, edit, restart, confirm } = useTripChat();
+  const { state, failure, resumed, send, goBack, edit, restart, confirm, removeCondition } = useTripChat(!!prefillCity);
   const { quota, canGenerate, refetch } = useGenerationQuota();
   const [historyOpen, setHistoryOpen] = useState(false);
   // 확인 성공 뒤 화면을 옮기기 전까지 버튼이 다시 켜지면 같은 조건으로 생성이 한 번 더 시작된다.
   const [launching, setLaunching] = useState(false);
   const [activeJob] = useState(() => {
     try {
-      return typeof window !== 'undefined' && !!sessionStorage.getItem(ACTIVE_JOB_KEY);
+      return typeof window === 'undefined' ? null : {
+        id: sessionStorage.getItem(ACTIVE_CHAT_KEY), jobId: sessionStorage.getItem(ACTIVE_JOB_KEY),
+      };
     } catch {
-      return false;
+      return null;
     }
   });
-  const { sending, failed, busy, notice } = state;
+  const { sending, failed, notice } = state;
+  const previous = useTripFailure(state.chat);
+  const busy = state.busy || state.chat?.pending != null || !!state.chat?.confirming;
   const chat = useMemo(() => withMemoLabels(state.chat), [state.chat]);
   // 다른 항목을 수정하고 돌아와도 아직 보내지 않은 메모는 같은 여행에 남겨 둔다.
   const [draft, setDraft] = useState<{ chatId: string; text: string } | null>(null);
@@ -117,12 +126,13 @@ export default function TripChat({ places }: { places: PlanPlaces }) {
       : memoTitle;
 
   const onConfirm = async () => {
+    if (launching || busy || previous.loading || previous.stale) return;
     setLaunching(true);
     const result = await confirm();
-    if (result?.jobId) {
+    if (result?.status === 'CONFIRMED' && !result.confirming && result.jobId) {
       try {
         sessionStorage.setItem(NEW_TRIP_JOB_KEY,
-          JSON.stringify({ jobId: result.jobId, chatId: result.id, notes: planNotes }));
+          JSON.stringify({ jobId: result.jobId, chatId: result.id, notes: withMemoLabels(result)?.summary.rows.filter(row => row.filled) ?? [] }));
       } catch { /* 저장이 막히면 생성 화면이 작업을 찾지 못하고 이 화면으로 돌려보낸다 */ }
       router.push(ROUTES.generating);
       return;
@@ -135,7 +145,21 @@ export default function TripChat({ places }: { places: PlanPlaces }) {
     <div className={opening ? styles.opening : conversationLayout}>
       <div className="min-w-0">
         <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
-        {failure && (
+        {previous.error && (
+          <p role="status" className="mb-3 text-sm text-muted">
+            {previous.error}
+            <button type="button" className="ml-2 min-h-11 font-semibold text-accent"
+              onClick={previous.stale ? () => window.location.reload() : previous.retry}>
+              {previous.stale ? '새로고침' : '다시 확인'}
+            </button>
+          </p>
+        )}
+        {previous.failure ? (
+          <FailureDetails key={chat.id + ':' + chat.version + ':' + chat.jobId} result={previous.failure}
+            disabled={busy || !!sending || launching}
+            onEdit={slot => void edit(slot)}
+            onRemove={id => { if (previous.failure) void removeCondition(chat.id, previous.failure, id); }} />
+        ) : failure && (
           <aside role="alert" className="mb-5 border-l-2 border-accent pl-3 text-sm leading-relaxed text-text-2 [overflow-wrap:anywhere]">
             <p className="mb-1 font-semibold text-foreground">이전 생성 결과</p>
             {failure}
@@ -160,7 +184,7 @@ export default function TripChat({ places }: { places: PlanPlaces }) {
         {resumed && waitingAnswer === null && (
           <p className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-muted">
             작성 중인 여행
-            <button type="button" onClick={() => void restart()} disabled={busy} className="underline underline-offset-4 hover:text-foreground pointer-coarse:min-h-11">
+            <button type="button" onClick={() => void restart()} disabled={busy || !!sending || launching} className="underline underline-offset-4 hover:text-foreground pointer-coarse:min-h-11">
               새로 시작
             </button>
           </p>
@@ -181,7 +205,7 @@ export default function TripChat({ places }: { places: PlanPlaces }) {
               <QuestionCard
                 key={`${question.id}:${failed?.questionId === question.id ? failed.clientTurnId : ''}`}
                 opening={opening}
-                question={question}
+                question={opening && prefillCity && !question.prefill ? { ...question, prefill: prefillCity } : question}
                 failed={failed}
                 disabled={busy}
                 onSend={(kind, text) => void send(question.id, kind, text)}
@@ -193,15 +217,16 @@ export default function TripChat({ places }: { places: PlanPlaces }) {
           <TripSummary
             chat={chat}
             title={memoTitle}
+            previousRows={state.previousRows}
             historyButton={historyButton}
             note={draft?.chatId === chat.id ? draft.text : ''}
             onNoteChange={text => setDraft(text ? { chatId: chat.id, text } : null)}
             focusSlot={focusSlot}
             sending={sending}
             failed={failed}
-            busy={busy}
+            busy={busy || previous.loading || !!previous.stale}
             launching={launching}
-            activeJob={activeJob}
+            activeJob={!!activeJob && activeJob.id === chat.id && !!chat.jobId && activeJob.jobId === chat.jobId}
             notice={notice}
             quota={quota}
             canGenerate={canGenerate}

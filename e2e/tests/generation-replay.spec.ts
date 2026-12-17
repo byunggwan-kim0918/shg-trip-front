@@ -59,7 +59,7 @@ async function swapThroughScreen(page: Page, id: number, step: ItineraryStep) {
   const dialog = page.getByRole('dialog', { name: '방문 장소 변경' });
   for (const [index, option] of step.alternatives.entries()) {
     const previewed = page.waitForResponse((res) => res.request().method() === 'GET'
-      && res.url().endsWith(`/steps/${step.id}/alternatives/${option.id}/preview`));
+      && new URL(res.url()).pathname.endsWith(`/steps/${step.id}/alternatives/${option.id}/preview`));
     await stepCard.locator('button[aria-haspopup="dialog"]').nth(index).click();
     const previewResponse = await previewed;
     expect(previewResponse.ok()).toBe(true);
@@ -69,7 +69,7 @@ async function swapThroughScreen(page: Page, id: number, step: ItineraryStep) {
       continue;
     }
     const saved = page.waitForResponse((res) => res.request().method() === 'PATCH'
-      && res.url().endsWith(`/steps/${step.id}/select-alternative`));
+      && new URL(res.url()).pathname.endsWith(`/steps/${step.id}/select-alternative`));
     await dialog.getByRole('button', { name: '바꾸기' }).click();
     expect((await saved).ok()).toBe(true);
     const selected = option.place;
@@ -190,7 +190,7 @@ test.describe('@replay guest generation without LLM', () => {
     await page.getByRole('button', { name: '찾기' }).click();
     const add = page.getByRole('button', { name: '넣기' }).first();
     await expect(add).toBeVisible({ timeout: 15_000 });
-    const inserted = page.waitForResponse((res) => res.request().method() === 'POST' && res.url().endsWith('/steps'));
+    const inserted = page.waitForResponse((res) => res.request().method() === 'POST' && new URL(res.url()).pathname.endsWith('/steps'));
     await add.click();
     expect((await inserted).ok()).toBe(true);
     await expect.poll(async () => (await page.evaluate(async (tripId) => {
@@ -201,7 +201,7 @@ test.describe('@replay guest generation without LLM', () => {
     expect(added).toBeTruthy();
     await assertDayTimes(page, await stepsFor(page, id), 1);
     await card(page, added!.id).locator('xpath=../..').getByRole('button', { name: '장소 삭제' }).click();
-    const deleted = page.waitForResponse((res) => res.request().method() === 'DELETE' && res.url().endsWith(`/steps/${added!.id}`));
+    const deleted = page.waitForResponse((res) => res.request().method() === 'DELETE' && new URL(res.url()).pathname.endsWith(`/steps/${added!.id}`));
     await page.getByRole('dialog', { name: '일정에서 이 장소를 뺄까요?' }).getByRole('button', { name: '삭제' }).click();
     expect((await deleted).ok()).toBe(true);
     await expect(card(page, added!.id)).toHaveCount(0);
@@ -221,7 +221,7 @@ test.describe('@replay guest generation without LLM', () => {
       await handle.press('ArrowDown');
       await expect(page.getByText(/번째 자리 위에 있어요/).last()).toContainText(`${index + 2}번째`);
       const reordered = page.waitForResponse((res) => res.request().method() === 'PATCH'
-        && res.url().endsWith('/steps/reorder'), { timeout: 30_000 });
+        && new URL(res.url()).pathname.endsWith('/steps/reorder'), { timeout: 30_000 });
       await handle.press('Space');
       const response = await reordered;
       const current = await stepsFor(page, id);

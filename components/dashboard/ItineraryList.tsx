@@ -200,6 +200,16 @@ export default function ItineraryList({ itineraries }: Props) {
   );
 
   // 본문 버튼과 메뉴·사진 출처를 형제로 두어 키보드로 메뉴를 열 때 일정으로 이동하지 않는다.
+  const variants = useMemo(() => {
+    const counts = new Map<string, number>();
+    return new Map(ordered.all.map(item => {
+      const city = destinationKey(item.destination);
+      const index = counts.get(city) ?? 0;
+      counts.set(city, index + 1);
+      return [item.id, index] as const;
+    }));
+  }, [ordered]);
+
   const renderTrip = (item: ItinerarySummary) => {
     const primary = item === featured;
     const city = normalizeText(item.destination);
@@ -224,7 +234,7 @@ export default function ItineraryList({ itineraries }: Props) {
           aria-label={`${title} · ${period} · ${action}`}
           className={styles.openTrip} />
         <div className={styles.cover}>
-          <DestinationThumbnail city={city} trip={item}
+          <DestinationThumbnail city={city} trip={item} variant={variants.get(item.id)}
             regionalCovers={covers.get(destinationKey(item.destination))} />
         </div>
         {primary && <span className={styles.departure}>{departureLabel(item, now)}</span>}

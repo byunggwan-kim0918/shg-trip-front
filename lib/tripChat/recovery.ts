@@ -5,8 +5,9 @@ import { resolveParticles } from '@/lib/utils/text';
 type Failure = { chatId: string | null; jobId: string; reason: string; expires: number };
 let pending: Failure | null = null;
 
-export function rememberFailure(chatId: string | null, jobId: string, message: string) {
-  pending = { chatId, jobId, reason: resolveParticles(message), expires: Date.now() + 60_000 };
+export function rememberFailure(chatId: string | null, jobId: string, message: string, code?: string | null) {
+  const reason = code === 'PLANNING_011' ? message : resolveParticles(message);
+  pending = { chatId, jobId, reason, expires: Date.now() + 60_000 };
 }
 
 export function takeFailure() {
@@ -24,7 +25,7 @@ export function hasTripInput(chat: TripChat) {
 export function failureReason(failure: Failure, chat: TripChat | null) {
   if (chat && failure.chatId && failure.chatId !== chat.id) return null;
   if (!chat || !hasTripInput(chat)) return '이전 여행 메모를 불러올 수 없어요. 여행 조건을 다시 입력해 주세요.';
-  if (!failure.chatId) return null;
-  if (chat.jobId && chat.jobId !== failure.jobId) return null;
+  // 편집을 시작하거나 취소하면 같은 상담에도 이전 작업 번호가 남지 않는다.
+  if (!failure.chatId || chat.confirming || chat.status !== 'CONFIRMED' || chat.jobId !== failure.jobId) return null;
   return failure.reason;
 }

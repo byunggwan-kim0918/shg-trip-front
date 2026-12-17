@@ -8,7 +8,7 @@ import ExampleChips from '@/components/trip-chat/ExampleChips';
 import { TripAvatar } from '@/components/common/TripMascot';
 import GenerationQuotaBadge from '@/components/itinerary/GenerationQuotaBadge';
 import type { GenerationQuota } from '@/lib/data/itineraryService';
-import type { FailedAnswer, OutgoingAnswer } from '@/lib/tripChat/reducer';
+import { canConfirmTripChat, type FailedAnswer, type OutgoingAnswer } from '@/lib/tripChat/reducer';
 import type { TripChat, TripChatFix, TripChatSlot } from '@/lib/types/tripChat';
 import { ROUTES } from '@/lib/routes';
 import { NOTE_PLACEHOLDER } from './questionCopy';
@@ -18,6 +18,7 @@ const EXTRA_QUESTION_ID = 'extra';
 interface Props {
   chat: TripChat;
   title: string;
+  previousRows: TripChat['summary']['rows'] | null;
   historyButton: ReactNode;
   note: string;
   onNoteChange: (text: string) => void;
@@ -38,11 +39,11 @@ interface Props {
 }
 
 export default function TripSummary({
-  chat, title, historyButton, note, onNoteChange, focusSlot, sending, failed, busy, launching, activeJob,
+  chat, title, previousRows, historyButton, note, onNoteChange, focusSlot, sending, failed, busy, launching, activeJob,
   notice, quota, canGenerate, onEdit, onSend, onConfirm,
 }: Props) {
   const fix = chat.summary.fixes[0] ?? null;
-  const confirmed = chat.status === 'CONFIRMED' && !launching;
+  const confirmed = chat.status === 'CONFIRMED' && !launching && !chat.confirming;
   const working = busy || launching || sending !== null;
   const focusRowRef = useRef<HTMLDivElement>(null);
   const focusEditRef = useRef<HTMLButtonElement>(null);
@@ -50,9 +51,6 @@ export default function TripSummary({
   const sendingNote = sending?.questionId === EXTRA_QUESTION_ID;
   const failedNote = failed?.questionId === EXTRA_QUESTION_ID ? failed : null;
   const hasDraft = note.trim().length > 0;
-  // 추가 조건을 보내 바뀐 행만 잠깐 칠해 어디에 반영됐는지 보이게 한다.
-  const [firstValues] = useState(() => new Map(chat.summary.rows.map((r) => [r.slot, r.value])));
-
   // 생성 화면의 "조건 수정"으로 돌아오면 그 항목을 보이고 수정 버튼에 포커스한다.
   useEffect(() => {
     if (focusSlot === 'EXTRAS' && !focusRowRef.current) {
@@ -83,10 +81,16 @@ export default function TripSummary({
         </p>
       )}
 
+      {chat.pending && (
+        <p role="status" className="mt-4 text-sm text-muted [overflow-wrap:anywhere]">
+          답변을 반영하고 있어요. <span className="text-foreground">{chat.pending}</span>
+        </p>
+      )}
       <dl className="mt-[23px]">
         {chat.summary.rows.map((row, i) => {
           const focused = row.slot === focusSlot;
-          const changed = firstValues.get(row.slot) !== row.value;
+          const previous = previousRows?.find(item => item.slot === row.slot);
+          const changed = previous && (previous.value !== row.value || previous.filled !== row.filled);
           return (
             <div
               key={`${row.slot}|${row.value}`}
@@ -99,6 +103,12 @@ export default function TripSummary({
               <dt className="text-sm text-muted">{row.label}</dt>
               <dd className="min-w-0 text-foreground [overflow-wrap:anywhere]">
                 {row.value}
+                {changed && (
+                  <details className="mt-1 text-xs text-muted">
+                    <summary className="cursor-pointer py-2 text-accent">변경 전 {row.label} 보기</summary>
+                    <p>{previous.value}</p>
+                  </details>
+                )}
                 {row.notes.map((note) => (
                   <span key={note} className="mt-[3px] block text-xs leading-[1.7] text-muted">{note}</span>
                 ))}
@@ -149,11 +159,11 @@ export default function TripSummary({
       <button
         type="button"
         onClick={onConfirm}
-        disabled={!chat.summary.ready || !canGenerate || working || hasDraft}
-        aria-busy={launching}
+        disabled={!canConfirmTripChat(chat) || !canGenerate || working || hasDraft}
+        aria-busy={launching || chat.confirming}
         className="mt-[19px] flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl bg-accent px-5 text-base font-[650] text-accent-fg transition-[filter,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:brightness-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100"
       >
-        {launching ? '요청 중…' : confirmed ? '일정 다시 만들기' : '일정 만들기'}
+        {chat.confirming ? '생성 요청 확인 중…' : launching ? '요청 중…' : confirmed ? '일정 다시 만들기' : '일정 만들기'}
         <ArrowRight size={19} aria-hidden="true" />
       </button>
       {notice && (
@@ -189,7 +199,8 @@ function FixBlock({ fix, sending, failed, disabled, onSend }: {
           placeholder={fix.placeholder ?? '답변 입력'}
           label={fix.title}
           disabled={disabled}
-          hint={sending ? '답변을 정리하고 있어요' : null}
+          hint={sending ? '답변을 정리하고 있어요'
+            : fix.slot === 'DATES' && fix.examples.includes(text) ? '입력란에만 넣었어요. 화살표를 누르면 전송돼요.' : null}
           sendLabel="보내기"
         />
         {failed && <p role="alert" className="mt-2 text-xs text-danger">{failed.message}</p>}

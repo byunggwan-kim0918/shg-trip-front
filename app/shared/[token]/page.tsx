@@ -4,6 +4,7 @@ import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { backendFetch } from '@/lib/server/backendFetch';
 import { clientIpHeaderFrom } from '@/lib/server/requestGuards';
+import { publicItinerary } from '@/lib/itinerary/publicItinerary';
 import type { Itinerary } from '@/lib/types/itinerary';
 import { normalizeText } from '@/lib/utils/text';
 import { nightsLabel } from '@/lib/utils/tripStatus';
@@ -30,7 +31,7 @@ async function fetchShared(token: string): Promise<Itinerary | null> {
   if (!res.ok) throw new Error(`shared itinerary fetch failed: ${res.status}`);
   const body: ApiEnvelope<Itinerary> = await res.json();
   if (!body.success) throw new Error('shared itinerary fetch failed');
-  return body.data;
+  return publicItinerary(body.data);
 }
 
 /** 첫 스텝은 대개 공항·역이라 사진이 있는 관광지를 먼저 고른다. */
@@ -92,6 +93,5 @@ export default async function SharedPage({
   // 상태 코드 404로 응답해야 검색엔진이 만료 링크를 빈 페이지로 색인하지 않는다.
   if (!itinerary) notFound();
 
-  // 품질 안내에는 사용자가 적은 장소 이름이 들어 있어 공유 화면 페이로드에 싣지 않는다.
-  return <SharedItineraryView itinerary={{ ...itinerary, qualityNotices: undefined }} />;
+  return <SharedItineraryView itinerary={itinerary} />;
 }

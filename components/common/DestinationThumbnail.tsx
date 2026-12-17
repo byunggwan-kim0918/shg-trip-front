@@ -15,9 +15,10 @@ interface Props {
   city: string;
   trip?: Cover;
   regionalCovers?: Cover[];
+  variant?: number;
 }
 
-export default function DestinationThumbnail({ city, trip, regionalCovers = [] }: Props) {
+export default function DestinationThumbnail({ city, trip, regionalCovers = [], variant }: Props) {
   const [failed, setFailed] = useState<string[]>([]);
   const original = destinationPhoto(city);
   const candidates = [
@@ -27,7 +28,7 @@ export default function DestinationThumbnail({ city, trip, regionalCovers = [] }
     ...regionalCovers.map(owner => ({ src: proxyImageUrl(owner.coverImage), owner })),
   ];
   const chosen = candidates.find(({ src }) => src && !failed.includes(src));
-  if (!chosen?.src) return <DestinationLandscape city={city} variant={trip?.id} />;
+  if (!chosen?.src) return <DestinationLandscape city={city} variant={variant ?? trip?.id} />;
   const { src, owner } = chosen;
 
   return <>

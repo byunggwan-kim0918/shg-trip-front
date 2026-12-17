@@ -30,13 +30,19 @@ export interface MapStyle {
   domestic?: boolean;
 }
 
-/**
- * 모바일 폭에서 "Leaflet |" 접두어까지 붙으면 표기가 두 줄로 넘친다. Leaflet(BSD)은 지도 위 표기 의무가 없어 접두어만 뺀다.
- */
-function AttributionPrefix() {
+function MapLifecycle() {
   const map = useMap();
   useEffect(() => {
+    // 좁은 지도에서도 출처가 한 줄에 들어가도록 Leaflet 접두어만 뺀다.
     map.attributionControl?.setPrefix(false);
+
+    // Leaflet 1.9.4의 stop()은 줌 종료 타이머를 취소하지 않는다. 제거한 지도에서만
+    // _onZoomTransitionEnd가 사라진 mapPane을 참조하지 않도록 처리한다.
+    const cancelPendingZoom = () => {
+      if ('_animatingZoom' in map && map._animatingZoom === true) map._animatingZoom = false;
+    };
+    map.on('unload', cancelPendingZoom);
+    return () => { map.off('unload', cancelPendingZoom); };
   }, [map]);
   return null;
 }
@@ -98,7 +104,7 @@ export default function MapBase({ visible = true, ...props }: MapStyle & { visib
       ) : visible && (
         <TileLayer className="shg-raster-map" url={RASTER_FALLBACK} attribution={RASTER_ATTRIBUTION} maxZoom={TILE_MAX_ZOOM} />
       )}
-      <AttributionPrefix />
+      <MapLifecycle />
     </>
   );
 }

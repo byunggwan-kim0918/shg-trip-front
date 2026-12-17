@@ -9,7 +9,7 @@ import { useItineraryStore } from '@/lib/stores/useItineraryStore';
 import { groupStepsByDay, type ItineraryStep } from '@/lib/types/itinerary';
 import { formatBudget, toMinutes } from '@/lib/utils/format';
 import { displayName } from '@/lib/utils/placeName';
-import { finalizeItinerary, shareItinerary, updateItinerary } from '@/lib/data/itineraryService';
+import { fetchItinerary, finalizeItinerary, shareItinerary, updateItinerary } from '@/lib/data/itineraryService';
 import Toast from '@/components/common/Toast';
 import ConfirmModal from '@/components/common/ConfirmModal';
 import EditItineraryModal from './EditItineraryModal';
@@ -92,6 +92,7 @@ export default function ResultLayout() {
 
   const handleShare = useCallback(async () => {
     if (!currentItinerary || sharing) return;
+    const { fillRevision } = useItineraryStore.getState();
     setSharing(true);
     setShareNotice(null);
     setPendingShare(null);
@@ -106,11 +107,21 @@ export default function ResultLayout() {
         // Safari는 서버 응답을 기다린 뒤의 클립보드 쓰기를 막아서, 링크를 남겨 두고 한 번 더 누르게 한다.
         setPendingShare({ itineraryId: currentItinerary.id, url, days });
       }
+      // 최초 링크 발급은 서버 버전을 바꾼다. 같은 화면에 머물며 편집하지 않았을 때만 동기화한다.
+      if (currentItinerary.revision != null) {
+        const fresh = await fetchItinerary(currentItinerary.id).catch(() => null);
+        const state = useItineraryStore.getState();
+        if (fresh?.id === currentItinerary.id && fresh.revision != null && fresh.revision > currentItinerary.revision &&
+            state.fillRevision === fillRevision && state.currentItinerary === currentItinerary &&
+            !state.isEditingSteps && !state.isSelectingAlternative) {
+          refreshCurrentItinerary(fresh);
+        }
+      }
     } catch (e) {
       flashShareNotice(e instanceof Error ? e.message : '공유 링크 생성에 실패했어요.');
     }
     setSharing(false);
-  }, [currentItinerary, sharing, flashShareNotice]);
+  }, [currentItinerary, sharing, flashShareNotice, refreshCurrentItinerary]);
 
   const copyPendingShare = useCallback(async () => {
     if (!pendingShare) return;
@@ -528,9 +539,9 @@ export default function ResultLayout() {
       <ConfirmModal
         open={stepToDelete != null}
         title="일정에서 이 장소를 뺄까요?"
-        message={stepToDelete?.place && !stepToDelete.fixed
-          ? `‘${displayName(stepToDelete.place)}’ 방문을 삭제하면 바로 저장돼요. 장소를 다시 넣어도 메모와 대안은 복원되지 않아요.`
-          : '삭제하면 바로 저장되며 되돌릴 수 없습니다. 남은 구간의 이동 시간을 다시 계산합니다.'}
+        message={stepToDelete?.place && currentItinerary?.revision != null
+          ? `‘${displayName(stepToDelete.place)}’ 방문을 삭제하면 바로 저장돼요. 다른 변경을 저장하거나 화면을 벗어나면 되돌릴 수 없어요.`
+          : '삭제하면 바로 저장돼요. 남은 구간의 이동 시간을 다시 계산해요.'}
         confirmLabel="삭제"
         danger
         busy={isEditingSteps}

@@ -3,9 +3,9 @@ import SiteHeader from '@/components/common/PublicHeader';
 import ThemeToggle from '@/components/common/ThemeToggle';
 import AuthNavLink from './AuthNavLink';
 
-export default function PublicHeader() {
+export default function PublicHeader({ detail = false }: { detail?: boolean }) {
   return (
-    <SiteHeader className="sticky top-0 z-50 bg-surface">
+    <SiteHeader className="sticky top-0 z-50 bg-surface" width={detail ? 'article' : 'list'}>
       <nav aria-label="여행 메뉴" className="flex items-center gap-3 text-sm font-medium sm:gap-6">
         <Link href="/trips" className="inline-flex min-h-11 items-center hover:text-accent">
           여행 코스

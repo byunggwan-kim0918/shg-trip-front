@@ -69,7 +69,7 @@ async function mockApis(page: Page, opts: { detail?: Json; list?: Json[] } = {})
     route.fulfill(ok({ content: list, totalElements: list.length, totalPages: 1, number: 0, size: 20 })));
   await page.route(`**/api/proxy/itineraries/${ID}`, (route: Route) =>
     route.fulfill(ok(opts.detail ?? itinerary([DAY2_NOTICE, `여행 전체 · ${TRIP_NOTICE}`], PORK))));
-  await page.route(`**/api/proxy/itineraries/${ID}/steps/4/select-alternative`, (route: Route) =>
+  await page.route(url => url.pathname === `/api/proxy/itineraries/${ID}/steps/4/select-alternative`, (route: Route) =>
     route.fulfill(ok(itinerary([`여행 전체 · ${TRIP_NOTICE}`, NEW_DAY_NOTICE], GALBI))));
   await page.route(`**/api/proxy/itineraries/${ID}/steps/4/alternatives/41/preview`, (route: Route) => route.fulfill(ok({
     incoming: null, outgoing: null, costBefore: 10000, costAfter: 30000, openAtTime: null, closedThatDay: false,
@@ -498,7 +498,10 @@ test.describe('quality status', () => {
     await expect(details).toBeHidden();
     await expect(page.getByText(/배 왕복/)).toHaveCount(0);
     // 금액을 모르는 항목이 있는 합계는 "이상"이고 상태 설명을 붙이지 않는다.
-    await expect(page.getByText('70,240원 이상')).toBeVisible();
+    // Esc로 닫힌 뒤 close 이벤트에서 상세 요약이 정리될 때까지 기다린다.
+    const total = page.getByText('70,240원 이상', { exact: true });
+    await expect(total).toHaveCount(1);
+    await expect(total).toBeVisible();
     await expect(page.getByText(/부분 합계|합계에 넣지/)).toHaveCount(0);
   });
 

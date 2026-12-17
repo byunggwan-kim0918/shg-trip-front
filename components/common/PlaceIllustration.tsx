@@ -53,13 +53,9 @@ function Table({ icon }: PlaceArt) {
         </>
       ) : (
         <>
-          <path d="M32 54v4q8 3 16 0v-4" fill={sky} />
-          <path fill={white} d="M14 34q4 23 26 23t26-23" />
-          <path fill={white} d="M14 34c0-10 53-11 52 0s-53 10-52 0Z"/>
-          <path fill={wheat} stroke="none" d="M18 35q25-8 44 0-20 9-44 0Z"/>
-          <path d="M20 37c7-6 27-7 40-1m-36 1 8-5 7 2-4 5m3-2 8-5 6 4-2 2" stroke={blue} />
-          <path d="M48 35 64 13M52 36l16-20M17 42q22 9 46 0" />
-          <path stroke={blue} strokeWidth="1" d="M26 24c-4-4 4-5 0-10m10 9c-6-4 5-7 0-13m9 14c-4-4 3-5 0-9M22 45l8 8m-3-7 9 10m-4-9 9 9m-4-9 9 9m-4-9 8 8m-3-9 7 7m-2-8 6 5" />
+          <circle cx="40" cy="39" r="20" fill={white} />
+          <circle cx="40" cy="39" r="14" fill={cream} stroke={blue} strokeWidth="1.4" />
+          <path d="M11 22v10q3 4 6 0V22m-3 0v34M66 55V23q-6 5-5 17h5" fill="none" />
         </>
       )}
     </g>

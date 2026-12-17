@@ -43,7 +43,7 @@ function step(id: number, day: number, order: number, start: string, end: string
 
 function itinerary(lunch: Json): Json {
   return {
-    id: ID, title: '부산 바다 2일', destination: '부산', startDate: '2026-12-04', endDate: '2026-12-05',
+    id: ID, revision: lunch === KALGUKSU ? 3 : 0, title: '부산 바다 2일', destination: '부산', startDate: '2026-12-04', endDate: '2026-12-05',
     totalBudget: null, estimatedCost: null, coverImage: null, tags: [], status: 'DRAFT',
     qualityNotices: [],
     steps: [
@@ -93,7 +93,7 @@ const PREVIEWS: Record<number, Json> = {
 
 async function mockApis(page: Page, opts: { previewStatus?: number; selectStatus?: number; selectGate?: Promise<void> } = {}) {
   const { previewStatus = 200, selectStatus = 200, selectGate } = opts;
-  const calls = { select: 0 };
+  const calls = { select: 0, versions: [] as (string | null)[] };
   await page.route('**/api/auth/session', (route: Route) => route.fulfill({
     status: 200, contentType: 'application/json',
     body: JSON.stringify({ data: { isAuthenticated: true, user: { id: 1, email: 'e2e@invalid', nickname: 'e2e', profileImage: null, provider: 'kakao' } } }),
@@ -111,8 +111,9 @@ async function mockApis(page: Page, opts: { previewStatus?: number; selectStatus
     const altId = Number(new URL(route.request().url()).pathname.split('/').at(-2));
     return route.fulfill(ok(PREVIEWS[altId]));
   });
-  await page.route(`**/api/proxy/itineraries/${ID}/steps/2/select-alternative`, async (route: Route) => {
+  await page.route(url => url.pathname === `/api/proxy/itineraries/${ID}/steps/2/select-alternative`, async (route: Route) => {
     calls.select += 1;
+    calls.versions.push(new URL(route.request().url()).searchParams.get('expectedVersion'));
     await selectGate;
     if (selectStatus !== 200) {
       return route.fulfill({
@@ -206,6 +207,7 @@ test.describe('alternative preview', () => {
     await dialog.getByRole('button', { name: '바꾸기' }).click();
     await expect(dialog).toHaveCount(0);
     expect(calls.select).toBe(1);
+    expect(calls.versions).toEqual(['0']);
     await expect(page.getByRole('heading', { name: '해운대 칼국수' })).toBeVisible();
     await expect(page.locator('[data-step-id="2"]')).toBeFocused();
   });
@@ -240,7 +242,7 @@ test.describe('alternative preview', () => {
       await next;
       return route.fulfill(ok(complete(updated, newStory)));
     });
-    await page.route(`**/api/proxy/itineraries/${ID}/steps/2/select-alternative`, (route) =>
+    await page.route(url => url.pathname === `/api/proxy/itineraries/${ID}/steps/2/select-alternative`, (route) =>
       route.fulfill(ok(updated)));
 
     await openAlternatives(page);

@@ -54,6 +54,25 @@ export interface TripChat {
   back: TripChatSlot | 'CANCEL' | null;
   /** 답을 정리하는 중이면 그 답 */
   pending: string | null;
+  /** 생성 작업이 배정되기 전에도 true일 수 있다. */
+  confirming?: boolean;
   jobId: string | null;
   days: number | null;
+}
+
+export interface TripIssue {
+  id: string;
+  code: string;
+  slot: TripChatSlot | null;
+  text: string;
+  action: 'REVIEW' | 'REMOVE';
+  blocking: boolean;
+}
+
+export interface TripFailure {
+  jobId: string;
+  chatVersion: number;
+  errorCode: string;
+  message: string;
+  issues: TripIssue[];
 }

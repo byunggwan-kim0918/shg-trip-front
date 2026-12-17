@@ -77,6 +77,7 @@ export default function QuestionCard({ opening, question, failed, disabled, onSe
         onSubmit={submit}
         placeholder={opening ? '도시 이름이나 여행 계획' : question.placeholder ?? '답변 입력'}
         label="답변"
+        hint={question.slot === 'DATES' && question.examples.includes(text) ? '입력란에만 넣었어요. 화살표를 누르면 전송돼요.' : null}
         disabled={busy}
       />
       {failedHere && <p role="alert" className="mt-2 text-sm leading-relaxed text-danger">{failedHere.message}</p>}
@@ -127,8 +128,8 @@ export default function QuestionCard({ opening, question, failed, disabled, onSe
     <SpeakerCard labelledBy="question-title">
       {question.lead && <p className="mb-2 text-[15px] leading-relaxed text-muted">{question.lead}</p>}
       <h1 id="question-title" className={styles.prompt}>{question.title}</h1>
-      {question.slot === 'MOOD' && question.kind === 'EDIT' && (
-        <p className="mt-2 text-sm text-muted">기존 취향을 새 답변으로 바꿔요. 유지할 내용도 함께 적어 주세요.</p>
+      {['MOOD', 'ANCHORS'].includes(question.slot) && question.kind === 'EDIT' && (
+        <p className="mt-2 text-sm text-muted">추가하거나 바꾸거나 뺄 내용만 적어 주세요. 반영된 내용은 여행 메모에서 확인하세요.</p>
       )}
       {question.description && <p className="mt-2 text-[15px] leading-relaxed text-muted">{question.description}</p>}
       <div className="mt-6">{composer}</div>

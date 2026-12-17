@@ -32,3 +32,15 @@
 @media (max-width: 380px) {
   .brand > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+
+.header.list, .header.article {
+  --course-width: 64rem;
+  --course-gutter: 1.25rem;
+  padding-inline: max(var(--course-gutter), calc((100% - var(--course-width)) / 2 + var(--course-gutter)));
+}
+
+.header.article { --course-width: 48rem; }
+
+@media (min-width: 40rem) {
+  .header.list, .header.article { --course-gutter: 2rem; }
+}

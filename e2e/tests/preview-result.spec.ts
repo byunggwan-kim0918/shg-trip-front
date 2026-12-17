@@ -208,7 +208,7 @@ test('순서 변경, 다른 날로 옮기기, 장소 검색·추가·삭제, 편
   await expect(handle).toHaveAttribute('aria-pressed', 'true');
   await handle.press('ArrowDown');
   await expect(page.getByText(/2번째 자리 위에 있어요/)).toBeAttached();
-  const reordered = page.waitForResponse(r => r.url().endsWith('/steps/reorder'));
+  const reordered = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/steps/reorder'));
   await handle.press('Space');
   expect((await reordered).ok()).toBe(true);
   await expect(cards.first()).toContainText('초당한솔순두부');
@@ -222,7 +222,7 @@ test('순서 변경, 다른 날로 옮기기, 장소 검색·추가·삭제, 편
   await expect(cards.last()).toContainText('강릉 월화거리');
   await expect(page.getByText('1일차 5번째 · 강릉 월화거리 저장됨')).toBeVisible();
   await button(page, '장소 삭제').last().click();
-  await expect(page.getByRole('dialog')).toContainText('메모와 대안은 복원되지 않아요');
+  await expect(page.getByRole('dialog')).toContainText('다른 변경을 저장하거나 화면을 벗어나면 되돌릴 수 없어요');
   await button(page, '취소').click();
   await button(page, '장소 삭제').last().click();
   await button(page, '삭제').click();
@@ -749,7 +749,7 @@ test('이동 복구는 서버의 두 날과 원래 순서까지 되돌리고, �
   await expect(cards).toHaveCount(4);
   await page.getByText(/최근 변경 내역/).click();
   await expect(page.locator('details').getByText(/초당한솔순두부 삭제/)).toBeVisible();
-  await button(page, '장소 다시 넣기').click();
+  await button(page, '되돌리기').click();
   await expect.poll(names).toEqual(original);
   await page.reload();
   await expect.poll(names).toEqual(original);
@@ -762,7 +762,7 @@ test('느린 편집 중 중복 저장과 이탈을 막고 실패하면 이전 �
   let calls = 0;
   let finish!: () => void;
   const pending = new Promise<void>(resolve => { finish = resolve; });
-  await page.route('**/steps/*/move', async route => {
+  await page.route(url => /\/steps\/\d+\/move$/.test(url.pathname), async route => {
     calls++;
     await pending;
     await route.fulfill({ status: 422, json: { success: false, error: { message: '옮길 수 없는 시간이에요.' } } });
@@ -844,7 +844,7 @@ test('다른 화면에서 먼저 변경했다면 복구로 최신 순서를 덮�
     json.data.steps.at(-1).place.id += 100;
     await route.fulfill({ response, json });
   });
-  await page.route('**/steps/*/move', route => { writes++; return route.abort(); });
+  await page.route(url => /\/(?:undo|steps\/\d+\/move)$/.test(url.pathname), route => { writes++; return route.abort(); });
   await button(page, '되돌리기').click();
   await expect(page.getByText('다른 곳에서 일정이 바뀌었어요. 최신 내용으로 다시 불러왔어요.')).toBeVisible();
   await expect(page.getByRole('tabpanel')).toContainText('변경된 장소');
@@ -852,15 +852,22 @@ test('다른 화면에서 먼저 변경했다면 복구로 최신 순서를 덮�
   expect(writes).toBe(0);
 });
 
-test('복구 중 순서만 저장되지 않으면 장소를 중복 추가하지 않고 서버 결과를 표시한다', async ({ page }) => {
+test('복구 요청이 충돌하면 재삽입하지 않고 서버에 저장된 일정을 유지한다', async ({ page }) => {
   await button(page, '일정 편집').click();
   await button(page, '장소 삭제').first().click();
   await button(page, '삭제').click();
-  await page.route('**/steps/reorder', route => route.fulfill({ status: 409, json: { success: false } }));
-  await button(page, '장소 다시 넣기').click();
-  await expect(page.getByText('장소는 저장됐어요. 순서를 확인해 주세요.').first()).toBeVisible();
-  await expect(page.locator('[data-step-id]')).toHaveCount(5);
-  await expect(button(page, '장소 다시 넣기')).toHaveCount(0);
+  let writes = 0;
+  await page.route(url => url.pathname.endsWith('/undo'), route => {
+    writes++;
+    expect(route.request().method()).toBe('POST');
+    expect(new URL(route.request().url()).searchParams.get('expectedVersion')).toBe('1');
+    return route.fulfill({ status: 409, json: { success: false } });
+  });
+  await button(page, '되돌리기').click();
+  await expect(page.getByText('다른 곳에서 일정이 바뀌었어요. 최신 내용으로 다시 불러왔어요.')).toBeVisible();
+  await expect(button(page, '되돌리기')).toHaveCount(0);
+  expect(writes).toBe(1);
   await page.reload();
-  await expect(page.locator('[data-step-id]').last()).toContainText('강문해변');
+  await expect(page.locator('[data-step-id]')).toHaveCount(4);
+  await expect(page.getByRole('tabpanel')).not.toContainText('강문해변');
 });
