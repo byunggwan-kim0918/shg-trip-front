@@ -3,18 +3,18 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
   TripChatError, answerTripChat, archiveTripChat, cancelTripChatEdit, confirmTripChat, editTripChat,
-  fetchCurrentTripChat, startTripChat,
+  fetchCurrentTripChat, removeTripCondition, startTripChat,
 } from '@/lib/data/tripChatService';
 import { failureReason, takeFailure } from '@/lib/tripChat/recovery';
-import { initialTripChatState, tripChatReducer, type OutgoingAnswer } from '@/lib/tripChat/reducer';
+import { canConfirmTripChat, initialTripChatState, tripChatReducer, type OutgoingAnswer } from '@/lib/tripChat/reducer';
 import { NEW_TRIP_SENTENCE_KEY } from '@/lib/constants/newTrip';
-import type { TripChat, TripChatAnswerKind, TripChatSlot } from '@/lib/types/tripChat';
+import type { TripChat, TripChatAnswerKind, TripChatSlot, TripFailure } from '@/lib/types/tripChat';
 
 /** 랜딩 문장으로 대화를 만드는 중 새로고침해도 같은 대화·같은 첫 답으로 이어지게 요청 id를 남긴다. */
 const START_KEY = 'shg.tripChat.start';
 const PENDING_POLL_MS = 1500;
 // 서버는 30초가 지난 처리 중 표시를 무시한다. 그보다 길게 불러야 화면이 대기 상태에 갇히지 않는다.
-const PENDING_POLL_LIMIT = 25;
+const PENDING_TIMEOUT_MS = 40_000;
 /** 백엔드 TripChatAnswerRequest.text 상한. 랜딩 입력창에는 길이 제한이 없다. */
 const MAX_ANSWER_LENGTH = 700;
 
@@ -54,23 +54,20 @@ export function clearTripChatStart() {
   } catch { /* 저장소가 막혀 있으면 남길 것도 없다 */ }
 }
 
-export function useTripChat() {
+export function useTripChat(prefillOnly = false) {
   const [state, dispatch] = useReducer(tripChatReducer, initialTripChatState);
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
   const started = useRef(false);
-  const [recovery, setRecovery] = useState<{ id: string; version: number; message: string } | null>(null);
+  const inFlight = useRef(false);
+  const [recovery, setRecovery] = useState<{ id: string; version: number; jobId: string | null; message: string } | null>(null);
   const [resumed, setResumed] = useState(false);
 
-  const refresh = useCallback(async (): Promise<TripChat | null> => {
-    const chat = await fetchCurrentTripChat().catch(() => null);
-    if (chat) dispatch({ type: 'refreshed', chat });
-    return chat;
-  }, []);
-
   const deliver = useCallback(async (chat: TripChat, answer: OutgoingAnswer) => {
+    if (inFlight.current || chat.pending != null || chat.confirming) return false;
+    inFlight.current = true;
     dispatch({ type: 'send', answer });
     try {
       const next = await answerTripChat(chat.id, {
@@ -91,6 +88,8 @@ export function useTripChat() {
       }
       dispatch({ type: 'sendFailed', message: err.message });
       return false;
+    } finally {
+      inFlight.current = false;
     }
   }, []);
 
@@ -99,13 +98,13 @@ export function useTripChat() {
     started.current = true;
     void (async () => {
       try {
-        const sentence = readSession(NEW_TRIP_SENTENCE_KEY)?.trim().slice(0, MAX_ANSWER_LENGTH) || null;
+        const sentence = prefillOnly ? null : readSession(NEW_TRIP_SENTENCE_KEY)?.trim().slice(0, MAX_ANSWER_LENGTH) || null;
         const failure = takeFailure();
         let chat = sentence ? null : await fetchCurrentTripChat();
         const message = !sentence && failure ? failureReason(failure, chat) : null;
         const requestId = startRequestFor(sentence);
         if (!chat) chat = await startTripChat(requestId);
-        if (message) setRecovery({ id: chat.id, version: chat.version, message });
+        if (message) setRecovery({ id: chat.id, version: chat.version, jobId: chat.jobId, message });
         dispatch({ type: 'loaded', chat });
         setResumed(!sentence && chat.history.length > 0);
         if (sentence && chat.status === 'ASKING' && chat.question && chat.history.length === 0) {
@@ -120,7 +119,7 @@ export function useTripChat() {
         dispatch({ type: 'loadFailed', message: e instanceof Error ? e.message : '대화를 불러오지 못했어요.' });
       }
     })();
-  }, [deliver]);
+  }, [deliver, prefillOnly]);
 
   // 첫 답이 어느 경로로든 반영되면 랜딩 문장은 끝났다. 남기면 다음 "새 여행"이 같은 문장을 다시 보낸다.
   const answeredCount = state.chat?.history.length ?? 0;
@@ -129,17 +128,40 @@ export function useTripChat() {
   }, [answeredCount]);
 
   // 다른 탭에서 보낸 답이나 새로고침 전에 보낸 답을 정리하는 중이면 끝날 때까지 다시 불러온다.
-  const serverPending = state.chat?.pending ?? null;
+  const serverPending = !!state.chat?.confirming || state.chat?.pending != null;
+  const chatId = state.chat?.id;
   useEffect(() => {
-    if (!serverPending || state.sending) return;
-    let count = 0;
-    const timer = setInterval(async () => {
-      count += 1;
-      const chat = await refresh();
-      if ((chat && !chat.pending) || count >= PENDING_POLL_LIMIT) clearInterval(timer);
-    }, PENDING_POLL_MS);
-    return () => clearInterval(timer);
-  }, [serverPending, state.sending, refresh]);
+    if (!serverPending || state.sending || !chatId) return;
+    let stopped = false;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => {
+      stopped = true;
+      controller.abort();
+      clearTimeout(timer);
+      dispatch({ type: 'loadFailed', message: '처리 결과를 확인하지 못했어요. 다시 불러와 확인해 주세요.' });
+    }, PENDING_TIMEOUT_MS);
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      const chat = await fetchCurrentTripChat(controller.signal).catch(() => undefined);
+      if (stopped) return;
+      if (chat === null || (chat && chat.id !== chatId)) {
+        dispatch({ type: 'gone' });
+        return;
+      }
+      if (chat && chat.version >= (stateRef.current.chat?.version ?? 0)) {
+        dispatch({ type: 'refreshed', chat });
+        if (!chat.confirming && chat.pending == null) return;
+      }
+      timer = setTimeout(poll, PENDING_POLL_MS);
+    };
+    timer = setTimeout(poll, PENDING_POLL_MS);
+    return () => {
+      stopped = true;
+      controller.abort();
+      clearTimeout(timer);
+      clearTimeout(timeout);
+    };
+  }, [chatId, serverPending, state.sending]);
 
   const send = useCallback(async (questionId: string, kind: TripChatAnswerKind, text: string | null) => {
     const s = stateRef.current;
@@ -153,7 +175,8 @@ export function useTripChat() {
 
   const mutate = useCallback(async (run: (chat: TripChat) => Promise<TripChat>) => {
     const s = stateRef.current;
-    if (!s.chat || s.busy || s.sending) return null;
+    if (!s.chat || s.busy || s.sending || s.chat.pending != null || s.chat.confirming || inFlight.current) return null;
+    inFlight.current = true;
     dispatch({ type: 'busy' });
     try {
       const chat = await run(s.chat);
@@ -171,7 +194,10 @@ export function useTripChat() {
         return null;
       }
       dispatch({ type: 'busyFailed', message: err.message, chat: latest ?? null });
-      return latest?.status === 'CONFIRMED' && latest.jobId ? latest : null;
+      // 다시 만들기 처리 중에는 이전 jobId가 남아 있을 수 있다. 충돌 후 그 작업을 다시 열지 않는다.
+      return latest?.status === 'CONFIRMED' && !latest.confirming && latest.jobId && latest.jobId !== s.chat.jobId ? latest : null;
+    } finally {
+      inFlight.current = false;
     }
   }, []);
 
@@ -192,9 +218,29 @@ export function useTripChat() {
     return chat;
   }, [mutate]);
 
-  const confirm = useCallback(() => mutate((chat) => confirmTripChat(chat.id, chat.version)), [mutate]);
+  const confirm = useCallback(async () => {
+    const current = stateRef.current.chat;
+    if (!current || !canConfirmTripChat(current)) return null;
+    return mutate(async chat => {
+      const submit = () => confirmTripChat(chat.id, chat.version);
+      // 같은 출처의 탭끼리만 중복 전송을 줄인다. 최종 판정은 서버의 상담 버전과 잠금이 맡는다.
+      if (typeof navigator === 'undefined' || !navigator.locks) return submit();
+      return navigator.locks.request('trip-confirm-' + chat.id, { ifAvailable: true }, lock => {
+        if (!lock) throw new TripChatError('다른 탭에서 생성 요청을 확인하고 있어요.', null, 409);
+        return submit();
+      });
+    });
+  }, [mutate]);
+
+  const removeCondition = useCallback((id: string, failure: TripFailure, conditionId: string) => {
+    const chat = stateRef.current.chat;
+    if (!chat || chat.id !== id || chat.status !== 'CONFIRMED' || chat.version !== failure.chatVersion
+      || chat.jobId !== failure.jobId || !conditionId
+      || !failure.issues.some(item => item.id === conditionId && item.action === 'REMOVE')) return null;
+    return mutate(() => removeTripCondition(id, failure.chatVersion, failure.jobId, conditionId));
+  }, [mutate]);
 
   const failure = recovery && recovery.id === state.chat?.id && recovery.version === state.chat.version
-    ? recovery.message : null;
-  return { state, failure, resumed, send, goBack, edit, restart, confirm };
+    && !state.chat.confirming && recovery.jobId === state.chat.jobId ? recovery.message : null;
+  return { state, failure, resumed, send, goBack, edit, restart, confirm, removeCondition };
 }

@@ -44,7 +44,7 @@ export default function StepCard({
   // 공유 뷰(readOnly)는 store에 의존하지 않아 storyPending을 항상 false로 본다.
   const storyPendingFromStore = useItineraryStore((s) => s.storyPending);
   const storyPending = readOnly ? false : storyPendingFromStore;
-  const { story, intro: placeIntro, enriched } = stepCopy(step);
+  const { story, intro: placeIntro, enriched, classification } = stepCopy(step);
   const enrichingIds = useItineraryStore((s) => s.currentItinerary?.enrichingPlaceIds);
   // 보강 전 장소의 한 줄 설명은 종류 이름뿐이라, 소개가 곧 채워질 동안 그것으로 대신하지 않는다.
   const introPending = !readOnly && !!place && !!step.placeNote && !enriched
@@ -142,6 +142,7 @@ export default function StepCard({
                 <span>{openingHoursLabel(place)}</span>
               </span>
             ) : place && isSelected && <span>운영시간 정보 없음</span>}
+            {classification && !introPending && !storyPending && <span className="break-words">{classification}</span>}
             <PlaceFactsLine step={step} />
             {place?.address && (!compact || isSelected || editMode || !secondaryAddress) && (
               <span className="inline-flex min-w-0 max-w-full items-center gap-1" title={place.address}>

@@ -370,15 +370,15 @@ export default function TimelinePanel({
             <QualityNotices items={extra} />
           </aside>
         )}
-        {editMode && !readOnly && detailView && (
+        {(editMode || savedEdit) && !readOnly && detailView && (
           <div className="flex min-h-10 min-w-0 basis-full items-center justify-between gap-2 text-[13px] text-muted">
-            <span role="status" className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
+            <span role="status" className="min-w-0 [overflow-wrap:anywhere]">
               {isEditingSteps ? '일정 저장 중…' : savedEdit?.message ?? '변경할 때마다 자동으로 저장돼요.'}
             </span>
             {savedEdit?.undo && (
               <button type="button" onClick={undoStepEdit} disabled={isEditingSteps}
                 className="min-h-10 shrink-0 font-semibold text-accent hover:underline disabled:opacity-50 pointer-coarse:min-h-11">
-                {savedEdit.undo.kind === 'add' ? '장소 다시 넣기' : '되돌리기'}
+                되돌리기
               </button>
             )}
           </div>

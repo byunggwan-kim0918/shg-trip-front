@@ -1,4 +1,4 @@
-import { editChanges, sameVisits, saveStepEdit, type SavedEdit, type StepEdit } from '@/lib/itinerary/stepEdit';
+import { editChanges, sameVisits, restorePoint, undoMessage, saveStepEdit, type SavedEdit, type StepEdit } from '@/lib/itinerary/stepEdit';
 import { create } from 'zustand';
 import type { Itinerary, ItinerarySummary, Place } from '@/lib/types/itinerary';
 import { placeDescription } from '@/lib/utils/placeDescription';
@@ -14,34 +14,58 @@ import {
 const STALE_EDIT_MESSAGE = '다른 곳에서 일정이 바뀌었어요. 최신 내용으로 다시 불러왔어요.';
 
 // 편집 시작 당시의 화면에만 응답을 적용한다. 같은 일정을 다시 연 경우도 다른 화면이다.
-async function saveChange(id: number, edit: StepEdit, undoing = false): Promise<boolean> {
+async function saveChange(id: number, edit: StepEdit | NonNullable<SavedEdit['undo']>): Promise<boolean> {
   const { getState, setState } = useItineraryStore;
   const { currentItinerary: trip, isEditingSteps, isSelectingAlternative, fillRevision } = getState();
   if (!trip || trip.id !== id || isEditingSteps || isSelectingAlternative) return false;
   const active = () => getState().currentItinerary?.id === id && getState().fillRevision === fillRevision;
+  const undoing = edit.kind === 'restore';
+  const selectedDay = getState().selectedDay;
   setState({ isEditingSteps: true, stepError: null });
   try {
     if (undoing) {
       const fresh = await fetchItinerary(id);
       if (!active()) return false;
       if (fresh.id !== id) return false;
-      if (!sameVisits(trip, fresh)) {
+      // 조회한 새 버전을 기존 작업에 붙이면 다른 편집을 덮어쓸 수 있다.
+      if (trip.revision !== fresh.revision || !sameVisits(trip, fresh)) {
         setState(state => ({ ...replaceSnapshot(state, fresh), stepError: STALE_EDIT_MESSAGE }));
         return false;
       }
     }
-    const { updated, saved, partial } = await saveStepEdit(trip, edit, undoing, active);
+    const { updated, saved } = await saveStepEdit(trip, edit, selectedDay);
     if (!active() || updated.id !== id) return false;
-    const focus = updated.steps.find(step => step.id === saved.focusId);
-    setState(state => ({
-      ...replaceSnapshot(state, updated), savedEdit: { ...saved, changes: editChanges(trip, updated) }, expandedStepId: null,
-      selectedStepId: focus?.id ?? null, selectedDay: focus?.dayNumber ?? state.selectedDay,
-    }));
-    if (partial) {
-      await refreshEditError(new StepEditError(saved.message, true), id, getState().fillRevision, 'stepError', saved.message);
+    let verified = updated;
+    let message = saved.message;
+    if (undoing) {
+      const fresh = await fetchItinerary(id).catch(() => null);
+      if (!active()) return false;
+      if (!fresh || fresh.id !== id) {
+        message = '저장 결과를 다시 확인하지 못했어요. 새로고침해 주세요.';
+      } else {
+        verified = fresh;
+        if (!sameVisits(updated, fresh, 'read')) {
+          message = '저장 직후 일정이 달라졌어요. 최신 내용을 다시 불러왔어요.';
+        } else if (updated.revision !== fresh.revision) {
+          message = '저장 후 일정 버전이 바뀌었어요. 최신 내용을 확인해 주세요.';
+        } else {
+          message = undoMessage(edit.target, fresh);
+        }
+      }
     }
+    const focus = verified.steps.find(step => step.id === saved.focusId);
+    setState(state => ({
+      ...replaceSnapshot(state, verified),
+      savedEdit: {
+        ...saved, message,
+        changes: editChanges(trip, verified, edit.kind === 'delete' ? edit.id : undefined),
+      },
+      expandedStepId: null,
+      selectedStepId: focus?.id ?? null, selectedDay: undoing ? edit.day : focus?.dayNumber ?? state.selectedDay,
+    }));
     return true;
   } catch (error) {
+    if (undoing && active()) setState({ savedEdit: null });
     await refreshEditError(error, id, fillRevision, 'stepError');
     return false;
   } finally {
@@ -50,7 +74,7 @@ async function saveChange(id: number, edit: StepEdit, undoing = false): Promise<
 }
 
 async function refreshEditError(error: unknown, id: number, revision: number,
-  key: 'stepError' | 'alternativeError', partial?: string) {
+  key: 'stepError' | 'alternativeError') {
   const { getState, setState } = useItineraryStore;
   const active = () => getState().currentItinerary?.id === id && getState().fillRevision === revision;
   if (!active()) return;
@@ -61,7 +85,7 @@ async function refreshEditError(error: unknown, id: number, revision: number,
       const fresh = await fetchItinerary(id);
       if (active() && fresh.id === id) {
         setState(state => ({ ...replaceSnapshot(state, fresh), expandedStepId: null, selectedStepId: null,
-          [key]: partial ?? (error instanceof StepEditError ? STALE_EDIT_MESSAGE : '연결이 끊겨 최신 일정을 다시 불러왔어요.') }));
+          [key]: (error instanceof StepEditError ? STALE_EDIT_MESSAGE : '저장 결과를 확인할 수 없어 최신 일정을 다시 불러왔어요.') }));
       }
       return;
     } catch { /* 재조회 실패 시 마지막으로 확인한 일정을 유지한다. */ }
@@ -322,11 +346,12 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set,
     const before = state.currentItinerary;
     set({ isSelectingAlternative: true, alternativeError: null });
     try {
-      const updated = await selectAlternative(itineraryId, stepId, alternativeId);
+      const updated = await selectAlternative(itineraryId, stepId, alternativeId, before.revision);
       set((current) => current.fillRevision === state.fillRevision && updated.id === itineraryId
         ? {
           ...replaceSnapshot(current, updated), expandedStepId: null,
-          savedEdit: { message: '대안으로 변경했어요.', undo: null, changes: editChanges(before, updated) },
+          savedEdit: { message: '대안으로 변경했어요.', undo: restorePoint(before, updated, state.selectedDay),
+            changes: editChanges(before, updated) },
         } : current);
     } catch (e) {
       await refreshEditError(e, itineraryId, state.fillRevision, 'alternativeError');
@@ -341,7 +366,7 @@ export const useItineraryStore = create<ItineraryState & ItineraryActions>((set,
   moveStepAction: async (id, stepId, day) => { await saveChange(id, { kind: 'move', id: stepId, day }); },
   undoStepEdit: async () => {
     const { savedEdit, currentItinerary } = get();
-    if (savedEdit?.undo && currentItinerary) await saveChange(currentItinerary.id, savedEdit.undo, true);
+    if (savedEdit?.undo && currentItinerary) await saveChange(currentItinerary.id, savedEdit.undo);
   },
 
   clearStepError: () => set({ stepError: null }),

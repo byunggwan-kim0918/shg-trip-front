@@ -4,6 +4,7 @@ export const APP_ROOT = '/app';
 export const ROUTES = {
   trips: `${APP_ROOT}/trips`,
   newTrip: `${APP_ROOT}/trips/new`,
+  newTripFromCity: (city: string) => `${APP_ROOT}/trips/new?city=${encodeURIComponent(city)}`,
   generating: `${APP_ROOT}/trips/generating`,
   trip: (id: number | string) => `${APP_ROOT}/trips/${id}`,
   tripDay: (id: number, day: number) => `${APP_ROOT}/trips/${id}?day=${day}`,

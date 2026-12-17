@@ -253,6 +253,8 @@ export interface AlternativePreview {
 /** 백엔드 ItineraryResponse */
 export interface Itinerary {
   id: number;
+  /** 소유자 응답의 편집 버전. 0도 유효하다. 공유는 null, 버전 도입 전 응답은 필드가 없다. */
+  revision?: number | null;
   title: string | null;
   destination: string;
   startDate: string;   // "2026-05-01"

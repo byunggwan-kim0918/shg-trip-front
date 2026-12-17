@@ -344,7 +344,7 @@ export default function LoadingScreen({ countries }: { countries: Record<string,
           retryLabel={isValidationError || (errorCode === 'PLANNING_011' && (!pendingOnly || retryBlocked !== false)) ? '조건 수정' : '여행 메모 확인'}
           onRetry={errorCode !== 'PLANNING_011' && (isBlocked || retryBlocked === null) ? undefined : () => {
             if (trip && (isValidationError || errorCode === 'PLANNING_011')) {
-              rememberFailure(trip.chatId, trip.id, error);
+              rememberFailure(trip.chatId, trip.id, error, errorCode);
             }
             router.replace(`${ROUTES.newTrip}${focus ? `?focus=${focus.toLowerCase()}` : ''}`);
           }}

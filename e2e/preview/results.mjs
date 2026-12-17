@@ -4,13 +4,13 @@ import { samples } from './sample.mjs';
 
 const sessions = new Map();
 const places = samples.flatMap(s => [...s.itinerary.steps.map(step => step.place), ...s.nearby]);
-const copy = s => structuredClone(s.itinerary);
+const copy = s => ({ ...structuredClone(s.itinerary), revision: 0 });
 
 export function previewSession(req, res) {
   const cookie = req.headers.cookie?.match(/(?:^|; *)shgPreview=([\da-f-]+)/)?.[1];
   if (sessions.has(cookie)) return sessions.get(cookie);
   const id = randomUUID();
-  const session = { trips: new Map(samples.map(s => [s.summary.id, copy(s)])), links: new Map() };
+  const session = { trips: new Map(samples.map(s => [s.summary.id, copy(s)])), links: new Map(), restore: new Map() };
   if (sessions.size >= 30) sessions.delete(sessions.keys().next().value);
   sessions.set(id, session);
   res.setHeader('Set-Cookie', 'shgPreview=' + id + '; HttpOnly; Path=/; SameSite=Strict');
@@ -20,6 +20,7 @@ export function previewSession(req, res) {
 export function resetPreview(session, sample) {
   session.trips.set(sample.summary.id, copy(sample));
   session.links.delete(sample.summary.id);
+  session.restore.delete(sample.summary.id);
   session.review = null;
 }
 
@@ -28,8 +29,8 @@ function sharedTrip(path) {
     for (const [id, link] of session.links) {
       if (path !== '/api/shared/' + link.shareToken || Date.parse(link.expiresAt) < Date.now()) continue;
       const trip = session.trips.get(id);
-      if (trip) return { ...trip, totalBudget: null, costSummary: null, tags: [],
-        steps: trip.steps.map(s => ({ ...s, userNotes: null, alternatives: [] })) };
+      if (trip) return { ...trip, revision: null, totalBudget: null, costSummary: null, tags: [],
+        steps: trip.steps.map(s => ({ ...s, userNotes: null, reservation: null, alternatives: [] })) };
     }
   }
   return null;
@@ -112,10 +113,12 @@ export function resultFixture(session, route, method, query, body, reply) {
     return reply(null);
   }
   if (!action && method === 'PUT') {
+    trip.revision++;
     for (const key of ['title', 'tags', 'totalBudget']) if (key in body) trip[key] = body[key];
     return reply(trip);
   }
   if (action === 'finalize' && method === 'POST') {
+    trip.revision++;
     trip.status = 'FINALIZED';
     return reply(trip);
   }
@@ -125,6 +128,21 @@ export function resultFixture(session, route, method, query, body, reply) {
     });
     return reply(session.links.get(trip.id));
   }
+  if (method !== 'GET' && query.get('expectedVersion') !== String(trip.revision)) return reply(null, 409);
+  if (method === 'POST' && action === 'undo') {
+    const previous = session.restore.get(trip.id);
+    if (!previous || previous.revision + 1 !== trip.revision) return reply(null, 409);
+    session.restore.delete(trip.id);
+    previous.revision = trip.revision + 1;
+    session.trips.set(trip.id, previous);
+    return reply(previous);
+  }
+  const previous = structuredClone(trip);
+  const save = () => {
+    session.restore.set(trip.id, previous);
+    trip.revision++;
+    return reply(trip);
+  };
   const swap = action.match(/^steps\/(\d+)\/(?:alternatives\/(\d+)\/preview|select-alternative)$/);
   if (swap) {
     const index = trip.steps.findIndex(s => s.id === Number(swap[1]));
@@ -142,8 +160,8 @@ export function resultFixture(session, route, method, query, body, reply) {
     const next = trip.steps[index + 1];
     if (next?.dayNumber === step.dayNumber) Object.assign(next, unknownLeg);
     trip.costSummary = null;
-    return reply(trip);
+    return save();
   }
-  if (action.startsWith('steps') && updateSteps(trip, method, action, body)) return reply(trip);
+  if (action.startsWith('steps') && updateSteps(trip, method, action, body)) return save();
   return reply(null, 400);
 }

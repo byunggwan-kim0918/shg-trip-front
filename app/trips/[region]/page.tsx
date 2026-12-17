@@ -164,7 +164,7 @@ export default async function RegionPage({ params }: { params: Params }) {
                     </span>
                     <span className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-text-2">{t.summary}</span>
                     <span className="mt-auto pt-3 text-[12px] font-semibold text-muted">
-                      {TRANSPORT_LABEL[t.transport]} · {stopCount}곳{!hasUnknownLeg && !needsReview && ` · ${totalKm}km`}
+                      {TRANSPORT_LABEL[t.transport]} · {stopCount}곳 · {hasUnknownLeg || needsReview ? '거리 미확인' : `${totalKm}km`}
                     </span>
                   </Link>
                 </li>

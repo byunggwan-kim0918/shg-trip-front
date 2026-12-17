@@ -211,7 +211,8 @@ export default function TripWorkspace({
         {details}
         {tags?.length > 0 && (
           <section aria-label="여행 태그" className="mt-3 space-y-2 text-xs text-muted">
-            <p className="font-semibold">여행 태그</p>
+            <p className="font-semibold">관심 태그</p>
+            <p>여행을 찾을 때 쓰는 태그예요. 방문 장소는 일차별 일정에서 확인하세요.</p>
             <ul className="flex flex-wrap gap-1.5">
               {tags.map((tag, index) => (
                 <li key={`${tag}-${index}`} className="max-w-full break-words rounded-md bg-surface-3 px-2 py-1">{tag}</li>

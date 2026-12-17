@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { regionalShareImage } from '@/lib/sharePreview';
 import Link from 'next/link';
+import { ROUTES } from '@/lib/routes';
 import { notFound } from 'next/navigation';
 import { CalendarDays, Car, ChevronRight, MapPin, Route, Wallet, BedDouble, Lightbulb } from 'lucide-react';
 import { displayName, originalName } from '@/lib/utils/placeName';
@@ -93,7 +94,14 @@ export default async function TripPage({ params }: { params: Params }) {
   const period = periodLabel(trip.nights);
   const siblings = getTripsByRegion(region).filter((t) => t.slug !== slug);
   const url = `${SITE_URL}/trips/${region}/${slug}`;
+  const dayTrip = trip.nights === 0;
   const sentence = `${info.name} ${period} ${trip.themeLabel} ${TRANSPORT_LABEL[trip.transport]} 여행`;
+
+  const start = dayTrip ? (
+    <Link href={ROUTES.newTripFromCity(info.name)} className="inline-flex min-h-11 items-center justify-center rounded-[10px] bg-accent px-5 py-3 text-sm font-bold text-accent-fg hover:bg-accent-hover">
+      {info.name} 여행 시작
+    </Link>
+  ) : <StartTripButton sentence={sentence} label="이 코스 조건으로 일정 만들기" />;
 
   const jsonLd = [
     {
@@ -145,7 +153,7 @@ export default async function TripPage({ params }: { params: Params }) {
   return (
     <div className="min-h-[100dvh] bg-surface">
       <JsonLd data={jsonLd} />
-      <PublicHeader />
+      <PublicHeader detail />
 
       <main className="mx-auto max-w-3xl px-5 pt-6 sm:px-8 sm:pt-10">
         <nav aria-label="breadcrumb" className="flex flex-wrap items-center gap-1 text-xs font-semibold text-muted">
@@ -199,9 +207,10 @@ export default async function TripPage({ params }: { params: Params }) {
               </li>
             ))}
           </ul>
+          {dayTrip && <p className="mt-4 text-sm text-text-2">새 일정은 1박부터 만들 수 있어요. 여행지만 입력란에 채워 드려요.</p>}
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <StartTripButton sentence={sentence} label="이 코스 조건으로 일정 만들기" />
-            <StartTripButton sentence={`${info.name} ${period} 여행`} label="지역과 기간만 가져오기" variant="secondary" />
+            {start}
+            {!dayTrip && <StartTripButton sentence={`${info.name} ${period} 여행`} label="지역과 기간만 가져오기" variant="secondary" />}
           </div>
         </section>
 
@@ -350,10 +359,10 @@ export default async function TripPage({ params }: { params: Params }) {
         )}
 
         <section className="mt-12 rounded-2xl bg-accent-soft p-6 text-center">
-          <h2 className="text-[18px] font-extrabold tracking-[-0.02em] text-foreground">날짜와 취향만 바꿔서 내 일정으로</h2>
-          <p className="mt-1.5 text-[14px] text-text-2">여행 날짜와 예산에 맞춰 나만의 코스를 만들어 보세요.</p>
+          <h2 className="text-[18px] font-extrabold tracking-[-0.02em] text-foreground">{dayTrip ? '1박 이상 여행을 계획하고 있나요?' : '날짜와 취향만 바꿔서 내 일정으로'}</h2>
+          <p className="mt-1.5 text-[14px] text-text-2">{dayTrip ? '여행지만 입력란에 채워 드려요. 날짜와 취향을 더해 보세요.' : '여행 날짜와 예산에 맞춰 나만의 코스를 만들어 보세요.'}</p>
           <div className="mt-4 flex justify-center">
-            <StartTripButton sentence={sentence} label="이 코스 조건으로 일정 만들기" />
+            {start}
           </div>
           <p className="mt-4 text-xs text-muted">
             <Link href={`/trips/${region}`} className="underline hover:text-foreground">{info.name} 여행 코스 전체 보기</Link>

@@ -48,17 +48,18 @@ function activityFor(label: string, start: number | null) {
 /** 상세 설명이 늦게 올 때는 실제로 배정된 시간만 사용한다. */
 export function stepCopy(step: ItineraryStep) {
   const note = step.notes?.trim();
-  const story = note && !CATEGORY_ONLY.test(note) ? resolveParticles(note) : null;
+  const story = note && note !== step.placeNote?.trim() && !CATEGORY_ONLY.test(note) ? resolveParticles(note) : null;
   // 숙소·교통 거점에는 장소 소개가 일정과 관련 없을 수 있어 서버가 placeNote를 생략한다.
   const label = step.placeNote?.trim();
   const description = label || (note && !story) ? placeDescription(step.place) : null;
-  const intro = [description, label].find(s => s && !CATEGORY_ONLY.test(s));
+  const intro = [description, label?.includes(' ') ? label : null].find(s => s && !CATEGORY_ONLY.test(s));
   if (intro || story) return { story, intro: intro && resolveParticles(intro), enriched: !!description };
 
-  const category = label || note;
+  // 단일 업종은 설명 문단으로 반복하지 않는다. 분류 자체가 활동인 경우만 시간과 묶는다.
+  const category = [label, note].find(s => s && CATEGORY_ONLY.test(s));
   const start = toMinutes(step.startTime);
   const end = toMinutes(step.endTime);
   const duration = start != null && end != null && end > start ? formatDuration(end - start) : null;
   const activity = category && activityFor(category, start);
-  return { story, intro: activity && duration ? activity + ' · ' + duration : null, enriched: false };
+  return { story, intro: activity && duration ? activity + ' · ' + duration : null, classification: !category ? label : null, enriched: false };
 }
