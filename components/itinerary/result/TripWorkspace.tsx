@@ -9,6 +9,7 @@ import { nightsLabel } from '@/lib/utils/tripStatus';
 import DestinationThumbnail from '@/components/common/DestinationThumbnail';
 import { useItineraryStore } from '@/lib/stores/useItineraryStore';
 import PaneDivider from './PaneDivider';
+import { TripHomeLink, TripSwitcher } from './TripNavigation';
 import styles from './workspace.module.css';
 import TimelinePanel from './TimelinePanel';
 import MapPanel from './MapPanel';
@@ -43,6 +44,7 @@ interface Props {
   onSelectStep: (stepId: number) => void;
   mobileView: WorkspaceView;
   onMobileViewChange: (view: WorkspaceView) => void;
+  navigation?: { busy: boolean };
   summary?: ReactNode;
   details?: ReactNode;
   actions: ReactNode;
@@ -55,7 +57,7 @@ interface Props {
 /** 일정 상세와 공유 화면이 함께 쓰는 일정·지도 작업 영역. */
 export default function TripWorkspace({
   itinerary, initialInfoOpen = false, selectedDay, selectedStepId, onDayChange, onSelectStep, mobileView, onMobileViewChange,
-  summary, details, actions, readOnly, editMode, onRequestDeleteStep, qualityNotices,
+  navigation, summary, details, actions, readOnly, editMode, onRequestDeleteStep, qualityNotices,
 }: Props) {
   const [tripInfoOpen, setTripInfoOpen] = useState(initialInfoOpen);
   const desktop = useSyncExternalStore(subscribeLayout, wideLayout, () => false);
@@ -81,13 +83,16 @@ export default function TripWorkspace({
   }, [mobileView, selectedDay]);
 
   const { destination, startDate, endDate, tags } = itinerary;
-  const title = normalizeText(itinerary.title) || destination;
+  const city = normalizeText(destination) || '여행지 미정';
+  const title = normalizeText(itinerary.title) || city;
   const duration = nightsLabel(startDate, endDate);
   const hasDetails = Boolean(details || tags?.length);
   const compactLabel = (
     <>
-      <span className={styles.city}>{destination}</span>
-      <span className="shrink-0 font-medium text-muted">· {duration}</span>
+      <span className={styles.compactLabel}>
+        <span className={styles.city}>{city}</span>
+        <span className="shrink-0 whitespace-nowrap font-medium text-muted">· {duration}</span>
+      </span>
       <ChevronDown size={15} className="shrink-0" aria-hidden />
     </>
   );
@@ -141,13 +146,16 @@ export default function TripWorkspace({
   return (
     <div data-trip-workspace className={`${styles.workspace} relative flex min-w-0 flex-1 flex-col bg-card-bg lg:isolate lg:grid lg:min-h-72 lg:grid-rows-[minmax(0,1fr)]`}>
       <div className={styles.tools} data-view={mobileView}>
-        <span hidden id={tripLabelId}>{destination} · {duration}</span>
+        <span hidden id={tripLabelId}>{city} · {duration}</span>
         <div className={styles.dock} data-trip-dock onKeyDown={(event) => {
           if (event.key === 'Escape' && tripInfoOpen && wideLayout()) {
             setTripInfoOpen(false);
             infoToggleRef.current?.focus();
           }
         }}>
+          {navigation && (
+            <TripSwitcher busy={navigation.busy} onDetails={openDetails}>{compactLabel}</TripSwitcher>
+          )}
           <button type="button" ref={infoToggleRef} aria-expanded={tripInfoOpen} aria-controls={tripInfoId}
             aria-label={tripInfoOpen ? '여행 정보 접기' : '여행 정보 펼치기'}
             aria-describedby={tripLabelId} className={styles.fold} onClick={() => setTripInfoOpen(open => !open)}>
@@ -156,6 +164,13 @@ export default function TripWorkspace({
           <div data-trip-info className={styles.identity} data-open={tripInfoOpen}>
             {tripInfoOpen && photo}
             <div className={styles.title}>
+              {tripInfoOpen && (
+                <button type="button" aria-label="여행 정보 접기" aria-expanded="true" aria-controls={tripInfoId}
+                  className="float-right -mt-2 -mr-2 ml-1 grid size-11 place-content-center rounded-lg text-muted hover:bg-surface-hover lg:hidden"
+                  onClick={() => setTripInfoOpen(false)}>
+                  <ChevronUp size={18} aria-hidden />
+                </button>
+              )}
               <h1 className={tripInfoOpen ? '' : 'sr-only'}>{title}</h1>
             </div>
             <div id={tripInfoId} hidden={!tripInfoOpen} className={styles.meta}>
@@ -172,12 +187,7 @@ export default function TripWorkspace({
               )}
             </div>
           </div>
-          {tripInfoOpen && mobileView === 'itinerary' ? (
-            <button type="button" aria-label="여행 정보 접기" aria-expanded="true" aria-controls={tripInfoId}
-              className={styles.mobileInfo} onClick={() => setTripInfoOpen(false)}>
-              여행 정보 <ChevronUp size={15} aria-hidden />
-            </button>
-          ) : (
+          {!navigation && (
             <button type="button" aria-label="여행 정보" aria-describedby={tripLabelId}
               onClick={openDetails} aria-haspopup="dialog"
               className={styles.mobileInfo}>
@@ -230,6 +240,7 @@ export default function TripWorkspace({
         className="contents lg:col-start-1 lg:row-start-1 lg:block lg:min-w-0 lg:overflow-y-auto lg:overscroll-y-contain lg:[container-type:inline-size] lg:[scrollbar-width:thin] lg:[scrollbar-color:color-mix(in_srgb,var(--muted-2)_45%,transparent)_transparent]"
       >
         <TimelinePanel
+          homeLink={navigation && <TripHomeLink busy={navigation.busy} />}
           itinerary={itinerary}
           selectedDay={selectedDay}
           selectedStepId={selectedStepId}

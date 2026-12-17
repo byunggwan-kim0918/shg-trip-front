@@ -321,6 +321,7 @@ export default function ResultLayout() {
       )}
 
       <TripWorkspace
+        navigation={{ busy: saving || isDeleting }}
         key={currentItinerary.id}
         itinerary={currentItinerary}
         initialInfoOpen={showIntro}

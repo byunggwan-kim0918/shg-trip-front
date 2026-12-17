@@ -50,7 +50,7 @@ function FreeTime({ step, next }: { step: ItineraryStep; next?: ItineraryStep })
 }
 
 const SHORT_DAY_MAX_STOPS = 3;
-const TAB_FADE = 'linear-gradient(to right, #000 calc(100% - 40px), transparent)';
+const TAB_FADE_WIDTH = 24;
 
 const DRAG_INSTRUCTIONS: ScreenReaderInstructions = {
   draggable: '스페이스나 엔터로 집고, 위아래 화살표로 옮긴 뒤 다시 스페이스나 엔터로 놓아요. Esc를 누르면 취소돼요.',
@@ -62,6 +62,7 @@ interface TimelinePanelProps {
   selectedDay: number;  // dayNumber (1-indexed)
   selectedStepId?: number | null;
   detailView?: 'itinerary' | 'map';
+  homeLink?: ReactNode;
   viewControls?: ReactNode;
   onDayChange: (dayNumber: number) => void;
   onStepClick: (stepId: number) => void;
@@ -104,6 +105,7 @@ export default function TimelinePanel({
   selectedDay,
   selectedStepId,
   detailView,
+  homeLink,
   viewControls,
   onDayChange,
   onStepClick,
@@ -156,18 +158,24 @@ export default function TimelinePanel({
 
   // 탭이 화면 밖으로 넘치면 잘린 끝만 보여서 뒤에 날이 더 있다는 걸 알 수 없다.
   const tabListRef = useRef<HTMLDivElement>(null);
-  const [moreTabsRight, setMoreTabsRight] = useState(false);
+  const [tabMask, setTabMask] = useState<string>();
   useEffect(() => {
     const tabs = tabListRef.current;
     if (!tabs) return;
-    const updateFade = () => setMoreTabsRight(tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 1);
+    const updateFade = () => {
+      const left = tabs.scrollLeft > 1;
+      const right = tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 1;
+      const start = left ? `transparent, black ${TAB_FADE_WIDTH}px` : 'black';
+      const end = right ? `black calc(100% - ${TAB_FADE_WIDTH}px), transparent` : 'black';
+      setTabMask(left || right ? `linear-gradient(to right, ${start}, ${end})` : undefined);
+    };
     // 일정표 너비나 글꼴이 바뀌어도 선택한 날은 보이게 한다. 손으로 넘길 때는 위치를 고정하지 않는다.
     const revealSelected = () => {
       const selected = tabs.querySelector<HTMLElement>('[aria-selected="true"]');
       if (selected) {
         const box = selected.getBoundingClientRect();
         const viewport = tabs.getBoundingClientRect();
-        if (box.left < viewport.left || box.right > viewport.right - 24) {
+        if (box.left < viewport.left + TAB_FADE_WIDTH || box.right > viewport.right - TAB_FADE_WIDTH) {
           tabs.scrollLeft += box.left - viewport.left - (viewport.width - box.width) / 2;
         }
       }
@@ -184,7 +192,7 @@ export default function TimelinePanel({
   }, [selectedDay, dayGroups.length]);
 
   if (!currentGroup) return detailView
-    ? <p className="px-4 py-6 text-sm text-muted">이 일정에 방문할 장소가 없어요.</p>
+    ? <div className="flex items-center gap-2 px-4 py-6 text-sm text-muted">{homeLink}이 일정에 방문할 장소가 없어요.</div>
     : null;
 
   // 기본 안내는 영어이고 내부 id를 읽는다.
@@ -260,6 +268,7 @@ export default function TimelinePanel({
         className={detailView ? styles.navigation : undefined}
       >
         <div className={detailView ? styles.tabs : undefined}>
+          {homeLink}
           <div
             ref={tabListRef}
             className={detailView
@@ -267,7 +276,7 @@ export default function TimelinePanel({
               : 'mb-3.5 flex gap-2 overflow-x-auto'}
             role="tablist"
             aria-label="여행 날짜"
-            style={moreTabsRight ? { maskImage: TAB_FADE, WebkitMaskImage: TAB_FADE } : undefined}
+            style={{ maskImage: tabMask, WebkitMaskImage: tabMask }}
           >
             {dayGroups.map((group) => {
               const active = group.dayNumber === currentGroup.dayNumber;
@@ -302,7 +311,7 @@ export default function TimelinePanel({
                   }}
                   data-day={group.dayNumber}
                   className={detailView
-                    ? 'relative flex min-h-11 shrink-0 items-center justify-center gap-2 pb-1 text-[15px] text-muted hover:text-foreground aria-selected:text-accent'
+                    ? 'relative flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md pb-1 text-[15px] text-muted hover:text-foreground aria-selected:text-accent'
                     : `inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-[10px] border px-3.5 py-2 text-sm font-bold transition-colors sm:px-5 ${
                         active ? 'border-transparent bg-accent text-accent-fg' : 'border-card-border bg-card-bg text-text-2 hover:bg-surface-hover'
                       }`}

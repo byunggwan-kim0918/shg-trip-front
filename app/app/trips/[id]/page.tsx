@@ -101,7 +101,7 @@ function ItineraryDetail({ id }: { id: number }) {
   }, [waiting, id, applyAsyncFill, setStoryPending, settleEnriching]);
 
   if (validId && !isTarget && !failed) {
-    return <ItinerarySkeleton />;
+    return <ItinerarySkeleton navigation />;
   }
 
   if (!validId || !isTarget) {

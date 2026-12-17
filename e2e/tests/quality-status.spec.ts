@@ -259,8 +259,16 @@ test.describe('quality status', () => {
     await expect(page).toHaveURL(/trips\/generating/);
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL('/app/trips/' + ID);
+    await expect(page.getByRole('button', { name: '여행 정보 접기' })).toBeVisible();
+    const switcher = page.getByRole('button', { name: /여행 전환$/ });
+    await expect(switcher).toBeInViewport();
+    await switcher.click();
+    await expect(drawer).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(switcher).toBeFocused();
     await page.getByRole('button', { name: '여행 정보 접기' }).click();
-    await page.getByRole('button', { name: '여행 정보', exact: true }).click();
+    await switcher.click();
+    await drawer.getByRole('button', { name: /여행 상세 정보/ }).click();
     await expect(page.getByRole('dialog', { name: '여행 상세 정보' })).toBeVisible();
   });
 
@@ -382,9 +390,9 @@ test.describe('quality status', () => {
     await mockApis(page);
     await page.addInitScript(() => localStorage.setItem('theme', 'light'));
     await page.goto(`/app/trips/${ID}`);
-    const header = page.getByRole('banner');
-    await expect(header.getByRole('button', { name: '내 여행' })).toHaveAttribute('aria-expanded', 'false');
-    await expect(header.getByRole('heading')).toHaveCount(0);
+    const trips = page.getByRole('button', { name: '내 여행', exact: true });
+    await expect(trips).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('banner')).toHaveCount(0);
     await expect(page.locator('#app-sidebar')).toHaveCount(0);
     await page.getByRole('button', { name: '여행 정보 펼치기' }).click();
     const period = page.locator('[data-trip-info] p').filter({ hasText: /· \d박 \d일/ });
@@ -395,6 +403,7 @@ test.describe('quality status', () => {
     await expect(period).toBeHidden();
     await page.getByRole('tab', { name: /2일차/ }).click();
     await expect(expand).toBeVisible();
+    await trips.click();
     await page.getByRole('button', { name: '사용자 메뉴' }).click();
     const theme = page.getByRole('switch', { name: '다크 모드' });
     await expect(theme).toHaveAttribute('aria-checked', 'false');
@@ -404,6 +413,8 @@ test.describe('quality status', () => {
     await expect(page.locator('html')).toHaveClass(/dark/);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: '사용자 메뉴' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(trips).toBeFocused();
     await expect(expand).toBeVisible();
     await expand.click();
     await expect(period).toBeVisible();

@@ -28,7 +28,7 @@ export default function MainLayout({
     );
   }
   return (
-    <AuthGuard fallback={<TripLayout detail checking><ItinerarySkeleton /></TripLayout>}>
+    <AuthGuard fallback={<TripLayout detail><ItinerarySkeleton /></TripLayout>}>
       <TripLayout key={tripId} detail>{children}</TripLayout>
     </AuthGuard>
   );
