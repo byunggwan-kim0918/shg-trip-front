@@ -1,4 +1,5 @@
 import { Map as MapIcon, Route } from 'lucide-react';
+import { TripHomeLink, TripSwitcher } from './TripNavigation';
 import timeline from './timeline.module.css';
 import styles from './workspace.module.css';
 
@@ -10,16 +11,29 @@ export function MapPlaceholder() {
   );
 }
 
-export default function ItinerarySkeleton() {
+export default function ItinerarySkeleton({ navigation }: { navigation?: boolean }) {
   return (
     <div className={`${styles.workspace} h-full overflow-hidden bg-card-bg lg:grid lg:grid-rows-[minmax(0,1fr)]`}
       data-trip-loading="" aria-busy="true" aria-label="일정 불러오는 중">
-      <div className="min-w-0 [container-type:inline-size]">
-        <div className="h-[52px] lg:hidden" />
+      <div className={`${styles.tools} min-h-[52px]`}>
+        {navigation && (
+          <div className={styles.dock}>
+            <TripSwitcher />
+            <div aria-hidden className={styles.loadingActions}>
+              <div className="h-2.5 w-24 rounded bg-skeleton" />
+              <div className="h-2.5 w-14 rounded bg-skeleton" />
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="min-w-0 [container-type:inline-size] lg:col-start-1 lg:row-start-1">
         <div data-day-navigation="" className={timeline.navigation}>
-          <div className={`${timeline.tabs} h-12 text-sm text-muted`} role="status">
-            <Route size={16} className="text-accent" aria-hidden />
-            일정 불러오는 중…
+          <div className={`${timeline.tabs} h-12 text-sm text-muted`}>
+            {navigation && <TripHomeLink />}
+            <span role="status" className="inline-flex items-center gap-2">
+              <Route size={16} className="text-accent" aria-hidden />
+              일정 불러오는 중…
+            </span>
           </div>
           <div aria-hidden className={timeline.summary}>
             <div className="h-2.5 w-36 rounded bg-skeleton" />
@@ -49,7 +63,7 @@ export default function ItinerarySkeleton() {
           ))}
         </div>
       </div>
-      <div aria-hidden className="hidden lg:block"><MapPlaceholder /></div>
+      <div aria-hidden className="hidden lg:col-start-2 lg:row-start-1 lg:block"><MapPlaceholder /></div>
     </div>
   );
 }

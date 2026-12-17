@@ -41,6 +41,15 @@
   container-type: inline-size;
 }
 .dock { display: contents; }
+.loadingActions { display: none; }
+.dock [data-trip-switcher] { min-width: 44px; min-height: 44px; }
+.switcher { display: flex; align-items: center; flex: none; }
+.switcher::after {
+  content: "";
+  height: 16px;
+  border-left: 1px solid var(--card-border);
+  margin-inline: 4px 8px;
+}
 .actions { display: flex; align-items: center; gap: 3px; flex: none; position: relative; }
 .actions > :last-child { border-radius: 9px; }
 .fold, .mobileInfo {
@@ -54,6 +63,7 @@
   max-width: 100%;
 }
 .fold svg, .mobileInfo svg { color: var(--accent); }
+.compactLabel { display: contents; }
 .city { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fold:hover, .quick:hover, .mobileInfo:hover { background: var(--surface-hover); }
 .identity { min-width: 0; position: relative; }
@@ -88,9 +98,30 @@
 .quick { display: none; }
 @media (width < 64rem) {
   .tools { flex-wrap: wrap; }
+  .tools:has([data-trip-switcher]) { justify-content: flex-start; }
+  .switcher ~ .actions { margin-left: auto; }
+  .switcher { flex: 1 1 0; min-width: 0; max-width: max-content; }
+  .switcher::after { order: 1; }
+  .switcher [data-trip-switcher] {
+    order: 2;
+    gap: 4px;
+    color: var(--foreground);
+  }
+  .switcher [data-trip-switcher] svg { flex: none; color: var(--accent); }
+  /* 여행지와 기간이 함께 들어가지 않으면 기간만 다음 줄로 보내고 상세에서 보여 준다. */
+  .switcher .compactLabel {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 4px;
+    min-width: 0;
+    max-height: 1.5em;
+    line-height: 1.5;
+    overflow: hidden;
+  }
+  .switcher .compactLabel > :last-child { font-size: 13px; line-height: 21px; }
   .actions { position: static; }
   .actions [data-trip-menu] { right: var(--trip-gutter); }
-  /* 가로로 돌렸을 때도 모바일 헤더와 날짜 전환을 남길 공간을 확보한다. */
+  /* 가로 화면에서도 지도 위에 날짜와 일정 도구가 들어갈 공간을 남긴다. */
   .mapPane { min-height: 13rem; }
   .workspace:has(.tools[data-view=map]) [data-trip-notes] { display: none; }
   /* 보기 전환 전후에 상단 도구와 날짜 줄을 지도 양쪽 끝에 맞춘다. */
@@ -103,11 +134,7 @@
     .workspace [data-day-navigation] { padding-block: 2px; }
     .mapPane { min-height: 12.5rem; }
   }
-  /* 가로 모드에서 지도를 화면 끝에 맞출 때 작업 버튼이 반만 걸리지 않게 한 줄 단위로 넘긴다. */
   @media (max-height: 359px), (max-height: 397px) and (max-width: 543px) {
-    :global(.shg-trip-main) .workspace:has(.tools[data-view=map]) {
-      min-height: calc(100dvh - 3.5rem + 3.25rem);
-    }
     .mapPane { min-height: 10rem; }
   }
   .mobileInfo {
@@ -156,6 +183,15 @@
     border-left: 1px solid var(--card-border);
     margin-inline: 3px;
   }
+  .dock [data-trip-switcher] { padding-inline: 10px; min-height: 36px; }
+  .switcher::after { margin-inline: 3px; }
+  /* 조회 중에도 여행 전환 버튼 옆에 여행 정보와 작업 버튼 자리를 남긴다. */
+  .loadingActions {
+    display: flex;
+    width: 15.5rem;
+    padding-inline: 1rem;
+    justify-content: space-between;
+  }
   .fold { min-width: 0; min-height: 36px; padding-inline: 10px; border-radius: 9px; }
   .fold[aria-expanded=true] svg { transform: rotate(180deg); }
   .actions { position: static; }
@@ -190,16 +226,19 @@
     .meta:not([hidden]) { grid-column: 1 / -1; gap: 1px 8px; }
   }
   @container (min-width: 43rem) {
+    .loadingActions { width: 25.25rem; }
     .quick { display: inline-flex; align-items: center; min-height: 36px; gap: 6px; padding-inline: 9px; color: var(--text-2); font-weight: 570; font-size: 13px; border-radius: 9px; }
     .menuOnly { display: none; }
   }
 }
 @media (pointer: coarse) {
-  .fold, .quick { min-height: 44px; }
+  .loadingActions { margin-left: 12px; }
+  .fold, .quick, .dock [data-trip-switcher] { min-width: 44px; min-height: 44px; }
 }
 @media (max-width: 359px) {
   .actions > button:last-child { padding-inline: 10px; }
-  .mobileInfo { gap: 4px; font-size: 13px; }
+  .mobileInfo, .switcher [data-trip-switcher] { gap: 4px; font-size: 13px; }
+  .switcher .compactLabel > :last-child { display: none; }
   .print { width: 52px; }
 }
 

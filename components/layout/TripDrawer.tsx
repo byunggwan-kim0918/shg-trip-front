@@ -17,10 +17,11 @@ function isComposing(event: KeyboardEvent) {
   return event.isComposing || event.keyCode === 229;
 }
 
-export default function TripDrawer({ detail, onDismiss, readyTrip }: {
+export default function TripDrawer({ detail, onDismiss, readyTrip, onDetails }: {
   detail: boolean;
   onDismiss: (navigating?: boolean) => void;
   readyTrip: number | null;
+  onDetails?: () => void;
 }) {
   const isGuest = useAuthStore((s) => s.user?.guest === true);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -79,7 +80,7 @@ export default function TripDrawer({ detail, onDismiss, readyTrip }: {
   return (
     <>
       <div className="shg-backdrop-in fixed inset-0 z-30 bg-black/40" onClick={close} aria-hidden="true" />
-      <aside
+      <div
         id="app-sidebar"
         role="dialog"
         aria-modal="true"
@@ -93,9 +94,11 @@ export default function TripDrawer({ detail, onDismiss, readyTrip }: {
           event.stopPropagation();
           close();
         }}
-        className="trip-drawer fixed inset-y-0 right-0 z-40 flex w-[min(360px,92vw)] flex-col overflow-y-auto overscroll-contain bg-surface px-2 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] shadow-2xl"
+        className={`fixed z-40 flex flex-col overflow-y-auto overscroll-contain [container-type:size] px-2 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] shadow-2xl ${detail
+          ? 'inset-0 m-auto h-[min(40rem,100dvh_-_1.5rem)] w-[min(29rem,100%_-_1.5rem)] rounded-2xl bg-card-bg'
+          : 'trip-drawer inset-y-0 right-0 w-[min(360px,92vw)] bg-surface'}`}
       >
-        <div className="flex min-h-14 shrink-0 items-center gap-1 pr-1.5 pl-4">
+        <div className="flex min-h-14 shrink-0 items-center gap-1 pr-1.5 pl-4 max-[359px]:gap-0 max-[359px]:px-1">
           <h2 id="trip-drawer-title" className="text-xl font-bold tracking-[-0.035em] text-foreground">내 여행</h2>
           <Link href={ROUTES.trips} onNavigate={navigate}
             className="mr-auto inline-flex min-h-11 items-center gap-0.5 rounded-lg px-1 text-[13px] font-medium text-muted hover:text-accent">
@@ -127,39 +130,52 @@ export default function TripDrawer({ detail, onDismiss, readyTrip }: {
                 </Link>
               </div>
             )}
-            <form
-              role="search"
-              aria-label="내 여행 검색"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (listStatus !== 'success' || !results[0]) return;
-                navigate();
-                if (results[0].id !== activeTrip?.id) router.push(ROUTES.trip(results[0].id));
-              }}
-              className="mt-1.5 flex min-h-10 items-center gap-2 rounded-[10px] border border-sidebar-border bg-field px-2.5 text-muted focus-within:border-accent pointer-coarse:min-h-11"
-            >
-              <Search size={15} className="shrink-0" aria-hidden="true" />
-              <input
-                type="search"
-                aria-label="여행지 또는 일정 이름"
-                placeholder="여행지 또는 일정 이름"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (isComposing(event.nativeEvent)) {
-                    if (event.key === 'Enter' || event.code === 'Enter' || event.code === 'NumpadEnter') {
-                      event.preventDefault();
-                    }
-                    return;
-                  }
-                  if (event.key !== 'Escape' || !query) return;
+            <div className={onDetails ? 'items-end gap-2 [@media(max-height:25rem)]:flex' : undefined}>
+              {onDetails && (
+                <button type="button" aria-haspopup="dialog" onClick={onDetails}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-lg bg-surface-3 px-3 text-left text-[13px] hover:bg-surface-hover [@media(max-height:25rem)]:w-auto lg:hidden">
+                  <span className="min-w-0 flex-1 truncate font-semibold text-foreground [@media(max-height:25rem)]:hidden">
+                    {activeTrip?.title || activeDestination || '현재 여행'}
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-accent-weak-fg">
+                    여행 상세 정보 <ChevronRight size={14} aria-hidden />
+                  </span>
+                </button>
+              )}
+              <form
+                role="search"
+                aria-label="내 여행 검색"
+                onSubmit={(event) => {
                   event.preventDefault();
-                  event.stopPropagation();
-                  setQuery('');
+                  if (listStatus !== 'success' || !results[0]) return;
+                  navigate();
+                  if (results[0].id !== activeTrip?.id) router.push(ROUTES.trip(results[0].id));
                 }}
-                className="min-w-0 flex-1 bg-transparent py-1 text-base text-foreground placeholder:text-muted-2 outline-none md:text-[13px]"
-              />
-            </form>
+                className="mt-1.5 flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-sidebar-border bg-field px-2.5 text-muted focus-within:border-accent pointer-coarse:min-h-11"
+              >
+                <Search size={15} className="shrink-0" aria-hidden="true" />
+                <input
+                  type="search"
+                  aria-label="여행지 또는 일정 이름"
+                  placeholder="여행지 또는 일정 이름"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (isComposing(event.nativeEvent)) {
+                      if (event.key === 'Enter' || event.code === 'Enter' || event.code === 'NumpadEnter') {
+                        event.preventDefault();
+                      }
+                      return;
+                    }
+                    if (event.key !== 'Escape' || !query) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setQuery('');
+                  }}
+                  className="min-w-0 flex-1 bg-transparent py-1 text-base text-foreground placeholder:text-muted-2 outline-none md:text-[13px]"
+                />
+              </form>
+            </div>
           </div>
 
           <nav ref={navRef} tabIndex={-1} aria-label="내 여행" className="min-h-0 flex-1 overflow-y-auto px-4 pb-3 [scrollbar-color:var(--sidebar-border)_transparent] [scrollbar-width:thin]">
@@ -222,7 +238,7 @@ export default function TripDrawer({ detail, onDismiss, readyTrip }: {
             </div>
           ) : <AvatarMenu />}
         </div>
-      </aside>
+      </div>
     </>
   );
 }

@@ -22,6 +22,7 @@
   gap: 8px;
   min-width: 0;
 }
+.tabs [role="tab"]:focus-visible { outline-offset: 0; }
 .summary {
   flex: 1 1 auto;
   min-height: 32px;

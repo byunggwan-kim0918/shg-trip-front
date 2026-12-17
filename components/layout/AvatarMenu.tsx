@@ -84,7 +84,7 @@ export default function AvatarMenu({ header = false }: { header?: boolean }) {
       </button>
 
       {open && (
-        <div id={menuId} className={`absolute z-50 overflow-hidden rounded-[10px] border border-card-border bg-card-bg shadow-lg ${header ? 'right-0 top-full mt-1 max-h-[calc(100dvh-76px)] w-56 overflow-y-auto' : 'inset-x-0 bottom-full mb-2 max-h-[calc(100dvh-76px)] overflow-y-auto'}`}>
+        <div id={menuId} className={`absolute z-50 overflow-hidden rounded-[10px] border border-card-border bg-card-bg shadow-lg ${header ? 'right-0 top-full mt-1 max-h-[calc(100dvh-76px)] w-56 overflow-y-auto' : 'inset-x-0 bottom-full mb-2 max-h-[calc(100cqh_-_3.75rem)] overflow-y-auto'}`}>
           <div className="border-b border-divider px-4 py-3">
             <p className="truncate text-sm font-bold text-foreground" title={user?.nickname ?? undefined}>{user?.nickname ?? '사용자'}</p>
             <p className="truncate text-xs text-muted-2">{user?.email ?? ''}</p>

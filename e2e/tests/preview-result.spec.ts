@@ -278,23 +278,27 @@ test('점심 대안 확인·취소와 교체, 좁은 화면에서도 전체 장�
 });
 
 test('태블릿에서 지도 폭에 맞게 상단 양끝을 정렬하고 보기 전환 시 유지한다', async ({ page }) => {
-  const info = button(page, '여행 정보');
+  const home = page.getByRole('link', { name: '내 여행 홈으로 이동' });
+  const switcher = page.getByRole('button', { name: /강릉.*여행 전환/ });
   const actions = page.locator('[data-trip-actions]');
   const views = page.getByRole('group', { name: '일정·지도 보기' });
   const days = page.getByRole('tablist', { name: '여행 날짜' });
   const map = page.getByRole('region', { name: '여행 지도' });
   for (const width of [744, 768, 820, 995, 1023]) {
     await page.setViewportSize({ width, height: 812 });
-    const before = await Promise.all([info.boundingBox(), actions.boundingBox(), views.boundingBox()]);
+    const before = await Promise.all([home.boundingBox(), switcher.boundingBox(), actions.boundingBox(), views.boundingBox()]);
     await button(page, '지도').click();
     await expect(map).toBeVisible();
-    const [city, menu, toggle, tabs, frame] = await Promise.all([info, actions, views, days, map].map(async el => (await el.boundingBox())!));
-    expect(city.x - frame.x).toBeLessThanOrEqual(24);
-    expect(Math.abs(city.x - tabs.x)).toBeLessThanOrEqual(2);
+    const [trigger, menu, toggle, tabs, frame] = await Promise.all([switcher, actions, views, days, map].map(async el => (await el.boundingBox())!));
+    const logo = (await home.locator('span').boundingBox())!;
+    expect(logo.x - frame.x).toBeLessThanOrEqual(26);
+    expect(logo.x + logo.width).toBeLessThanOrEqual(trigger.x);
+    expect(trigger.x + trigger.width).toBeLessThanOrEqual(menu.x);
+    expect(Math.abs(logo.x - tabs.x)).toBeLessThanOrEqual(2);
     expect(frame.x + frame.width - menu.x - menu.width).toBeLessThanOrEqual(24);
     expect(toggle.x + toggle.width).toBeCloseTo(menu.x + menu.width, 0);
     expect(toggle.y + toggle.height).toBeLessThanOrEqual(frame.y);
-    expect([city.x, menu.x, toggle.x]).toEqual(before.map(rect => rect!.x));
+    expect([(await home.boundingBox())!.x, trigger.x, menu.x, toggle.x]).toEqual(before.map(rect => rect!.x));
     await button(page, '일정').click();
   }
 });
@@ -417,8 +421,7 @@ test.describe('모바일 편집', () => {
       await expect(button(page, '일정')).toBeInViewport({ ratio: 1 });
       await expect.poll(async () => {
         const actions = await page.locator('[data-trip-actions]').boundingBox();
-        const header = await page.getByRole('banner').boundingBox();
-        return !!actions && !!header && (actions.y >= header.height || actions.y + actions.height <= header.height);
+        return !!actions && (actions.y >= 0 || actions.y + actions.height <= 0);
       }).toBe(true);
       const pin = page.locator('.shg-step-marker[title^="2번 "]');
       await expect(pin).toBeInViewport();
@@ -501,7 +504,9 @@ test('마우스로 장소를 옮긴 뒤 지도 번호 갱신, 다크 모드 확�
   // dnd-kit은 드롭 직후 50ms 동안 클릭 전파를 막으므로 누르는 시간을 둔다.
   await button(page, '편집 완료').click({ delay: 60 });
   await expect(button(page, '일정 편집')).toBeVisible();
+  await button(page, '내 여행').click();
   await button(page, '다크 모드로 전환').click();
+  await button(page, '내 여행 닫기').click();
   await button(page, '대안 2개').click();
   await page.getByRole('button', { name: /400년집 초당순두부/ }).click();
   await expect(button(page, '바꾸기')).toHaveCSS('background-color', 'rgb(166, 199, 239)');
@@ -509,7 +514,9 @@ test('마우스로 장소를 옮긴 뒤 지도 번호 갱신, 다크 모드 확�
   await button(page, '일정 확정').click();
   await expect(button(page, '확정')).toHaveCSS('background-color', 'rgb(166, 199, 239)');
   await button(page, '취소').click();
+  await button(page, '내 여행').click();
   await button(page, '라이트 모드로 전환').click();
+  await button(page, '내 여행 닫기').click();
 });
 
 
@@ -548,7 +555,8 @@ for (const width of [320, 1024, 1504]) {
 }
 
 test('일정 폭을 마우스와 키보드로 바꾸고 초기화한 뒤 비회원 로그인으로 이동', async ({ page }) => {
-  await expect(page.getByRole('banner').getByRole('button', { name: '내 여행' })).toBeVisible();
+  await expect(page.getByRole('banner')).toHaveCount(0);
+  await expect(button(page, '내 여행')).toBeVisible();
   const resize = page.getByRole('separator', { name: '일정과 지도 너비 조절' });
   await expect(resize).toHaveAttribute('aria-valuenow', '35');
   await expect(page.locator('[data-trip-workspace] [aria-label="여행 일정"]')).toHaveCSS('width', '560px');
@@ -570,8 +578,9 @@ test('일정 폭을 마우스와 키보드로 바꾸고 초기화한 뒤 비회�
   await expect(page.locator('[data-trip-workspace] [aria-label="여행 일정"]')).toHaveCSS('width', '384px');
   await resize.press('Enter');
   await expect.poll(async () => (await resize.boundingBox())!.x).toBeCloseTo(before.x, 0);
+  await button(page, '내 여행').click();
   const login = page.getByRole('link', { name: '로그인', exact: true });
-  await expect(login.locator('svg')).toBeVisible();
+  await expect(login.locator('svg').first()).toBeVisible();
   await login.click();
   await expect(page).toHaveURL(/login\?returnTo=%2Fapp%2Ftrips%2F9001/);
 });
@@ -695,7 +704,10 @@ test('열흘 일정의 사진 크기와 폭 조절 후 선택한 날짜 유지',
   await tabs.nth(1).click();
   await expect(photos).toHaveCount(3);
   await expectUniformPhotos();
+  const home = page.getByRole('link', { name: 'SHG trip 홈으로 이동' });
+  const start = await home.boundingBox();
   await tabs.nth(1).press('End');
+  expect(await home.boundingBox()).toEqual(start);
   const last = tabs.last();
   await expect(last).toHaveAttribute('aria-selected', 'true');
   await expect(photos.first()).toHaveAttribute('data-photo', 'art');
@@ -773,9 +785,17 @@ test('느린 편집 중 중복 저장과 이탈을 막고 실패하면 이전 �
   await expect(page.getByLabel('다른 날로 옮기기').first()).toBeDisabled();
   await expect(button(page, '장소 삭제').first()).toBeDisabled();
   await expect(page.getByText('일정 저장 중…')).toBeVisible();
-  await expect(page.locator('header[inert]')).toHaveCount(1);
+  const desktopHome = page.locator('a[aria-label="SHG trip 홈으로 이동"]:visible');
+  await expect.poll(() => desktopHome.evaluate(el => !!el.closest('[inert]'))).toBe(true);
+  await page.setViewportSize({ width: 375, height: 812 });
+  const home = page.locator('a[aria-label="내 여행 홈으로 이동"]:visible');
+  await expect(home).toHaveCount(1);
+  await expect.poll(() => home.evaluate(el => !!el.closest('[inert]'))).toBe(true);
+  await expect(page.locator('[inert] > [data-trip-switcher]')).toHaveCount(1);
   finish();
-  await expect(page.locator('header[inert]')).toHaveCount(0);
+  await expect(page.locator('[inert] > [data-trip-switcher]')).toHaveCount(0);
+  await expect.poll(() => home.evaluate(el => !!el.closest('[inert]'))).toBe(false);
+  await page.setViewportSize({ width: 1600, height: 900 });
   await expect(page.getByText('옮길 수 없는 시간이에요.')).toBeVisible();
   await expect(cards).toHaveCount(5);
   await expect(cards.first()).toContainText('강문해변');
