@@ -33,7 +33,7 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 function post<T>(url: string, payload: unknown): Promise<T> {
   return call<T>(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Trip-Chat-Version': '2' },
     body: JSON.stringify(payload),
   });
 }

@@ -125,8 +125,9 @@ export default function TripChat({ places }: { places: PlanPlaces }) {
     : question ? [question.lead, question.title].filter(Boolean).join(' ')
       : memoTitle;
 
+  const previousVersion = chat.generationProtocol !== 2;
   const onConfirm = async () => {
-    if (launching || busy || previous.loading || previous.stale) return;
+    if (previousVersion || launching || busy || previous.loading || previous.stale) return;
     setLaunching(true);
     const result = await confirm();
     if (result?.status === 'CONFIRMED' && !result.confirming && result.jobId) {
@@ -145,6 +146,11 @@ export default function TripChat({ places }: { places: PlanPlaces }) {
     <div className={opening ? styles.opening : conversationLayout}>
       <div className="min-w-0">
         <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
+        {previousVersion && !question && (
+          <p role="status" className="mb-3 text-sm text-muted">
+            여행 메모가 이전 버전입니다. 입력한 조건은 이 탭에 두고 새 탭에서 다시 확인해 주세요.
+          </p>
+        )}
         {previous.error && (
           <p role="status" className="mb-3 text-sm text-muted">
             {previous.error}
@@ -155,8 +161,8 @@ export default function TripChat({ places }: { places: PlanPlaces }) {
           </p>
         )}
         {previous.failure ? (
-          <FailureDetails key={chat.id + ':' + chat.version + ':' + chat.jobId} result={previous.failure}
-            disabled={busy || !!sending || launching}
+          <FailureDetails key={chat.id + ':' + chat.version + ':' + previous.failure.jobId} result={previous.failure}
+            disabled={previousVersion || busy || !!sending || launching}
             onEdit={slot => void edit(slot)}
             onRemove={id => { if (previous.failure) void removeCondition(chat.id, previous.failure, id); }} />
         ) : failure && (
@@ -184,7 +190,7 @@ export default function TripChat({ places }: { places: PlanPlaces }) {
         {resumed && waitingAnswer === null && (
           <p className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-muted">
             작성 중인 여행
-            <button type="button" onClick={() => void restart()} disabled={busy || !!sending || launching} className="underline underline-offset-4 hover:text-foreground pointer-coarse:min-h-11">
+            <button type="button" onClick={() => void restart()} disabled={previousVersion || busy || !!sending || launching} className="underline underline-offset-4 hover:text-foreground pointer-coarse:min-h-11">
               새로 시작
             </button>
           </p>
@@ -224,7 +230,7 @@ export default function TripChat({ places }: { places: PlanPlaces }) {
             focusSlot={focusSlot}
             sending={sending}
             failed={failed}
-            busy={busy || previous.loading || !!previous.stale}
+            busy={previousVersion || busy || previous.loading || !!previous.stale}
             launching={launching}
             activeJob={!!activeJob && activeJob.id === chat.id && !!chat.jobId && activeJob.jobId === chat.jobId}
             notice={notice}

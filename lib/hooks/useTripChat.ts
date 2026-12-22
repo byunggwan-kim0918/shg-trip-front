@@ -5,7 +5,7 @@ import {
   TripChatError, answerTripChat, archiveTripChat, cancelTripChatEdit, confirmTripChat, editTripChat,
   fetchCurrentTripChat, removeTripCondition, startTripChat,
 } from '@/lib/data/tripChatService';
-import { failureReason, takeFailure } from '@/lib/tripChat/recovery';
+import { failureLookupId, failureReason, takeFailure } from '@/lib/tripChat/recovery';
 import { canConfirmTripChat, initialTripChatState, tripChatReducer, type OutgoingAnswer } from '@/lib/tripChat/reducer';
 import { NEW_TRIP_SENTENCE_KEY } from '@/lib/constants/newTrip';
 import type { TripChat, TripChatAnswerKind, TripChatSlot, TripFailure } from '@/lib/types/tripChat';
@@ -104,7 +104,7 @@ export function useTripChat(prefillOnly = false) {
         const message = !sentence && failure ? failureReason(failure, chat) : null;
         const requestId = startRequestFor(sentence);
         if (!chat) chat = await startTripChat(requestId);
-        if (message) setRecovery({ id: chat.id, version: chat.version, jobId: chat.jobId, message });
+        if (message) setRecovery({ id: chat.id, version: chat.version, jobId: failureLookupId(chat), message });
         dispatch({ type: 'loaded', chat });
         setResumed(!sentence && chat.history.length > 0);
         if (sentence && chat.status === 'ASKING' && chat.question && chat.history.length === 0) {
@@ -180,6 +180,11 @@ export function useTripChat(prefillOnly = false) {
     dispatch({ type: 'busy' });
     try {
       const chat = await run(s.chat);
+      const latest = stateRef.current.chat;
+      if (!latest || latest.id !== s.chat.id || (latest.version > s.chat.version && (chat.id !== latest.id || chat.version <= latest.version))) {
+        dispatch({ type: 'busyFailed', message: '변경된 여행 메모를 다시 확인해 주세요.' });
+        return null;
+      }
       dispatch({ type: 'done', chat });
       return chat;
     } catch (e) {
@@ -189,6 +194,11 @@ export function useTripChat(prefillOnly = false) {
         return null;
       }
       const latest = await fetchCurrentTripChat().catch(() => undefined);
+      const shown = stateRef.current.chat;
+      if (!shown || shown.id !== s.chat.id || (latest && latest.version < shown.version)) {
+        dispatch({ type: 'busyFailed', message: err.message });
+        return null;
+      }
       if (latest === null || (latest && latest.id !== s.chat.id)) {
         dispatch({ type: 'gone' });
         return null;
@@ -220,7 +230,7 @@ export function useTripChat(prefillOnly = false) {
 
   const confirm = useCallback(async () => {
     const current = stateRef.current.chat;
-    if (!current || !canConfirmTripChat(current)) return null;
+    if (!current || current.generationProtocol !== 2 || !canConfirmTripChat(current)) return null;
     return mutate(async chat => {
       const submit = () => confirmTripChat(chat.id, chat.version);
       // 같은 출처의 탭끼리만 중복 전송을 줄인다. 최종 판정은 서버의 상담 버전과 잠금이 맡는다.
@@ -234,13 +244,13 @@ export function useTripChat(prefillOnly = false) {
 
   const removeCondition = useCallback((id: string, failure: TripFailure, conditionId: string) => {
     const chat = stateRef.current.chat;
-    if (!chat || chat.id !== id || chat.status !== 'CONFIRMED' || chat.version !== failure.chatVersion
-      || chat.jobId !== failure.jobId || !conditionId
+    if (!chat || chat.generationProtocol !== 2 || chat.id !== id || chat.status !== 'CONFIRMED' || chat.version !== failure.chatVersion
+      || failureLookupId(chat) !== failure.jobId || !conditionId
       || !failure.issues.some(item => item.id === conditionId && item.action === 'REMOVE')) return null;
     return mutate(() => removeTripCondition(id, failure.chatVersion, failure.jobId, conditionId));
   }, [mutate]);
 
   const failure = recovery && recovery.id === state.chat?.id && recovery.version === state.chat.version
-    && !state.chat.confirming && recovery.jobId === state.chat.jobId ? recovery.message : null;
+    && !state.chat.confirming && recovery.jobId === failureLookupId(state.chat) ? recovery.message : null;
   return { state, failure, resumed, send, goBack, edit, restart, confirm, removeCondition };
 }

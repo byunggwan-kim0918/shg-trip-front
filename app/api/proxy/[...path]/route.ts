@@ -29,6 +29,16 @@ async function handleProxy(
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
+  const access = process.env.GENERATION_WRITE_MODE;
+  const target = normalizePath(backendPath);
+  const write = request.method !== 'GET' && request.method !== 'HEAD';
+  const direct = target === '/api/itineraries/generate' || target === '/api/itineraries/generation-intents';
+  const confirm = /^\/api\/trip-chats\/[^/]+\/(confirm|remove-condition)$/.test(target);
+  if (write && (access === 'rollback' || (direct && access !== 'open')
+    || (confirm && access !== 'chat' && access !== 'open'))) {
+    return NextResponse.json({ success: false, error: { message: '이전 요청을 확인하고 있어요. 입력한 조건은 유지됩니다.' } }, { status: 503 });
+  }
+
   let body: string | undefined;
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     if (!isSameOrigin(request)) {
@@ -41,6 +51,11 @@ async function handleProxy(
   const contentType = request.headers.get('content-type');
   if (contentType) {
     headers['Content-Type'] = contentType;
+  }
+  if (request.headers.get('x-trip-chat-version') === '2') {
+    headers['X-Trip-Chat-Version'] = '2';
+  } else if (write && confirm) {
+    return NextResponse.json({ success: false, error: { message: '이전 화면입니다. 작성한 조건을 확인하고 새 탭에서 여행 메모를 다시 열어 주세요.' } }, { status: 409 });
   }
   const idempotencyKey = request.headers.get('idempotency-key');
   if (idempotencyKey) {

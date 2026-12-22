@@ -43,6 +43,7 @@ export interface TripChatFix {
 }
 
 export interface TripChat {
+  generationProtocol?: number;
   id: string;
   version: number;
   status: TripChatStatus;
@@ -57,6 +58,8 @@ export interface TripChat {
   /** 생성 작업이 배정되기 전에도 true일 수 있다. */
   confirming?: boolean;
   jobId: string | null;
+  /** 실패 상세 조회와 조건 수정에만 사용한다. */
+  failureJobId?: string | null;
   days: number | null;
 }
 
