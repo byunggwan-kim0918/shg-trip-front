@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { failureLookupId } from '@/lib/tripChat/recovery';
 import { fetchTripFailure, TripChatError } from '@/lib/data/tripChatService';
 import type { TripChat, TripFailure } from '@/lib/types/tripChat';
 
@@ -12,7 +13,7 @@ export function useTripFailure(chat: TripChat | null) {
   const [attempt, setAttempt] = useState(0);
   const id = chat?.id;
   const version = chat?.version;
-  const jobId = chat?.status === 'CONFIRMED' && chat.confirming === false && chat.pending == null ? chat.jobId : null;
+  const jobId = chat?.confirming === false ? failureLookupId(chat) : null;
   useEffect(() => {
     if (!id || !jobId || version == null) return;
     const controller = new AbortController();

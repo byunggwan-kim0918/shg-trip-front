@@ -22,10 +22,16 @@ export function hasTripInput(chat: TripChat) {
     || chat.question?.slot !== 'CITY' || chat.question.kind !== 'BASE';
 }
 
+/** 구버전은 실패한 작업의 번호도 jobId에 담는다. */
+export function failureLookupId(chat: TripChat | null) {
+  if (!chat || chat.status !== 'CONFIRMED' || chat.confirming || chat.pending != null) return null;
+  return chat.failureJobId ?? chat.jobId;
+}
+
 export function failureReason(failure: Failure, chat: TripChat | null) {
   if (chat && failure.chatId && failure.chatId !== chat.id) return null;
   if (!chat || !hasTripInput(chat)) return '이전 여행 메모를 불러올 수 없어요. 여행 조건을 다시 입력해 주세요.';
   // 편집을 시작하거나 취소하면 같은 상담에도 이전 작업 번호가 남지 않는다.
-  if (!failure.chatId || chat.confirming || chat.status !== 'CONFIRMED' || chat.jobId !== failure.jobId) return null;
+  if (!failure.chatId || failureLookupId(chat) !== failure.jobId) return null;
   return failure.reason;
 }
