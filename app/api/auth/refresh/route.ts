@@ -1,40 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { deleteSessionCookie, getSession, sessionCookies } from '@/lib/server/session';
-import { BACKEND_URL } from '@/lib/server/backendFetch';
-import { clientIpHeader } from '@/lib/server/requestGuards';
+import { clearSessionCookies, readSession } from '@/lib/server/session';
+import { tryRefresh } from '@/lib/server/backendFetch';
+import { isSameOrigin } from '@/lib/server/requestGuards';
 
 export async function POST(request: NextRequest) {
-  const incomingCookie = request.headers.get('cookie') ?? '';
+  if (!isSameOrigin(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
-  const springRes = await fetch(`${BACKEND_URL}/api/auth/refresh`, {
-    method: 'POST',
-    headers: {
-      ...clientIpHeader(request),
-      Cookie: incomingCookie,
-    },
-  });
-
-  if (!springRes.ok) {
-    const response = NextResponse.json(
-      { error: 'Refresh failed' },
-      { status: 401 },
-    );
-    response.headers.append('Set-Cookie', deleteSessionCookie());
+  const session = readSession(request.cookies);
+  const refreshed = session ? await tryRefresh(request, session.guest) : { status: 401 };
+  if ('status' in refreshed) {
+    const response = NextResponse.json({ error: 'Refresh failed' }, { status: refreshed.status });
+    if (refreshed.status === 401) clearSessionCookies(response.headers);
     return response;
   }
 
-  const springData = await springRes.json();
-  const newAccessToken: string = springData.data.accessToken;
-
   const response = NextResponse.json({ data: { success: true } });
-
-  const guest = (await getSession())?.guest === true;
-  for (const cookie of sessionCookies(newAccessToken, guest)) response.headers.append('Set-Cookie', cookie);
-
-  const setCookieHeaders = springRes.headers.getSetCookie?.() ?? [];
-  for (const setCookie of setCookieHeaders) {
-    response.headers.append('Set-Cookie', setCookie);
-  }
-
+  for (const cookie of refreshed.cookies) response.headers.append('Set-Cookie', cookie);
   return response;
 }

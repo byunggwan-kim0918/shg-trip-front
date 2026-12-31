@@ -6,6 +6,10 @@ import Toast from '@/components/common/Toast';
 import { RETURN_TO_PARAM, sanitizeReturnTo } from '@/lib/auth/returnTo';
 
 const ERROR_MESSAGES: Record<string, { title: string; description: string }> = {
+  logout_unconfirmed: {
+    title: '이 브라우저에서 로그아웃했습니다',
+    description: '서버에서 세션이 종료됐는지는 확인할 수 없습니다.',
+  },
   denied: {
     title: '로그인이 취소되었습니다',
     description: '소셜 로그인 동의를 완료해 주세요.',
