@@ -25,12 +25,13 @@ async function handleProxy(
   }
   const backendPath = `/api/${path.join('/')}`;
 
-  if (BFF_ONLY_PATHS.has(normalizePath(backendPath))) {
+  // 인증 결과의 토큰과 쿠키는 전용 인증 라우트 안에서만 처리한다.
+  const target = normalizePath(backendPath);
+  if (target === '/api/auth' || target.startsWith('/api/auth/') || BFF_ONLY_PATHS.has(target)) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
   const access = process.env.GENERATION_WRITE_MODE;
-  const target = normalizePath(backendPath);
   const write = request.method !== 'GET' && request.method !== 'HEAD';
   const direct = target === '/api/itineraries/generate' || target === '/api/itineraries/generation-intents';
   const confirm = /^\/api\/trip-chats\/[^/]+\/(confirm|remove-condition)$/.test(target);
@@ -79,12 +80,19 @@ async function handleProxy(
   const isBinary = resContentType.startsWith('image/') || resContentType === 'application/octet-stream';
 
   let responseBody: ReadableStream<Uint8Array> | ArrayBuffer | string | null;
-  if (isSSE) {
-    responseBody = springRes.body;
-  } else if (isBinary) {
-    responseBody = await springRes.arrayBuffer();
-  } else {
-    responseBody = await springRes.text();
+  try {
+    if (isSSE) {
+      responseBody = springRes.body;
+    } else if (isBinary) {
+      responseBody = await springRes.arrayBuffer();
+    } else {
+      responseBody = await springRes.text();
+    }
+  } catch {
+    // 헤더를 받은 뒤 본문이 끊겨도 이미 교체된 토큰을 브라우저에 전달한다.
+    return withCookies(NextResponse.json({ error: 'Incomplete response' }, {
+      status: 502, headers: { 'Cache-Control': 'no-store' },
+    }), cookies);
   }
 
   // 204/205/304에 body를 넘기면 Response 생성자가 예외를 던진다.
@@ -106,6 +114,11 @@ async function handleProxy(
     },
   });
 
+  return withCookies(response, cookies);
+}
+
+function withCookies(response: NextResponse, cookies: string[]) {
+  if (cookies.length) response.headers.set('Cache-Control', 'private, no-store');
   for (const cookie of cookies) {
     response.headers.append('Set-Cookie', cookie);
   }

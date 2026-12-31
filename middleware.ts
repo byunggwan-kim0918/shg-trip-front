@@ -21,15 +21,6 @@ export function middleware(request: NextRequest) {
   const hasMemberSession = hasSession && !request.cookies.has('__guest');
   const returnTo = sanitizeReturnTo(searchParams.get(RETURN_TO_PARAM));
 
-  // 세션 만료 시 쿠키를 강제로 지우고 /login으로 보낸다.
-  if (searchParams.get('force') === 'true') {
-    const response = NextResponse.redirect(loginUrl(request, returnTo));
-    response.cookies.delete('__session');
-    response.cookies.delete('__guest');
-    response.cookies.delete('refresh_token');
-    return response;
-  }
-
   if (hasMemberSession) {
     const isAuthPage = pathname === '/' || AUTH_PAGES.some((p) => p !== '/' && pathname.startsWith(p));
     if (isAuthPage) {

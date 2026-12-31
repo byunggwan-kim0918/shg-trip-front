@@ -30,7 +30,10 @@ const nextConfig: NextConfig = {
   assetPrefix: process.env.ASSET_PREFIX || undefined,
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      { source: "/api/auth/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
+    ];
   },
   // 쿠키는 호스트별이고 OAuth redirect_uri는 루트 도메인 고정이라, www에서 시작한 로그인·탈퇴는 state를 잃는다.
   async redirects() {

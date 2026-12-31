@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { checkSession } from '@/lib/auth/sessionCheck';
 import type { Provider } from '@/lib/auth/oauthConfig';
 
 export interface UserInfo {
@@ -14,34 +15,24 @@ export interface UserInfo {
 interface AuthState {
   user: UserInfo | null;
   isAuthenticated: boolean;
+  logoutRedirecting: boolean;
 }
 
 interface AuthActions {
   fetchSession: () => Promise<void>;
 }
 
-export const useAuthStore = create<AuthState & AuthActions>((set) => ({
+export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
   user: null,
   isAuthenticated: false,
+  logoutRedirecting: false,
 
   fetchSession: async () => {
-    try {
-      const res = await fetch('/api/auth/session', {
-        credentials: 'include',
-      });
-
-      if (!res.ok) {
-        set({ user: null, isAuthenticated: false });
-        return;
-      }
-
-      const { data } = await res.json();
-      set({
-        user: data.user,
-        isAuthenticated: data.isAuthenticated,
-      });
-    } catch {
-      set({ user: null, isAuthenticated: false });
+    const before = get();
+    if (before.logoutRedirecting) return;
+    const session = await checkSession();
+    if (session.phase === 'ready' && get() === before) {
+      set({ user: session.user, isAuthenticated: session.user !== null });
     }
   },
 }));

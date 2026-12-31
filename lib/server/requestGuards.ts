@@ -38,7 +38,8 @@ export function isSameOrigin(request: NextRequest): boolean {
   const origin = request.headers.get('origin');
   if (!origin) return false;
   try {
-    return new URL(origin).host === request.headers.get('host');
+    const expected = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
+    return new URL(origin).origin === new URL(expected).origin;
   } catch {
     return false;
   }

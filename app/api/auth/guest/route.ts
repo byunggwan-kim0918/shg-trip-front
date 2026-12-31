@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSession, sessionCookies } from '@/lib/server/session';
+import { getSession, issuedCookies } from '@/lib/server/session';
 import { BACKEND_URL } from '@/lib/server/backendFetch';
 import { clientIpHeader, isSameOrigin } from '@/lib/server/requestGuards';
 
@@ -39,7 +39,6 @@ export async function POST(request: NextRequest) {
 
   const { data } = await springRes.json();
   const response = NextResponse.json({ data: { guest: true } });
-  for (const cookie of sessionCookies(data.accessToken, true)) response.headers.append('Set-Cookie', cookie);
-  for (const cookie of springRes.headers.getSetCookie?.() ?? []) response.headers.append('Set-Cookie', cookie);
+  for (const cookie of issuedCookies(springRes, data.accessToken, true)) response.headers.append('Set-Cookie', cookie);
   return response;
 }

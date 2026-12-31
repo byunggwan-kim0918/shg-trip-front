@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { authBackendFetch, backendFetch } from '@/lib/server/backendFetch';
-import { deleteSessionCookie, getSession, sessionCookies } from '@/lib/server/session';
-import { clientIpHeader } from '@/lib/server/requestGuards';
+import { clearSessionCookies, getSession, issuedCookies } from '@/lib/server/session';
+import { clientIpHeader, isSameOrigin } from '@/lib/server/requestGuards';
 import { OAUTH_PURPOSE_COOKIE, clearOAuthPurposeCookie } from '@/lib/server/oauthPurpose';
 
 const CLEAR_STATE_COOKIE = 'oauth_state=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax';
@@ -10,6 +10,7 @@ const CLEAR_STATE_COOKIE = 'oauth_state=; HttpOnly; Path=/; Max-Age=0; SameSite=
 // response.cookies와 headers.append('Set-Cookie')를 섞으면 Next.js가 쿠키를 덮어쓴다.
 
 export async function POST(request: NextRequest) {
+  if (!isSameOrigin(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   const body = await request.json();
   const { provider, code } = body;
 
@@ -68,13 +69,7 @@ export async function POST(request: NextRequest) {
     data: { isNewUser, user },
   });
 
-  for (const cookie of sessionCookies(accessToken, false)) response.headers.append('Set-Cookie', cookie);
-
-  const setCookieHeaders = springRes.headers.getSetCookie?.() ?? [];
-  for (const setCookie of setCookieHeaders) {
-    response.headers.append('Set-Cookie', setCookie);
-  }
-
+  for (const cookie of issuedCookies(springRes, accessToken, false)) response.headers.append('Set-Cookie', cookie);
   response.headers.append('Set-Cookie', CLEAR_STATE_COOKIE);
 
   return response;
@@ -99,8 +94,7 @@ async function withdraw(request: NextRequest, provider: string, code: string) {
     : await withdrawalError(springRes);
 
   if (springRes.ok) {
-    response.headers.append('Set-Cookie', deleteSessionCookie());
-    response.headers.append('Set-Cookie', 'refresh_token=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax');
+    clearSessionCookies(response.headers);
   } else {
     for (const cookie of refreshedCookies) response.headers.append('Set-Cookie', cookie);
   }

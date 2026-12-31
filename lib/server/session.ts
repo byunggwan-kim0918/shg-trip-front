@@ -71,27 +71,46 @@ function cookieAttrs(maxAge: number): string {
   }`;
 }
 
-export function createSessionCookie(accessToken: string, guest = false): string {
+function createSessionCookie(accessToken: string, guest: boolean, lifetime: number): string {
   const payload: SessionPayload = guest ? { accessToken, guest } : { accessToken };
   const value = encrypt(payload);
-  return `${COOKIE_NAME}=${value}; ${cookieAttrs(guest ? GUEST_SESSION_MAX_AGE_SECONDS : SESSION_MAX_AGE_SECONDS)}`;
+  return `${COOKIE_NAME}=${value}; ${cookieAttrs(lifetime)}`;
 }
 
-/** 세션 쿠키와 비회원 표시 쿠키를 함께 맞춘다. 회원 세션이면 남은 비회원 표시를 지운다. */
-export function sessionCookies(accessToken: string, guest = false): string[] {
+/** 최초 로그인 상한에 가까워지면 서버가 보낸 refresh 쿠키 수명에 맞춰 함께 만료한다. */
+export function issuedCookies(response: Response, accessToken: string, guest: boolean): string[] {
+  const cookies = response.headers.getSetCookie();
+  const refresh = cookies.find(value => value.startsWith('refresh_token='));
+  const maxAge = refresh?.match(/;\s*Max-Age=(\d+)(?:;|$)/i)?.[1];
+  if (typeof accessToken !== 'string' || !accessToken.trim() || !refresh || !/^refresh_token=[^;\s]+/.test(refresh)
+      || !maxAge || !Number.isSafeInteger(Number(maxAge)) || Number(maxAge) < 1) {
+    throw new Error('Missing session lifetime');
+  }
+  const lifetime = Math.min(Number(maxAge), guest ? GUEST_SESSION_MAX_AGE_SECONDS : SESSION_MAX_AGE_SECONDS);
   return [
-    createSessionCookie(accessToken, guest),
-    guest
-      ? `${GUEST_MARKER_COOKIE}=1; ${cookieAttrs(GUEST_SESSION_MAX_AGE_SECONDS)}`
-      : `${GUEST_MARKER_COOKIE}=; ${cookieAttrs(0)}`,
+    createSessionCookie(accessToken, guest, lifetime),
+    guest ? `${GUEST_MARKER_COOKIE}=1; ${cookieAttrs(lifetime)}` : deleteGuestMarkerCookie(),
+    refresh,
   ];
 }
 
-export function deleteSessionCookie(): string {
+export function clearSessionCookies(headers: Headers) {
+  headers.append('Set-Cookie', deleteSessionCookie());
+  headers.append('Set-Cookie', deleteGuestMarkerCookie());
+  headers.append('Set-Cookie', `refresh_token=; ${cookieAttrs(0)}`);
+}
+
+/** 백엔드에 전달할 쿠키는 현재 요청의 갱신 토큰 하나로 한정한다. */
+export function refreshCookie(request: Request): string {
+  return request.headers.get('cookie')?.split(';')
+    .map(part => part.trim()).find(part => part.startsWith('refresh_token=')) ?? '';
+}
+
+function deleteSessionCookie(): string {
   return `${COOKIE_NAME}=; ${cookieAttrs(0)}`;
 }
 
-export function deleteGuestMarkerCookie(): string {
+function deleteGuestMarkerCookie(): string {
   return `${GUEST_MARKER_COOKIE}=; ${cookieAttrs(0)}`;
 }
 
@@ -100,7 +119,10 @@ export async function getSessionToken(): Promise<string | null> {
 }
 
 export async function getSession(): Promise<{ accessToken: string; guest: boolean } | null> {
-  const cookieStore = await cookies();
+  return readSession(await cookies());
+}
+
+export function readSession(cookieStore: { get(name: string): { value: string } | undefined }) {
   const cookie = cookieStore.get(COOKIE_NAME);
   if (!cookie?.value) return null;
 
